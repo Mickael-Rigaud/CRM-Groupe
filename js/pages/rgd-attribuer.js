@@ -48,8 +48,11 @@ const chantiersDeLaFiche = (ligne) => {
 // cloisonne l'ÉCRAN agenda, pas le rendez-vous attaché à un dossier. Le
 // filtrer ici cacherait à la direction le rendez-vous qu'elle est précisément
 // en train de passer à quelqu'un.
+// ⚠ `sans_heure` ÉCARTÉ (30/11/2026) : c'est une date de chantier sans
+// événement Google derrière, il n'y a rien à transférer d'un agenda à l'autre.
 const rdvsDeLaFiche = (x) =>
-  rendezVousDeLaFiche(x.ligne, chantiersDeLaFiche(x.ligne), db.t('agenda_events'), x.nom);
+  rendezVousDeLaFiche(x.ligne, chantiersDeLaFiche(x.ligne), db.t('agenda_events'), x.nom)
+    .filter(r => !r.sans_heure);
 
 export function proprietaireDeLaFiche(ligne) {
   return ligne?.owner_id ? db.byId('profiles', ligne.owner_id) : null;

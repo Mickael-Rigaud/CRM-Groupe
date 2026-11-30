@@ -78,7 +78,7 @@ import { esc, eur, fmtDate, fmtDateTime, openModal, closeModal, toast, userName,
          daysSince, armerCroix } from '../ui.js';
 import { ETAPES_RGD, ETAPES_HORS_CYCLE, ORDRE_ETAPES, STATUT_DE_L_ETAPE, ecrireStatut,
          montantDevisDe, etapeAvecMontant, COL_RELANCE, derniereRelance,
-         aujourdhui } from '../data/rgd-etapes.js';
+         aujourdhui, estVisiteTechnique } from '../data/rgd-etapes.js';
 import { scope } from '../data/scope.js';
 import { refusDeProjet, valeursProjet, valeursSuivi, sansNoteAuto,
   // ⚠ LA MÊME PORTE QUE LE FORMULAIRE : `poserRappel` porte le titre coupé
@@ -237,6 +237,7 @@ function blocRendezVous(rdvs) {
       : fmtDateTime(e.starts_at);
     return `<li class="${passe ? 'est-passe' : ''}">
       <b>${esc(quand)}</b>
+      ${e.sans_heure ? '<span class="muted" title="Aucun rendez-vous lié dans l’agenda : l’heure n’est pas connue">heure inconnue</span>' : ''}
       ${e.day ? `<a href="#/rgd/agenda?jour=${esc(e.day)}">Voir</a>` : ''}
     </li>`;
   }).join('');
@@ -551,7 +552,14 @@ export function ouvrirFicheRgd(x, onChange, retour = null) {
     // tuiles suivent le même seuil : compter ce qu'on ne montre pas invite à
     // chercher une liste qui n'est pas là.
     const auDevis = i >= ORDRE_ETAPES.indexOf('devis_encours');
-    const rdvs = rendezVousDeLaFiche(f, chantiers, scope.rgd('agenda_events'), x.nom);
+    // ⚠ LES VISITES D'UNE DEMANDE AUSSI (30/11/2026, Élodie : « sur les fiches
+    // prospect je voudrais la date et l'heure du rdv, qu'il soit passé ou
+    // prochainement »). `chantiers` est vide pour une demande, et c'était lui
+    // seul qui menait aux rendez-vous : une visite posée depuis le CRM laisse
+    // une demande et un chantier « visite technique » au même `contact_id`,
+    // et l'encadré restait absent — Thomas Mougne, vu le 19/11.
+    const visites = siens(scope.rgd('rgd_chantiers'), f).filter(estVisiteTechnique);
+    const rdvs = rendezVousDeLaFiche(f, [...chantiers, ...visites], scope.rgd('agenda_events'), x.nom);
     const rdv = rdvs[0] || null;
     // ⚠ LA DESCRIPTION LUE EST CELLE DU PLUS RÉCENT, pas la concaténation des
     // trois : ce sont des notes d'appel, pas un journal, et les empiler

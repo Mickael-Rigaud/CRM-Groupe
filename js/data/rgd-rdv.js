@@ -69,6 +69,19 @@ export function rendezVousDeLaFiche(f, chantiers, evenements, nom) {
       if (!trouves.some(d => d.google_id === e.google_id)) trouves.push(e);
     }
   }
+  // ⚠ UNE VISITE SANS ÉVÉNEMENT RESTE UN RENDEZ-VOUS (30/11/2026). Son
+  // événement a pu être supprimé de Google, ou n'avoir jamais été lié : la
+  // date du chantier est alors tout ce qu'on sait, et on la montre seule —
+  // `sans_heure`, jamais une heure inventée. Une visite dont l'événement est
+  // trouvé n'est pas répétée : c'est l'agenda qui porte la date à jour quand
+  // le rendez-vous a été déplacé.
+  for (const c of chantiers || []) {
+    if (c.statut_d1 !== 'visite_technique') continue;
+    if (c.source_event_id && trouves.some(e => e.google_id === c.source_event_id)) continue;
+    const day = String(c.date_debut_prevue || c.work_start_at || '').slice(0, 10);
+    if (!day || trouves.some(e => e.sans_heure && e.day === day)) continue;
+    trouves.push({ google_id: null, day, all_day: true, sans_heure: true });
+  }
   // Le plus récent d'abord : c'est celui qu'on cherche en ouvrant la fiche.
   return trouves.sort((a, b) => String(b.day || '').localeCompare(String(a.day || '')));
 }
