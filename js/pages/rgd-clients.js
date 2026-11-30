@@ -1038,11 +1038,11 @@ export const rgdClientsPage = {
       // ligne ne montre pas.
       //
       // ⚠ CHRONOLOGIQUE CROISSANT, DONC LES VISITES PASSÉES EN TÊTE — et c'est
-      // voulu, pas un effet de bord. Une visite ne reste dans cet onglet que si
-      // l'agenda la confirme (`visiteEnCours`), soit au plus J-7 : ce sont les
-      // visites de la semaine écoulée qui n'ont pas encore de devis derrière,
-      // c'est-à-dire exactement celles qu'il faut relancer. L'écran les grise
-      // déjà (`.est-passe`), elles ne se confondent pas avec ce qui vient.
+      // voulu, pas un effet de bord. Une visite passée reste dans cet onglet
+      // tant qu'aucun devis ne la suit (`visiteEnCours`, règle du 30/11/2026 :
+      // avant, elle en sortait à J-7 et le dossier retombait en « Nouvelle
+      // demande ») : ce sont exactement les visites qu'il faut relancer. L'écran
+      // les grise déjà (`.est-passe`), elles ne se confondent pas avec ce qui vient.
       //
       // ⚠ SANS DATE EN DERNIER, jamais en premier : une fiche dont on ne
       // connaît aucune visite n'est pas « le prochain rendez-vous ».

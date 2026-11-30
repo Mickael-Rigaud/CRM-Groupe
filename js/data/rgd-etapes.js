@@ -535,48 +535,39 @@ export function etapeParLesFaits(f, chantiers, devis, joursVisite) {
 // registre des jours relevés — un jour relevé et vide ne laisse aucune trace
 // dans `agenda_events`, donc il ne peut pas se déduire des données. Personne ne
 // le réclame aujourd'hui.
+// (Plus lue par `visiteEnCours` depuis le 30/11/2026 : voir plus bas.)
 const FENETRE_RELEVEE = { avant: 7, apres: 30 };
 
 const decalerDeJours = (n) =>
   new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
-// Une visite technique tient-elle encore ?
+// Une visite technique compte-t-elle ?
 //
-// ⚠ DANS LA FENÊTRE RELEVÉE, L'AGENDA A LE DERNIER MOT — y compris quand il
-// ne dit rien. Un rendez-vous supprimé dans Google disparaît de `agenda_events`
-// au relevé suivant : son absence VAUT annulation, et le dossier quitte
-// « Visite technique » sans que personne ait à le déplacer à la main. C'est
-// tout l'objet de la synchronisation ; se contenter de la date recopiée dans
-// le chantier ferait survivre des rendez-vous annulés depuis des semaines.
+// ⚠ OUI DÈS QU'ELLE EXISTE, ET PLUS RIEN NE LA FAIT RECULER (30/11/2026,
+// Élodie : « je ne veux pas que le dossier recule automatiquement, je voudrais
+// avoir la main dessus […] s'il n'y a pas de mise à jour sur le dossier, il
+// faut le laisser en rdv, et quand un devis est en création sur Costructor, il
+// doit passer en "devis en cours" »).
 //
-// ⚠ HORS FENÊTRE, L'ABSENCE NE PROUVE RIEN : une visite prévue dans deux mois
-// n'est pas encore relevée. C'est la date qui décide alors, et elle seule.
+// La règle d'avant laissait l'agenda décider : une visite absente de Google
+// dans la fenêtre relevée (J-7 → J+30) valait annulation, et une visite passée
+// sortait de cette fenêtre au bout de sept jours. Résultat constaté le 30/11 :
+// Thomas Mougne, vu le 19/11, était RETOMBÉ en « Nouvelle demande » et sa
+// fiche ne montrait plus le rendez-vous ; toutes les autres visites de plus
+// d'une semaine avaient été avancées à la main pour ne pas subir le même sort.
 //
-// Une visite passée reste comptée tant que l'agenda la porte — Google garde les
-// événements passés, donc environ une semaine. C'est la fenêtre pendant
-// laquelle on a encore le rendez-vous en tête et un devis à envoyer.
+// Désormais :
+//   • un rendez-vous posé met le dossier en « RDV » et l'y laisse ;
+//   • un devis Costructor (brouillon compris) le fait avancer — `etapeParLesFaits`
+//     et `etapeDeDemande` lisent les devis AVANT la visite ;
+//   • pour le faire reculer (annulation, erreur), c'est un humain qui change le
+//     statut — « Nouveau prospect » ou « Perdu » —, et `remiseAZeroChoisie`
+//     fait respecter ce choix tant qu'aucun fait plus récent n'arrive.
 //
-// ⚠ ET UN RENDEZ-VOUS PLUS RÉCENT QUE LE DERNIER RELEVÉ N'EST PAS ABSENT : il
-// n'a pas encore eu l'occasion d'arriver (17/11/2026). Poser une visite depuis
-// le CRM écrit l'événement chez Google et le chantier dans Supabase, mais c'est
-// le relevé qui remplit `agenda_events` — mesuré sur le rendez-vous de Thomas
-// Mogne, 11 h 51 pour la pose, 11 h 55 pour le relevé. Pendant ces quatre
-// minutes, l'absence se lisait « annulé », et le dossier ne montait pas dans
-// l'onglet « RDV » : exactement ce qu'on vient d'essayer de faire, et qui
-// semble n'avoir servi à rien. La règle de l'agenda reprend la main au relevé
-// suivant, donc l'erreur possible — un rendez-vous supprimé dans Google dans
-// l'intervalle — ne dure jamais plus que lui.
-function visiteEnCours(c, joursVisite) {
-  const jour = String(c.date_debut_prevue || c.work_start_at || '').slice(0, 10);
-  if (!jour) return false;
-  if (joursVisite) {
-    if (joursVisite.has(jour)) return true;
-    const avantLeReleve = String(c.created_at || '') <= String(joursVisite.releveLe || '');
-    if (avantLeReleve
-      && jour >= decalerDeJours(-FENETRE_RELEVEE.avant)
-      && jour <= decalerDeJours(FENETRE_RELEVEE.apres)) return false;
-  }
-  return jour >= decalerDeJours(0);
+// `joursVisite` n'est plus lu ici. Le paramètre reste pour ne pas toucher aux
+// six écrans qui le passent ; `joursDeVisite` garde son usage d'affichage.
+function visiteEnCours(c, _joursVisite) {
+  return !!String(c.date_debut_prevue || c.work_start_at || '').slice(0, 10);
 }
 
 /**
