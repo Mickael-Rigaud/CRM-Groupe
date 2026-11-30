@@ -11094,3 +11094,39 @@ button.u-tab { border: 0; background: transparent; }
 .tb-coul-i { display: inline-flex; align-items: center; gap: 8px; }
 .tb-coul-i i { width: 11px; height: 11px; border-radius: 4px; flex: none;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+
+/* ---------------------------------------------------------------------------
+   MENTORING — La Référence Courtage (30/11/2026)
+
+   Le barème de parrainage de Pretto Galaxie, en cinq rangs plus le bonus, au
+   dessus du classement des membres. Un rang vide reste visible et grisé : il
+   dit ce que le réseau ne touche PAS encore, et c'est l'information utile
+   quand on démarre à un seul filleul.
+
+   ⚠ `mtg-` ET NON `mt-` : `mt-` serait pris pour une marge (`margin-top`) à la
+   lecture d'une ligne de HTML, et les trois lettres sont déjà le préfixe de
+   mille utilitaires ailleurs.
+   ------------------------------------------------------------------------- */
+.mtg-bareme { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.mtg-rang { padding: 11px 13px; border-radius: 11px; border: 1px solid var(--line);
+  background: var(--card-2); opacity: .62; }
+.mtg-rang.est-peuple { opacity: 1; border-color: var(--lrc-azur, var(--accent));
+  background: color-mix(in srgb, var(--lrc-azur, var(--accent)) 10%, var(--card)); }
+.mtg-rang-bonus { border-style: dashed; }
+.mtg-rang b { display: block; font-size: 21px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.mtg-rang span { display: block; margin-top: 2px; font-size: 12px; font-weight: 700;
+  letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.mtg-rang em { display: block; margin-top: 5px; font-size: 12px; font-style: normal;
+  line-height: 1.4; color: var(--muted); }
+.mtg-rang i { display: block; margin-top: 7px; font-size: 12px; font-style: normal; font-weight: 700; }
+.mtg-taux { font-size: 15px; font-variant-numeric: tabular-nums; }
+.mtg-fiche-tete { display: flex; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; margin-bottom: 14px; }
+.mtg-sel-etape { padding: 4px 8px; min-width: 150px; font-size: 12px; }
+.mtg-alerte { margin: 12px 0 0; padding: 10px 13px; border-radius: 10px;
+  border-left: 3px solid var(--red); background: var(--red-soft);
+  font-size: 13px; line-height: 1.5; }
+@media (max-width: 720px) {
+  .mtg-bareme { grid-template-columns: repeat(2, 1fr); }
+  .mtg-rang b { font-size: 18px; }
+}

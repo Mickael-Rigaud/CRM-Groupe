@@ -38,6 +38,14 @@ const ONGLETS = [
   // portent `activity: 'courtage'` et ne paraissent nulle part chez RGD.
   { hash: '#/courtage/agenda', label: 'Agenda' },
   { hash: '#/courtage/vivier', label: 'Vivier courtiers' },
+  // « Mentoring » (30/11/2026, Mickael : « rajouter un écran "Mentoring" pour y
+  // mettre toutes les demandes de candidatures directes ou qui viennent du site
+  // internet […] un classement des membres du réseau par rapport au pourcentage
+  // du niveau de rémunération »). ⚠ IL SUIT LE VIVIER SANS LE REMPLACER : le
+  // vivier est le sortant (742 profils froids, personne encore appelé), le
+  // mentoring est l'entrant plus l'organisation déjà constituée. Direction
+  // seule, comme la communication — l'écran dit ce que chaque membre rapporte.
+  { hash: '#/courtage/mentoring', label: 'Mentoring' },
   // « Communication » (12/10/2026, Élodie) : pour l'instant la seule analyse du
   // site lareferencecourtage.fr, les réseaux viendront plus tard. Réservé à la
   // direction, comme chez RGD Renova et BTP Expertise.
@@ -48,7 +56,7 @@ const ONGLETS = [
     { hash: '#/courtage/analyse', label: 'Analyse' },
   ] },
 ];
-const RESERVES_DIRECTION_COURTAGE = ['#/courtage/communication', '#/courtage/analyse'];
+const RESERVES_DIRECTION_COURTAGE = ['#/courtage/mentoring', '#/courtage/communication', '#/courtage/analyse'];
 const sansDirection = (liste) => liste
   .filter(o => !RESERVES_DIRECTION_COURTAGE.includes(o.hash))
   .map(o => (o.sous ? { ...o, sous: sansDirection(o.sous) } : o))

@@ -67,7 +67,9 @@ export function openBroker(id, onChange) {
     const html = `
       <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px">
         <div><span class="badge" style="--c:${p.color}">${esc(p.label)}</span> <span class="pill">${esc(r.cert || '')}</span> ${r.archive ? '<span class="pill bad">Archivé</span>' : ''}<div class="muted small" style="margin-top:4px">${esc(r.poste || '')}${r.reseau ? ' · ' + esc(r.reseau) : ''} · ${esc(r.ville || '')} (${esc(r.dep || '')})</div></div>
-        <div class="toolbar"><button class="btn ghost sm" id="bk-edit">✎ Modifier</button><button class="btn ghost sm" id="bk-arch">${r.archive ? '↺ Restaurer' : '⌫ Archiver'}</button></div>
+        <div class="toolbar"><button class="btn ghost sm" id="bk-edit">✎ Modifier</button>${scope.isDirection
+          ? '<button class="btn ghost sm" id="bk-cand" title="Ouvre une candidature dans l’écran Mentoring, préremplie avec cette fiche">○ Candidature</button>'
+          : ''}<button class="btn ghost sm" id="bk-arch">${r.archive ? '↺ Restaurer' : '⌫ Archiver'}</button></div>
       </div>
       <div class="detail">
         <div>
@@ -91,6 +93,19 @@ export function openBroker(id, onChange) {
     const m = openModal(`${r.prenom || ''} ${r.nom || ''}`.trim(), html, { wide: true, onClose: () => onChange?.() });
     m.querySelector('#bk-edit').onclick = () => brokerForm(r, (nid) => nid ? render() : onChange?.(), render);
     m.querySelector('#bk-arch').onclick = async () => { await db.update('broker_profiles', id, { archive: !r.archive }); toast(r.archive ? 'Profil restauré' : 'Profil archivé'); render(); };
+    // ⚠ LE PONT VERS LE MENTORING, EN IMPORT DIFFÉRÉ ET NON EN TÊTE DE FICHIER.
+    // `courtage-mentoring.js` importe `courtage.js`, qui importe ce fichier :
+    // un import statique aurait fermé le cercle, et une `const` lue avant son
+    // tour dans un cycle de modules ES casse au chargement, pas à l'usage.
+    m.querySelector('#bk-cand')?.addEventListener('click', async () => {
+      const { candidatureForm } = await import('./courtage-mentoring.js');
+      candidatureForm(null, () => { toast('Candidature ouverte dans l’écran Mentoring'); render(); }, {
+        prenom: r.prenom, nom: r.nom, ville: r.ville, dep: r.dep, email: r.email, telephone: r.tel,
+        reseau_actuel: r.reseau, orias: r.orias, exp_years: r.exp_years,
+        source: 'vivier', source_detail: `Profil repéré dans le vivier${r.reseau ? ' — ' + r.reseau : ''}`,
+        broker_id: r.id,
+      });
+    });
     m.querySelector('#bk-save').onclick = async () => {
       const suivi = m.querySelector('#bk-suivi').value; const notes = m.querySelector('#bk-notes').value;
       const patch = { suivi, notes }; if (suivi !== 'new' && suivi !== (r.suivi || 'new')) patch.last_contact_at = new Date().toISOString();

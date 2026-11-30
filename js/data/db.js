@@ -17,6 +17,15 @@ export const TABLES = ['profiles', 'organisations', 'contacts', 'deals', 'activi
   'locatif_pros',
   // module Vivier courtiers
   'broker_profiles',
+  // ⚠ L'ÉCRAN MENTORING, ET SES DEUX POPULATIONS QUI NE SE MÉLANGENT PAS
+  // (30/11/2026). `courtage_candidatures` porte les courtiers qui DEMANDENT à
+  // rejoindre — entrant, quelques lignes. `courtage_membres` porte ceux qui y
+  // sont déjà, et son `parrain_id` dessine l'organisation dont le barème de
+  // Pretto Galaxie calcule les niveaux. Ni l'une ni l'autre n'est
+  // `broker_profiles` : celui-là est la prospection SORTANTE, 742 profils
+  // froids où trois demandes auraient disparu. Direction seule, les deux : le
+  // classement dit ce que chaque membre rapporte.
+  'courtage_candidatures', 'courtage_membres',
   // documents (pièces jointes)
   'documents',
   // espace BTP Expertise : référentiels internes

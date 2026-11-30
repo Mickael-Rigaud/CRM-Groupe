@@ -112,6 +112,10 @@ export const pages = {
   // cloisonnement (19/11/2026).
   courtage_agenda: ecran('./courtage-agenda.js', 'courtageAgendaPage'),
   courtage_vivier: ecran('./courtage.js', 'courtageVivierPage'),
+  // ⚠ UN ÉCRAN À PART, ET PAS UN ONGLET DU VIVIER (30/11/2026) : le vivier est
+  // la prospection sortante, le mentoring est l'entrant — les candidatures —
+  // plus le classement du réseau par niveau de rémunération.
+  courtage_mentoring: ecran('./courtage-mentoring.js', 'courtageMentoringPage'),
   courtage_analyse: ecran('./communication.js', 'courtageAnalysePage'),
   courtage_communication: ecran('./communication.js', 'courtageCommunicationPage'),
   dashboard: ecran('./dashboard.js', 'dashboardPage'),
