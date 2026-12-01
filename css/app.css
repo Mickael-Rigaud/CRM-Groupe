@@ -11294,3 +11294,20 @@ button.u-tab { border: 0; background: transparent; }
   .rdc-seg button { padding: 7px 10px; font-size: 12.5px; }
 }
 @media (prefers-reduced-motion: reduce) { .rdc-seg button { transition: none; } }
+
+
+/* ---- La grille d'un devis prend la couleur de son métier (01/12/2026)
+   Élodie : « je voudrais une couleur différente pour distinguer les deux
+   prestations ». Ce sont les teintes de « Cotation dépannage » — orange pour
+   l'électricité, bleu pour la plomberie — définies une seule fois dans
+   `data/rgd-devis-crm.js` et servies ici comme là-bas.
+
+   ⚠ LA PASTILLE SE VOIT SUR LES DEUX, choisie ou non : c'est elle qui dit
+   qu'il y a deux mondes. Le nom seul, en gris, ne distingue rien.
+   ------------------------------------------------------------------------- */
+.rdc-seg-metier button { display: inline-flex; align-items: center; gap: 7px; }
+.rdc-seg-metier button i { width: 9px; height: 9px; border-radius: 3px; background: var(--m);
+  flex: none; opacity: .55; transition: opacity .15s; }
+.rdc-seg-metier button.on { color: var(--m); }
+.rdc-seg-metier button.on i { opacity: 1; }
+.rdc-seg-metier button:hover i { opacity: .85; }

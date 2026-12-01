@@ -108,6 +108,14 @@ export const PAR_UNITE = { heure: '/h', m2: '/m²', ml: '/ml' };
 // le nom du métier. Un métier absent d'ici s'affiche par sa clé, il ne disparaît pas.
 export const METIERS = { electricite: 'Électricité', plomberie: 'Plomberie' };
 
+// ⚠ UNE COULEUR PAR GRILLE, DÉFINIE UNE SEULE FOIS (01/12/2026, Élodie : « je
+// voudrais une couleur différente pour distinguer les deux prestations »). Elle
+// tient l'onglet de « Cotation dépannage » et le choix de grille d'un devis :
+// deux listes qui se ressemblent beaucoup se distinguent ainsi sans lire le
+// titre. Deux définitions auraient fini par donner deux bleus différents.
+export const COULEUR_METIER = { electricite: '#FD7A2D', plomberie: '#0E7FA8' };
+export const couleurMetier = (m) => COULEUR_METIER[m] || 'var(--accent)';
+
 // ⚠ LES PRESTATIONS SONT RANGÉES PAR CATÉGORIE (29/10/2026, Élodie : « je
 // voudrais que ce soit plus clair visuellement, sépare les prestations »). La
 // catégorie vit sur le tarif (`rgd_tarifs.categorie`) et chaque ligne de devis

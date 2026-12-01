@@ -36,7 +36,7 @@ import { db } from '../data/db.js';
 import { esc, eur, toast, openModal, closeModal } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadre, guard } from './rgd-espace.js';
-import { METIERS, nomMetier, PAR_UNITE, parCategorie, AUTRES } from '../data/rgd-devis-crm.js';
+import { METIERS, nomMetier, PAR_UNITE, parCategorie, AUTRES, couleurMetier } from '../data/rgd-devis-crm.js';
 
 const euros = (n) => eur(n, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const LIBELLE_UNITE = { forfait: 'Forfait', heure: 'À l’heure', m2: 'Au m²', ml: 'Au mètre linéaire' };
@@ -44,8 +44,9 @@ const TITRE = 'Cotation dépannage';
 
 // La couleur d'un métier : elle tient l'onglet, la référence et le prix. Deux
 // grilles qui se ressemblent beaucoup se distinguent ainsi d'un coup d'œil.
-const COULEUR = { electricite: '#FD7A2D', plomberie: '#0E7FA8' };
-const couleurDe = (m) => COULEUR[m] || 'var(--accent)';
+// ⚠ ELLE VIT DANS `data/rgd-devis-crm.js` DEPUIS LE 01/12/2026 : le formulaire
+// de devis s'en sert aussi, et deux définitions auraient divergé.
+const couleurDe = couleurMetier;
 
 // Un code stable pour une prestation créée ici : il ne sert qu'à relier les
 // lignes de la grille entre elles (« ajoute aussi »), jamais à l'affichage.

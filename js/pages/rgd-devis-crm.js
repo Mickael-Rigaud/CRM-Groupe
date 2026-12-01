@@ -21,7 +21,7 @@ import { esc, eur, toast, openModal, closeModal, fmtDate } from '../ui.js';
 import { scope } from '../data/scope.js';
 import { valeursProjet } from '../data/rgd-projet.js';
 import {
-  TVA, TVA_DEFAUT, UNITES, PAR_UNITE, nomMetier, tarifsDe, metiersAvecGrille,
+  TVA, TVA_DEFAUT, UNITES, PAR_UNITE, nomMetier, couleurMetier, tarifsDe, metiersAvecGrille,
   totaux, plancher, ligneDepuisTarif, parCategorie, messageDevisCrm, envoyerDevisCrm, enregistrerDevisCrm, changerStatutDevisCrm, supprimerDevisCrm, signerSurPlace,
   // ⚠ `marquerReglee` et `annulerReglement` ont quitté cet écran le 11/11/2026 :
   // ils vivent dans `rgd-encaissement.js`, qui est désormais la seule porte.
@@ -589,9 +589,15 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
         <label class="rdc-objet"><span>Objet ${dev ? 'du devis' : 'de la facture'}</span>
           <input id="rdc-objet" value="${esc(etat.objet)}" placeholder="${dev ? 'Rénovation électrique complète, mise aux normes…' : 'Dépannage électrique, mise aux normes du tableau…'}" ${dis}></label>
         <div class="rdc-reglages">
+          ${/* ⚠ CHAQUE GRILLE SA COULEUR (01/12/2026, Élodie : « je voudrais une
+                couleur différente pour distinguer les deux prestations »). La
+                pastille se voit même sur la grille qu'on n'a pas choisie, sinon
+                les deux noms se ressemblent trop pour qu'on sache où l'on est.
+                Ce sont les teintes de « Cotation dépannage », pas d'autres. */ ''}
           ${metiers.length > 1 && !existant ? `<div class="rdc-reglage"><span>Grille</span>
-            <div class="rdc-seg">${metiers.map(k => `<button type="button" class="${k === etat.metier ? 'on' : ''}"
-              data-metier="${esc(k)}">${esc(nomMetier(k))}</button>`).join('')}</div></div>` : ''}
+            <div class="rdc-seg rdc-seg-metier">${metiers.map(k => `<button type="button"
+              class="${k === etat.metier ? 'on' : ''}" style="--m:${couleurMetier(k)}"
+              data-metier="${esc(k)}"><i aria-hidden="true"></i>${esc(nomMetier(k))}</button>`).join('')}</div></div>` : ''}
           <div class="rdc-reglage"><span>TVA</span>
             <div class="rdc-seg">${TVA.map(v => `<button type="button" class="${v === etat.tva_taux ? 'on' : ''}"
               data-tva="${v}" ${dis} title="${esc(AIDE_TVA[v] || '')}">${String(v).replace('.', ',')} %</button>`).join('')}</div></div>
