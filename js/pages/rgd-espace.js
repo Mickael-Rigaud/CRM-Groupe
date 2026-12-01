@@ -27,13 +27,13 @@ export const ONGLETS = [
   // comme demandé. Direction seule (`RESERVES_DIRECTION`).
   { hash: '#/rgd/planning', label: 'Planning chantier' },
   // ⚠ LE MENU A ÉTÉ REDESSINÉ PAR ÉLODIE LE 10/11/2026, dans cet ordre :
-  // Base de données, Partenaires, Cotation dépannage électrique, Agenda,
+  // Base de données, Partenaires, Cotation dépannage, Agenda,
   // Formations, Inspirations, Communication, Costructor, Autres. Les intitulés
   // de groupe n'ont pas de page. Le Pipeline a été retiré (« elle ne sert à
   // rien ») : `#/rgd/chantiers` retombe sur la vue d'ensemble.
   //
   // ⚠ LES ADRESSES NE CHANGENT PAS QUAND UN NOM CHANGE : « Tarifs » s'appelle
-  // « Cotation dépannage électrique » mais reste `#/rgd/tarifs`, la
+  // « Cotation dépannage » mais reste `#/rgd/tarifs`, la
   // « Synchronisation » reste `#/rgd/costructor`. Un nom d'écran se renomme,
   // une adresse se casse.
   { label: 'Base de données', sous: [
@@ -60,7 +60,7 @@ export const ONGLETS = [
     { hash: '#/rgd/prospection', label: 'Vivier sous-traitants' },
   ] },
   // La grille des devis du CRM (29/10/2026), direction seule.
-  { hash: '#/rgd/tarifs', label: 'Cotation dépannage électrique' },
+  { hash: '#/rgd/tarifs', label: 'Cotation dépannage' },
   { hash: '#/rgd/agenda', label: 'Agenda' },
   { hash: '#/rgd/formations', label: 'Formations' },
   // Les photos des réalisations rangées par catégorie du site, pour les montrer

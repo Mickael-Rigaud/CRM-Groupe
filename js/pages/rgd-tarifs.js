@@ -4,6 +4,18 @@
 // grille vit dans `rgd_tarifs` (migration 20261029140345) et sert à faire les
 // devis du CRM, depuis la fiche d'un client.
 //
+// ⚠ DEUX MÉTIERS DEPUIS LE 01/12/2026 : l'électricité (15 prestations) et la
+// plomberie (44, référencées PLO-01 à PLO-44). La table portait déjà la colonne
+// `metier` ; il manquait les lignes, le nom du métier dans `METIERS` et un
+// écran qui tienne à 44 prestations.
+//
+// ⚠ L'ÉCRAN EST UN CATALOGUE, PAS UN TABLEAU (01/12/2026). Élodie, devant trois
+// maquettes cliquables : « le c ». Les catégories à gauche, les prestations de
+// celle qu'on choisit à droite, et la modification dans une fenêtre. Le tableau
+// d'avant montrait toutes les prestations à la suite, chacune avec ses six
+// champs de saisie ouverts : à quinze lignes c'était dense, à cinquante-neuf
+// c'était illisible, et on ne pouvait plus lire un prix sans le risquer.
+//
 // ⚠ RÉSERVÉ À LA DIRECTION, ET LA BASE LE DIT AVANT L'ÉCRAN : les policies
 // d'écriture de `rgd_tarifs` sont en `my_role() = 'direction'`. Franck lit la
 // grille (il en a besoin pour chiffrer) mais ne la change pas.
@@ -21,13 +33,19 @@
 // dessous. Sans lui, le prix est un prix proposé que Franck peut baisser.
 import { scope } from '../data/scope.js';
 import { db } from '../data/db.js';
-import { esc, eur, toast } from '../ui.js';
+import { esc, eur, toast, openModal, closeModal } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadre, guard } from './rgd-espace.js';
 import { METIERS, nomMetier, PAR_UNITE, parCategorie, AUTRES } from '../data/rgd-devis-crm.js';
 
 const euros = (n) => eur(n, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
 const LIBELLE_UNITE = { forfait: 'Forfait', heure: 'À l’heure', m2: 'Au m²', ml: 'Au mètre linéaire' };
+const TITRE = 'Cotation dépannage';
+
+// La couleur d'un métier : elle tient l'onglet, la référence et le prix. Deux
+// grilles qui se ressemblent beaucoup se distinguent ainsi d'un coup d'œil.
+const COULEUR = { electricite: '#FD7A2D', plomberie: '#0E7FA8' };
+const couleurDe = (m) => COULEUR[m] || 'var(--accent)';
 
 // Un code stable pour une prestation créée ici : il ne sert qu'à relier les
 // lignes de la grille entre elles (« ajoute aussi »), jamais à l'affichage.
@@ -40,217 +58,278 @@ const codeDepuis = (libelle, pris) => {
 };
 
 export const rgdTarifsPage = {
-  title: () => 'RGD Renova — Cotation dépannage électrique',
+  title: () => `RGD Renova — ${TITRE}`,
   render(root) {
     if (guard(root)) return {};
     const coquille = poserEspace(root);
-    // Ce qui est modifié et pas encore enregistré, par identifiant de ligne.
-    // Un redessin venu d'ailleurs (temps réel) ne doit pas effacer une saisie.
-    const brouillons = new Map();
-    const state = { metier: 'electricite', ajout: false };
+    const state = { metier: 'electricite', categorie: null, q: '' };
 
-    const lignes = () => db.t('rgd_tarifs').filter(t => t.metier === state.metier)
+    const toutes = (m) => db.t('rgd_tarifs').filter(t => t.metier === m)
       .sort((a, b) => (a.ordre || 0) - (b.ordre || 0));
 
-    const valeur = (t) => brouillons.get(t.id) || t;
+    // Les métiers connus, plus ceux que la base porte sans qu'on les ait
+    // nommés : une grille importée ne doit pas rester invisible.
+    const metiers = () => [...new Set([...Object.keys(METIERS), ...db.t('rgd_tarifs').map(t => t.metier)])];
 
-    const ligneHtml = (t0) => {
-      const t = valeur(t0);
-      const modifie = brouillons.has(t0.id);
-      const variantes = t.variantes || [];
-      const lies = (t.ajoute_aussi || []).map(c => db.t('rgd_tarifs').find(x => x.metier === t.metier && x.code === c)?.libelle || c);
-      return `<tr data-tarif="${esc(t0.id)}" class="${t.actif === false ? 'est-retire' : ''} ${modifie ? 'est-modifie' : ''}">
-        <td class="rtf-presta">
-          ${t.reference ? `<small class="muted">Réf. ${esc(t.reference)}</small>` : ''}
-          <input data-champ="libelle" value="${esc(t.libelle)}" aria-label="Prestation">
-          <input data-champ="precision" value="${esc(t.precision || '')}" placeholder="Précision (facultatif)" aria-label="Précision" class="rtf-precision">
-          <label class="rtf-categorie"><span>Catégorie</span><input data-champ="categorie" value="${esc(t.categorie || '')}" list="rtf-categories" placeholder="${esc(AUTRES)}" aria-label="Catégorie"></label>
-          ${lies.length ? `<small class="muted">Ajoute aussi sur le devis : ${esc(lies.join(', '))}</small>` : ''}
-          ${t.actif === false ? '<small class="rtf-retire">Retirée : elle n’est plus proposée sur les nouveaux devis.</small>' : ''}
-        </td>
-        <td class="rtf-unite"><select data-champ="unite" aria-label="Unité">
-          ${Object.entries(LIBELLE_UNITE).map(([k, l]) => `<option value="${k}" ${k === t.unite ? 'selected' : ''}>${l}</option>`).join('')}
-        </select></td>
-        <td class="rtf-prix">
-          ${variantes.length ? `<div class="rtf-variantes">
-            ${variantes.map((v, i) => `<div class="rtf-variante">
-              <input data-variante="${i}" data-vchamp="libelle" value="${esc(v.libelle)}" aria-label="Variante">
-              <span class="rtf-euro"><input type="number" inputmode="decimal" min="0" step="1" data-variante="${i}" data-vchamp="prix_ht" value="${esc(v.prix_ht)}" aria-label="Prix HT de la variante"> €</span>
-              <button type="button" class="icon-btn" data-retirer-variante="${i}" aria-label="Retirer la variante">✕</button>
-            </div>`).join('')}
-          </div>` : `<span class="rtf-euro"><input type="number" inputmode="decimal" min="0" step="1" data-champ="prix_ht" value="${esc(t.prix_ht)}" aria-label="Prix HT"> €${PAR_UNITE[t.unite] || ''}</span>`}
-          <button type="button" class="lien rtf-ajout-variante" data-ajouter-variante>+ variante</button>
-        </td>
-        <td class="rtf-des"><label class="check"><input type="checkbox" data-champ="a_partir_de" ${t.a_partir_de ? 'checked' : ''}> Dès</label></td>
-        <td class="rtf-actions">
-          ${modifie ? `<button type="button" class="btn sm" data-enregistrer>Enregistrer</button>
-            <button type="button" class="btn ghost sm" data-annuler>Annuler</button>`
-            : `<button type="button" class="btn ghost sm" data-actif>${t.actif === false ? 'Remettre' : 'Retirer'}</button>`}
-        </td>
-      </tr>`;
+    /** La recherche porte sur le libellé ET la référence : « PLO-12 » doit tomber juste. */
+    const retenues = () => {
+      const q = state.q.trim().toLowerCase();
+      if (!q) return toutes(state.metier);
+      return toutes(state.metier).filter(t =>
+        String(t.libelle || '').toLowerCase().includes(q)
+        || String(t.reference || '').toLowerCase().includes(q)
+        || String(t.categorie || '').toLowerCase().includes(q));
     };
+
+    const groupes = () => parCategorie(retenues(), t => t.categorie);
+
+    const fourchette = (items) => {
+      const p = items.map(({ item }) => Number(item.prix_ht)).filter(n => n >= 0);
+      if (!p.length) return '';
+      const lo = Math.min(...p), hi = Math.max(...p);
+      return lo === hi ? euros(lo) : `${euros(lo)} à ${euros(hi)}`;
+    };
+
+    const prixHtml = (t) => {
+      const variantes = t.variantes || [];
+      const bas = variantes.length ? Math.min(...variantes.map(v => Number(v.prix_ht))) : Number(t.prix_ht);
+      return `${t.a_partir_de || variantes.length > 1 ? '<span class="rtf-des">dès</span>' : ''}
+        <span class="rtf-montant">${esc(euros(bas))}</span>
+        <span class="rtf-unite">HT${PAR_UNITE[t.unite] || ''}</span>`;
+    };
+
+    const prestationHtml = (t) => `<button type="button" class="rtf-pr${t.actif === false ? ' est-retire' : ''}"
+        data-tarif="${esc(t.id)}">
+      <span class="rtf-ref">${t.reference ? esc(t.reference) : '—'}</span>
+      <span class="rtf-lib">${esc(t.libelle)}
+        ${t.precision ? `<small>${esc(t.precision)}</small>` : ''}
+        ${t.actif === false ? '<small class="rtf-retire">Retirée des nouveaux devis</small>' : ''}</span>
+      <span class="rtf-prix">${prixHtml(t)}</span>
+    </button>`;
 
     const draw = () => {
       if (!scope.isDirection) {
-        root.innerHTML = cadre('#/rgd/tarifs', 'Cotation dépannage électrique',
+        root.innerHTML = cadre('#/rgd/tarifs', TITRE,
           '<section class="card"><div class="empty">La grille des tarifs se modifie par la direction.</div></section>');
         return;
       }
-      const liste = lignes();
-      const metiers = [...new Set([...Object.keys(METIERS), ...db.t('rgd_tarifs').map(t => t.metier)])];
-      root.innerHTML = cadre('#/rgd/tarifs', 'Cotation dépannage électrique', `
+      const gs = groupes();
+      // La catégorie ouverte doit exister dans ce que l'on montre : changer de
+      // métier ou chercher un mot la remplace par la première qui répond.
+      if (!gs.some(g => g.categorie === state.categorie)) state.categorie = gs[0]?.categorie || null;
+      const g = gs.find(x => x.categorie === state.categorie);
+      const actives = toutes(state.metier).filter(t => t.actif !== false).length;
+
+      root.innerHTML = cadre('#/rgd/tarifs', TITRE, `
         <div class="alert rgd-source"><b>i</b><div>Ces prix servent aux <b>devis faits dans le CRM</b>
           (bouton « + Faire un devis » sur la fiche d’un client). Tous les prix sont <b>HT</b>.
           Changer un prix ne modifie <b>pas</b> les devis déjà faits : seuls les suivants le prennent.</div></div>
-        <section class="card">
-          <div class="card-head"><h2>Grille ${esc(nomMetier(state.metier))}</h2>
-            <span class="grow"></span>
-            ${metiers.length > 1 ? `<select id="rtf-metier">${metiers.map(m => `<option value="${esc(m)}" ${m === state.metier ? 'selected' : ''}>${esc(nomMetier(m))}</option>`).join('')}</select>` : ''}
-            <span class="muted small">${liste.filter(t => t.actif !== false).length} prestation(s)</span></div>
-          <div class="table-wrap rtf-table"><table class="tbl-grille">
-            <thead><tr><th>Prestation</th><th>Unité</th><th>Prix HT</th><th title="Le prix est un minimum : il se monte sur le devis, il ne se baisse pas">Dès</th><th></th></tr></thead>
-            ${parCategorie(liste, t => t.categorie).map(({ categorie, items }) => `<tbody>
-              <tr class="rtf-cat"><th colspan="5">${esc(categorie)}</th></tr>
-              ${items.map(({ item }) => ligneHtml(item)).join('')}
-            </tbody>`).join('')}
-          </table></div>
-          <datalist id="rtf-categories">${[...new Set(liste.map(t => t.categorie).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-          ${state.ajout ? `<form class="form rtf-nouvelle" id="rtf-nouvelle">
-            <div class="field"><label>Nouvelle prestation</label><input name="libelle" required placeholder="Pose d’un point lumineux…"></div>
-            <div class="field half"><label>Catégorie</label><input name="categorie" list="rtf-categories" placeholder="Prises et interrupteurs…"></div>
-            <div class="field half"><label>Unité</label><select name="unite">${Object.entries(LIBELLE_UNITE).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select></div>
-            <div class="field half"><label>Prix HT (€)</label><input name="prix_ht" type="number" inputmode="decimal" min="0" step="1" required></div>
-            <div class="field"><label class="check"><input type="checkbox" name="a_partir_de"> Prix « dès » (un minimum)</label></div>
-            <div class="form-actions"><button type="button" class="btn ghost" id="rtf-ajout-annuler">Annuler</button>
-              <button class="btn primary">Ajouter à la grille</button></div>
-          </form>` : `<div class="toolbar"><button type="button" class="btn" id="rtf-ajout">+ Ajouter une prestation</button></div>`}
+        <section class="card rtf-cat-page" style="--m:${couleurDe(state.metier)}">
+          <div class="rtf-barre">
+            <div class="rtf-metiers" role="tablist" aria-label="Métier">
+              ${metiers().map(m => `<button type="button" role="tab" aria-selected="${m === state.metier}"
+                class="rtf-metier${m === state.metier ? ' on' : ''}" data-metier="${esc(m)}"
+                style="--m:${couleurDe(m)}">${esc(nomMetier(m))}
+                <i>${toutes(m).filter(t => t.actif !== false).length}</i></button>`).join('')}
+            </div>
+            <label class="rtf-cherche"><input id="rtf-q" type="search" value="${esc(state.q)}"
+              placeholder="Chercher une prestation, une référence…" aria-label="Chercher une prestation"></label>
+            <button type="button" class="btn sm" id="rtf-ajout">+ Ajouter</button>
+          </div>
+
+          ${gs.length ? `<div class="rtf-colonnes">
+            <nav class="rtf-sommaire" aria-label="Catégories">
+              ${gs.map(x => `<button type="button" class="rtf-som${x.categorie === state.categorie ? ' on' : ''}"
+                data-cat="${esc(x.categorie)}">${esc(x.categorie)}<b>${x.items.length}</b></button>`).join('')}
+            </nav>
+            <div class="rtf-liste">
+              <div class="rtf-liste-tete">
+                <h2>${esc(g.categorie)}</h2>
+                <span class="muted small">${g.items.length} prestation${g.items.length > 1 ? 's' : ''}${
+                  fourchette(g.items) ? ` · ${esc(fourchette(g.items))}` : ''}</span>
+              </div>
+              ${g.items.map(({ item }) => prestationHtml(item)).join('')}
+            </div>
+          </div>` : `<div class="empty">${state.q
+            ? 'Aucune prestation ne correspond à cette recherche.'
+            : 'Cette grille est vide. « + Ajouter » pose la première prestation.'}</div>`}
+
+          <p class="muted small rtf-pied">${actives} prestation${actives > 1 ? 's' : ''} dans la grille
+            ${esc(nomMetier(state.metier))}. Une prestation se modifie en cliquant dessus.</p>
         </section>`);
       lier();
-    };
-
-    // Le brouillon d'une ligne : une copie qu'on modifie, posée au premier
-    // changement. Le bouton Enregistrer n'apparaît qu'alors.
-    const brouillonDe = (id) => {
-      if (!brouillons.has(id)) brouillons.set(id, structuredClone(db.byId('rgd_tarifs', id)));
-      return brouillons.get(id);
-    };
-    // Un champ tapé met le brouillon à jour SANS REDESSINER : un redessin
-    // ferait perdre le curseur dès la première touche. Au premier changement,
-    // seule la case des boutons est refaite, pour faire paraître Enregistrer.
-    const touche = (id, maj, tr) => {
-      const neuf = !brouillons.has(id);
-      maj(brouillonDe(id));
-      if (!neuf || !tr) return;
-      tr.classList.add('est-modifie');
-      tr.querySelector('.rtf-actions').innerHTML = `<button type="button" class="btn sm" data-enregistrer>Enregistrer</button>
-        <button type="button" class="btn ghost sm" data-annuler>Annuler</button>`;
-      lierActions(tr, id);
     };
 
     const verifier = (t) => {
       if (!String(t.libelle || '').trim()) return 'Une prestation doit avoir un nom';
       const prix = (t.variantes || []).length ? t.variantes.map(v => Number(v.prix_ht)) : [Number(t.prix_ht)];
-      if (prix.some(p => !(p >= 0) || String(p) === 'NaN')) return 'Un prix est vide ou n’est pas un nombre';
+      if (prix.some(p => !(p >= 0))) return 'Un prix est vide ou n’est pas un nombre';
       if ((t.variantes || []).some(v => !String(v.libelle || '').trim())) return 'Une variante n’a pas de nom';
       return null;
     };
 
-    const enregistrer = async (id) => {
-      const t = brouillons.get(id);
-      if (!t) return;
-      const motif = verifier(t);
-      if (motif) { toast(motif, 'error'); return; }
-      const variantes = (t.variantes || []).map(v => ({ libelle: String(v.libelle).trim(), prix_ht: Number(v.prix_ht) }));
-      try {
-        await db.update('rgd_tarifs', id, {
-          libelle: String(t.libelle).trim(),
-          precision: String(t.precision || '').trim() || null,
-          categorie: String(t.categorie || '').trim() || null,
-          unite: t.unite,
-          // Avec des variantes, le prix de la ligne est la moins chère : c'est
-          // celui qu'affiche la grille du devis (« dès 1 090 € »).
-          prix_ht: variantes.length ? Math.min(...variantes.map(v => v.prix_ht)) : Number(t.prix_ht),
-          variantes,
-          a_partir_de: !!t.a_partir_de,
-        });
-        brouillons.delete(id);
-        toast(`« ${String(t.libelle).trim()} » enregistrée`);
-        draw();
-      } catch (e) { toast(`Non enregistré — ${String(e.message).slice(0, 120)}`, 'error'); }
-    };
+    /**
+     * La fenêtre d'une prestation — la même pour en créer une et pour en
+     * modifier une, comme la fiche d'un compte.
+     *
+     * ⚠ LA SAISIE VIT DANS `t`, PAS DANS LE DOM : les variantes se redessinent
+     * à chaque ajout ou retrait, et relire les champs après coup perdrait ce
+     * qui vient d'être tapé.
+     */
+    const ouvrir = (tarif) => {
+      const creation = !tarif;
+      const t = creation
+        ? { libelle: '', precision: '', categorie: state.categorie === AUTRES ? '' : (state.categorie || ''),
+            unite: 'forfait', prix_ht: '', a_partir_de: false, variantes: [] }
+        : structuredClone(tarif);
+      const lies = (t.ajoute_aussi || [])
+        .map(c => db.t('rgd_tarifs').find(x => x.metier === t.metier && x.code === c)?.libelle || c);
+      const cats = [...new Set(toutes(state.metier).map(x => x.categorie).filter(Boolean))];
 
-    function lierActions(tr, id) {
-      tr.querySelector('[data-enregistrer]')?.addEventListener('click', () => enregistrer(id));
-      tr.querySelector('[data-annuler]')?.addEventListener('click', () => { brouillons.delete(id); draw(); });
-    }
+      const corps = () => `<div class="form rtf-f">
+        <div class="field"><label>Prestation *</label>
+          <input id="f-lib" value="${esc(t.libelle)}" placeholder="Remplacement d’un mitigeur de lavabo…"></div>
+        <div class="field"><label>Précision <span class="muted">(facultatif)</span></label>
+          <input id="f-prec" value="${esc(t.precision || '')}" placeholder="Forfait de base, plus la main-d’œuvre…"></div>
+        <div class="field half"><label>Catégorie</label>
+          <input id="f-cat" value="${esc(t.categorie || '')}" list="rtf-cats" placeholder="${esc(AUTRES)}"></div>
+        <div class="field half"><label>Unité</label>
+          <select id="f-unite">${Object.entries(LIBELLE_UNITE).map(([k, l]) =>
+            `<option value="${k}" ${k === t.unite ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+        ${(t.variantes || []).length ? `<div class="field"><label>Variantes</label>
+          <div class="rtf-variantes">${t.variantes.map((v, i) => `<div class="rtf-variante">
+            <input data-v="${i}" data-vc="libelle" value="${esc(v.libelle)}" placeholder="Standard" aria-label="Nom de la variante">
+            <span class="rtf-euro"><input type="number" inputmode="decimal" min="0" step="1" data-v="${i}" data-vc="prix_ht"
+              value="${esc(v.prix_ht)}" aria-label="Prix HT de la variante"> €</span>
+            <button type="button" class="icon-btn" data-v-retirer="${i}" aria-label="Retirer la variante">✕</button>
+          </div>`).join('')}</div></div>`
+        : `<div class="field half"><label>Prix HT (€) *</label>
+          <input id="f-prix" type="number" inputmode="decimal" min="0" step="1" value="${esc(t.prix_ht)}"></div>`}
+        <div class="field half"><label class="check"><input type="checkbox" id="f-des" ${t.a_partir_de ? 'checked' : ''}>
+          Prix « dès » <span class="muted">(un minimum)</span></label></div>
+        <div class="field"><button type="button" class="lien" id="f-v-ajout">+ Ajouter une variante</button></div>
+        ${lies.length ? `<p class="muted small">Ajoute aussi sur le devis : ${esc(lies.join(', '))}</p>` : ''}
+        <datalist id="rtf-cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
+      </div>
+      <div class="form-actions rtf-f-actions">
+        ${creation ? '' : `<button type="button" class="btn ghost" id="f-actif">${
+          tarif.actif === false ? 'Remettre dans la grille' : 'Retirer de la grille'}</button>`}
+        <span class="grow"></span>
+        <button type="button" class="btn ghost" id="f-annuler">Annuler</button>
+        <button type="button" class="btn" id="f-ok">${creation ? 'Ajouter' : 'Enregistrer'}</button>
+      </div>`;
 
-    function lier() {
-      root.querySelector('#rtf-metier')?.addEventListener('change', (e) => { state.metier = e.target.value; draw(); });
-      root.querySelectorAll('tr[data-tarif]').forEach(tr => {
-        const id = tr.dataset.tarif;
-        tr.querySelectorAll('[data-champ]').forEach(c => {
-          const champ = c.dataset.champ;
-          const ev = c.type === 'checkbox' || c.tagName === 'SELECT' ? 'change' : 'input';
-          c.addEventListener(ev, () => touche(id, (t) => {
-            t[champ] = c.type === 'checkbox' ? c.checked : c.value;
-          }, tr));
+      const monter = () => {
+        openModal(creation ? `Nouvelle prestation — ${nomMetier(state.metier)}`
+          : `${tarif.reference ? tarif.reference + ' — ' : ''}${tarif.libelle}`, corps(), { onOpen: brancher });
+      };
+
+      // Ce qui est tapé est recopié dans `t` avant tout redessin de la fenêtre.
+      const relever = (m) => {
+        const v = (id) => m.querySelector('#' + id);
+        if (v('f-lib')) t.libelle = v('f-lib').value;
+        if (v('f-prec')) t.precision = v('f-prec').value;
+        if (v('f-cat')) t.categorie = v('f-cat').value;
+        if (v('f-unite')) t.unite = v('f-unite').value;
+        if (v('f-des')) t.a_partir_de = v('f-des').checked;
+        if (v('f-prix')) t.prix_ht = v('f-prix').value;
+        m.querySelectorAll('[data-vc]').forEach(c => {
+          t.variantes[Number(c.dataset.v)][c.dataset.vc] = c.value;
         });
-        tr.querySelectorAll('[data-vchamp]').forEach(c => c.addEventListener('input', () => touche(id, (t) => {
-          t.variantes[Number(c.dataset.variante)][c.dataset.vchamp] = c.value;
-        }, tr)));
-        tr.querySelectorAll('[data-retirer-variante]').forEach(b => b.onclick = () => {
-          const t = brouillonDe(id);
-          const [v] = t.variantes.splice(Number(b.dataset.retirerVariante), 1);
-          // La dernière variante retirée rend son prix à la ligne.
-          if (!t.variantes.length && v) t.prix_ht = Number(v.prix_ht);
-          draw();
-        });
-        tr.querySelector('[data-ajouter-variante]').onclick = () => {
-          const t = brouillonDe(id);
+      };
+
+      function brancher(m) {
+        m.querySelector('#f-annuler').onclick = () => closeModal();
+        m.querySelector('#f-v-ajout').onclick = () => {
+          relever(m);
           t.variantes = t.variantes || [];
           // La première variante reprend le prix de la ligne : sinon il
           // disparaîtrait de l'écran au moment même où on le découpe.
           if (!t.variantes.length) t.variantes.push({ libelle: 'Standard', prix_ht: Number(t.prix_ht) || 0 });
           t.variantes.push({ libelle: '', prix_ht: '' });
-          draw();
+          monter();
         };
-        lierActions(tr, id);
-        tr.querySelector('[data-actif]')?.addEventListener('click', async () => {
-          const t = db.byId('rgd_tarifs', id);
+        m.querySelectorAll('[data-v-retirer]').forEach(b => b.onclick = () => {
+          relever(m);
+          const [v] = t.variantes.splice(Number(b.dataset.vRetirer), 1);
+          // La dernière variante retirée rend son prix à la ligne.
+          if (!t.variantes.length && v) t.prix_ht = Number(v.prix_ht);
+          monter();
+        });
+        m.querySelector('#f-actif')?.addEventListener('click', async () => {
           try {
-            await db.update('rgd_tarifs', id, { actif: t.actif === false });
-            toast(t.actif === false ? `« ${t.libelle} » remise dans la grille` : `« ${t.libelle} » retirée des nouveaux devis`);
+            await db.update('rgd_tarifs', tarif.id, { actif: tarif.actif === false });
+            closeModal();
+            toast(tarif.actif === false ? `« ${tarif.libelle} » remise dans la grille`
+              : `« ${tarif.libelle} » retirée des nouveaux devis`);
             draw();
           } catch (e) { toast(`Non enregistré — ${String(e.message).slice(0, 120)}`, 'error'); }
         });
+        m.querySelector('#f-ok').onclick = async () => {
+          relever(m);
+          const motif = verifier(t);
+          if (motif) { toast(motif, 'error'); return; }
+          const variantes = (t.variantes || []).map(v => ({ libelle: String(v.libelle).trim(), prix_ht: Number(v.prix_ht) }));
+          const champs = {
+            libelle: String(t.libelle).trim(),
+            precision: String(t.precision || '').trim() || null,
+            categorie: String(t.categorie || '').trim() || null,
+            unite: t.unite,
+            // Avec des variantes, le prix de la ligne est la moins chère : c'est
+            // celui qu'affiche la grille du devis (« dès 1 090 € »).
+            prix_ht: variantes.length ? Math.min(...variantes.map(v => v.prix_ht)) : Number(t.prix_ht),
+            variantes,
+            a_partir_de: !!t.a_partir_de,
+          };
+          try {
+            if (creation) {
+              const liste = toutes(state.metier);
+              await db.insert('rgd_tarifs', {
+                ...champs, metier: state.metier,
+                code: codeDepuis(champs.libelle, new Set(liste.map(x => x.code))),
+                ordre: Math.max(0, ...liste.map(x => x.ordre || 0)) + 10,
+                ajoute_aussi: [], actif: true,
+              });
+            } else {
+              await db.update('rgd_tarifs', tarif.id, champs);
+            }
+            if (champs.categorie) state.categorie = champs.categorie;
+            closeModal();
+            toast(`« ${champs.libelle} » ${creation ? 'ajoutée à la grille' : 'enregistrée'}`);
+            draw();
+          } catch (e) { toast(`Non enregistré — ${String(e.message).slice(0, 120)}`, 'error'); }
+        };
+      }
+
+      monter();
+    };
+
+    function lier() {
+      root.querySelectorAll('[data-metier]').forEach(b => b.onclick = () => {
+        state.metier = b.dataset.metier; state.categorie = null; draw();
       });
-      root.querySelector('#rtf-ajout')?.addEventListener('click', () => { state.ajout = true; draw(); root.querySelector('#rtf-nouvelle [name=libelle]')?.focus(); });
-      root.querySelector('#rtf-ajout-annuler')?.addEventListener('click', () => { state.ajout = false; draw(); });
-      const form = root.querySelector('#rtf-nouvelle');
-      if (form) form.onsubmit = async (e) => {
-        e.preventDefault();
-        const f = new FormData(form);
-        const libelle = String(f.get('libelle') || '').trim();
-        const prix = Number(f.get('prix_ht'));
-        if (!libelle || !(prix >= 0)) { toast('Un nom et un prix sont nécessaires', 'error'); return; }
-        const toutes = db.t('rgd_tarifs').filter(t => t.metier === state.metier);
-        try {
-          await db.insert('rgd_tarifs', {
-            metier: state.metier,
-            code: codeDepuis(libelle, new Set(toutes.map(t => t.code))),
-            ordre: Math.max(0, ...toutes.map(t => t.ordre || 0)) + 10,
-            libelle, categorie: String(f.get('categorie') || '').trim() || null, unite: f.get('unite'), prix_ht: prix, a_partir_de: f.get('a_partir_de') === 'on',
-            variantes: [], ajoute_aussi: [], actif: true,
-          });
-          state.ajout = false;
-          toast(`« ${libelle} » ajoutée à la grille`);
+      root.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+        state.categorie = b.dataset.cat; draw();
+      });
+      root.querySelectorAll('[data-tarif]').forEach(b => b.onclick = () => {
+        ouvrir(db.byId('rgd_tarifs', b.dataset.tarif));
+      });
+      root.querySelector('#rtf-ajout')?.addEventListener('click', () => ouvrir(null));
+      const q = root.querySelector('#rtf-q');
+      if (q) {
+        // ⚠ LE CURSEUR SE REPOSE APRÈS LE REDESSIN : chaque touche refait
+        // l'écran, et sans cela on ne pourrait taper qu'une lettre.
+        q.oninput = () => {
+          state.q = q.value;
+          const pos = q.selectionStart;
           draw();
-        } catch (err) { toast(`Non enregistré — ${String(err.message).slice(0, 120)}`, 'error'); }
-      };
+          const neuf = root.querySelector('#rtf-q');
+          if (neuf) { neuf.focus(); neuf.setSelectionRange(pos, pos); }
+        };
+      }
     }
 
     draw();
     return { refresh: draw, destroy() { coquille.retirer(); } };
   },
 };
-

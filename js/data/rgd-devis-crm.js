@@ -102,7 +102,11 @@ export const MOYENS_PAIEMENT = {
 };
 export const PAR_UNITE = { heure: '/h', m2: '/m²', ml: '/ml' };
 
-export const METIERS = { electricite: 'Électricité' };
+// ⚠ LA PLOMBERIE EST ARRIVÉE LE 01/12/2026 (Élodie : « je voudrais ajouter la
+// partie plomberie dans cotation dépannage électrique »). La table portait déjà
+// la colonne `metier` et l'écran savait en changer ; il manquait les 44 lignes et
+// le nom du métier. Un métier absent d'ici s'affiche par sa clé, il ne disparaît pas.
+export const METIERS = { electricite: 'Électricité', plomberie: 'Plomberie' };
 
 // ⚠ LES PRESTATIONS SONT RANGÉES PAR CATÉGORIE (29/10/2026, Élodie : « je
 // voudrais que ce soit plus clair visuellement, sépare les prestations »). La
