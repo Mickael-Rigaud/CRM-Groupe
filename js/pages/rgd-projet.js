@@ -193,7 +193,7 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
     type_intervention: proj.type_intervention || '',
     superficie: proj.superficie || '',
     types_travaux: listeTravaux(proj.types_travaux),
-    depannage_type: proj.depannage_type || '',
+    depannage_type: listeTravaux(proj.depannage_type),
     // ⚠ LA VOIE N'EST PAS UNE COLONNE, ELLE SE DÉDUIT (01/12/2026, Élodie :
     // « je voudrais que l'on demande dès le début si c'est un dépannage ou une
     // intervention »). Un corps de métier coché sans chantier EST un dépannage,
@@ -357,6 +357,14 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
     </div>`;
 
   const puces = (cle, libelle, liste) => bloc(cle, libelle, liste, v[cle], true);
+  // ⚠ UN SEUL CHOIX, MAIS RANGÉ DANS UNE LISTE (01/12/2026, Élodie : « dans
+  // dépannage je devrais pouvoir sélectionner qu'un seul métier »). `puce` ne
+  // convient pas : elle écrit une chaîne, et `types_travaux` est une liste
+  // partout ailleurs — y poser un texte le ferait relire de travers par la
+  // fiche, par le mail et par `estDepannage`. Le rendu est celui d'un choix
+  // multiple, c'est le clic qui remplace au lieu d'ajouter.
+  const puceSeule = (cle, libelle, liste) =>
+    bloc(cle, libelle, liste, v[cle], true).replace(`data-puces="${cle}"`, `data-puce-seule="${cle}"`);
   const puce = (cle, libelle, liste, classe = '') =>
     bloc(cle, libelle, liste, v[cle] ? [v[cle]] : [], false, classe);
 
@@ -407,8 +415,8 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
     const metier = metierDepannage(v);
     const pannes = metier ? typesDePanne(metier) : [];
     return `
-      ${puces('types_travaux', 'Métier', metiers.map(m => m.nom))}
-      ${metier ? puce('depannage_type', 'Type de panne', pannes) : ''}
+      ${puceSeule('types_travaux', 'Métier', metiers.map(m => m.nom))}
+      ${metier ? puces('depannage_type', 'Types de panne', pannes) : ''}
       ${zone('projet_description', 'Détails', 3,
         'Ce qui ne va pas, depuis quand, ce qui a déjà été essayé…')}
       ${blocAdresseChantier()}`;
@@ -846,9 +854,28 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
       if (voie === 'depannage') {
         v.types_travaux = (v.types_travaux || []).filter(t => !CHANTIERS.includes(t));
       } else {
-        v.depannage_type = '';
+        // ⚠ UNE LISTE VIDE, PAS UNE CHAÎNE VIDE : `depannage_type` porte
+        // plusieurs types de panne depuis qu'Élodie l'a demandé, et les puces
+        // appellent `.filter` dessus. Une chaîne faisait planter le dessin au
+        // retour en dépannage — l'écran restait figé sur l'intervention.
+        v.depannage_type = [];
       }
       dessine();
+    });
+    // Le choix unique rangé dans une liste : le clic REMPLACE, un second clic
+    // sur la même puce déselectionne — c'est le seul moyen de revenir à « rien
+    // de choisi » après s'être trompé, comme pour `puce`.
+    dans.querySelectorAll('[data-puce-seule]').forEach(g => {
+      const cle = g.dataset.puceSeule;
+      g.querySelectorAll('.fa-chip').forEach(b => b.onclick = () => {
+        const y = b.dataset.val;
+        v[cle] = (v[cle] || []).includes(y) ? [] : [y];
+        // Changer de métier change les types de panne proposés : garder ceux de
+        // l'autre métier afficherait des pannes que sa grille ne connaît pas,
+        // et les enverrait en base à l'enregistrement.
+        if (cle === 'types_travaux') v.depannage_type = [];
+        dessine();
+      });
     });
     dans.querySelectorAll('[data-puce]').forEach(g => {
       const cle = g.dataset.puce;
