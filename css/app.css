@@ -11226,3 +11226,27 @@ button.u-tab { border: 0; background: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .rtf-metier, .rtf-som, .rtf-pr { transition: none; }
 }
+
+
+/* ---- « De quoi s'agit-il ? » : les deux voies de la nouvelle demande (01/12/2026)
+   Élodie : « je voudrais que l'on demande dès le début si c'est un dépannage ou
+   une intervention ». La question ouvre la première étape ; tant qu'on n'a pas
+   répondu, la suite ne s'affiche pas.
+
+   ⚠ DEUX BOUTONS, PAS DEUX PUCES : la réponse commande tout l'écran, elle ne
+   peut pas se lire comme une case parmi douze. D'où la taille, l'explication
+   sous le titre et la couleur pleine une fois choisi.
+   ------------------------------------------------------------------------- */
+.rgp-voies { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rgp-voie { border: 1px solid var(--line-strong); background: var(--card); border-radius: 13px;
+  padding: 12px 14px; cursor: pointer; text-align: left; font: inherit; color: var(--text);
+  display: flex; flex-direction: column; gap: 3px;
+  transition: .18s cubic-bezier(.2, .8, .2, 1); }
+.rgp-voie:hover { border-color: var(--accent); transform: translateY(-1px); }
+.rgp-voie b { font-size: 14.5px; font-weight: 700; }
+.rgp-voie span { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+.rgp-voie.on { border-color: transparent; color: #fff; background: var(--accent);
+  box-shadow: 0 14px 26px -18px var(--accent); }
+.rgp-voie.on span { color: rgba(255, 255, 255, .85); }
+@media (max-width: 560px) { .rgp-voies { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .rgp-voie { transition: none; } }

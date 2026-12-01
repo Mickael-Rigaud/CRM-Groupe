@@ -53,14 +53,14 @@ import { aiguillagePour } from './rgd-metiers.js';
 // ⚠ `CHANTIERS` SERT À ÉCARTER LES RÉNOVATIONS, pas à les décrire : voir
 // `estDepannageElectrique`. C'est la même liste que celle des puces du
 // formulaire, et elle doit le rester.
-import { texteTravaux, CHANTIERS } from './rgd-formulaire.js';
+import { texteTravaux, listeTravaux, CHANTIERS } from './rgd-formulaire.js';
 import { COLONNE_NOTE } from './rgd-clients.js';
 import { creerEvenement, finApres } from './evenements.js';
 import { DUREES } from './rgd-creneaux.js';
 // ⚠ LE TAUX DE TVA NE SE REDIT PAS ICI : c'est celui des devis et factures
 // du CRM (10 %, « Franck d'abord » dans l'en-tête de `rgd-devis-crm.js`). Le
 // recopier ferait annoncer au client un TTC que la facture démentirait.
-import { TVA_DEFAUT } from './rgd-devis-crm.js';
+import { TVA_DEFAUT, METIERS } from './rgd-devis-crm.js';
 
 const echec = (e) => ({ ok: false, motif: String(e.message || e).slice(0, 160) });
 const txt = (v) => { const t = String(v ?? '').trim(); return t === '' ? null : t; };
@@ -119,6 +119,7 @@ export function valeursProjet(x) {
     type_intervention: f.type_intervention || '',
     superficie: f.superficie || '',
     types_travaux: f.types_travaux || '',
+    depannage_type: f.depannage_type || '',
     intervention_electrique: f.intervention_electrique || '',
     budget_annonce: f.budget || '',
     projet_description: f.projet_description || '',
@@ -131,6 +132,7 @@ export function valeursProjet(x) {
     type_intervention: f.type_intervention || '',
     superficie: f.superficie || '',
     types_travaux: f.types_travaux || '',
+    depannage_type: f.depannage_type || '',
     intervention_electrique: f.intervention_electrique || '',
     budget_annonce: f.budget_annonce || '',
     projet_description: f.projet_description || '',
@@ -336,6 +338,7 @@ async function creer(v) {
     type_demandeur: txt(v.type_demandeur),
     type_projet: txt(v.type_projet), type_intervention: txt(v.type_intervention),
     superficie: txt(v.superficie), types_travaux: travaux,
+    depannage_type: txt(v.depannage_type),
     intervention_electrique: txt(v.intervention_electrique),
     budget: txt(v.budget_annonce), projet_description: txt(v.projet_description),
     adresse_chantier: txt(v.adresse_chantier),
@@ -398,6 +401,7 @@ export async function enregistrerProjet(x, v) {
         type_demandeur: txt(v.type_demandeur),
         type_projet: txt(v.type_projet), type_intervention: txt(v.type_intervention),
         superficie: txt(v.superficie), types_travaux: travaux,
+        depannage_type: txt(v.depannage_type),
         intervention_electrique: txt(v.intervention_electrique),
         budget: txt(v.budget_annonce), projet_description: txt(v.projet_description),
         adresse_chantier: txt(v.adresse_chantier),
@@ -415,6 +419,7 @@ export async function enregistrerProjet(x, v) {
         type_intervention: txt(v.type_intervention),
         superficie: txt(v.superficie),
         types_travaux: travaux, nature_travaux: travaux,
+        depannage_type: txt(v.depannage_type),
         intervention_electrique: txt(v.intervention_electrique),
         projet_description: txt(v.projet_description),
         budget_annonce: txt(v.budget_annonce),
@@ -640,7 +645,7 @@ export function descriptionRendezVous(v) {
 // deux messages ont été écrits avant qu'elle ne tranche en les voyant : c'est
 // elle qui a décidé de les fondre, pas une simplification en passant.
 //
-// ⚠ LES PRIX SONT DONC UN BLOC, PAS UN MESSAGE (`blocPrixElec`). Un client qui
+// ⚠ LES PRIX SONT DONC UN BLOC, PAS UN MESSAGE (`blocPrix`). Un client qui
 // retrouve son rendez-vous retrouve les prix avec, dans le même fil — et il ne
 // reçoit pas deux messages à la même seconde, ce qui se lit comme un doublon.
 //
@@ -658,7 +663,6 @@ export function descriptionRendezVous(v) {
 // `rgd-envois-auto` lit `statut_d1 = visite_technique`. Le renommer ici
 // détacherait les rendez-vous de leurs fiches, en silence. Le client, lui, ne
 // voit jamais ce titre : il n'est pas invité à l'événement (voir plus haut).
-const METIER_ELEC = 'Électricité';
 
 /**
  * Ce rendez-vous est-il un DÉPANNAGE électrique ?
@@ -682,11 +686,89 @@ const METIER_ELEC = 'Électricité';
  * puce — et il reste rempli sur une fiche ancienne dont le vocabulaire des
  * travaux a bougé. Lui non plus ne passe pas outre un chantier coché.
  */
+/**
+ * Les métiers qu'on sait dépanner : CEUX QUI ONT UNE GRILLE DE COTATION.
+ *
+ * ⚠ LA LISTE VIT DANS LA GRILLE, PAS ICI. Le jour où une troisième grille
+ * arrive, le formulaire la propose sans qu'on y touche — et un métier dont on
+ * retire la grille cesse d'être proposé au dépannage, ce qui est juste : on ne
+ * sait pas le chiffrer.
+ */
+export function metiersDepannables() {
+  const avec = new Set(db.t('rgd_tarifs').filter(t => t.actif !== false).map(t => t.metier));
+  return Object.entries(METIERS).filter(([cle]) => avec.has(cle)).map(([cle, nom]) => ({ cle, nom }));
+}
+
+// ⚠ « Déplacement et main-d'œuvre » N'EST PAS UN TYPE DE PANNE : c'est ce qui
+// se facture en plus, pas ce qui est cassé.
+//
+// ⚠ ON L'ÉCARTE PAR LES CODES, PAS PAR LE NOM DE LA CATÉGORIE. Un filtre sur
+// « Déplacement » tombe à côté dès qu'une grille écrit « Deplacement » sans
+// accent ou « Frais de déplacement » — vu à l'essai, la catégorie revenait dans
+// la liste des pannes. Les codes `deplacement` et `main_oeuvre`, eux, sont
+// posés à la création de chaque grille et ne bougent plus.
+const CODES_HORS_PANNE = ['deplacement', 'main_oeuvre'];
+
+/**
+ * Les types de panne proposés pour un métier : LES CATÉGORIES DE SA GRILLE,
+ * dans l'ordre de la grille (01/12/2026, Élodie : « si c'est un dépannage, on
+ * adapte le formulaire en fonction des services proposés »).
+ *
+ * ⚠ ON NE RÉINVENTE PAS UNE LISTE : Mickael tient déjà celle-là dans
+ * « Cotation dépannage ». Deux listes auraient divergé dès la première
+ * catégorie ajoutée, et le formulaire aurait proposé des pannes qu'on ne sait
+ * plus chiffrer.
+ */
+export function typesDePanne(metier) {
+  const parCategorie = new Map();
+  db.t('rgd_tarifs')
+    .filter(t => t.metier === metier && t.actif !== false && txt(t.categorie))
+    .sort((a, b) => (a.ordre || 0) - (b.ordre || 0))
+    .forEach(t => {
+      if (!parCategorie.has(t.categorie)) parCategorie.set(t.categorie, []);
+      parCategorie.get(t.categorie).push(t);
+    });
+  // Une catégorie n'est écartée que si TOUTES ses lignes sont du déplacement ou
+  // de la main-d'œuvre : une catégorie qui mêlerait les deux à de vraies
+  // prestations reste proposée, car elle décrit alors bien quelque chose.
+  return [...parCategorie.entries()]
+    .filter(([, lignes]) => !lignes.every(t => CODES_HORS_PANNE.includes(t.code)))
+    .map(([categorie]) => categorie);
+}
+
+/** Le métier dépanné, d'après les travaux cochés. `null` si ce n'en est pas un. */
+export function metierDepannage(v) {
+  const t = listeTravaux(v?.types_travaux);
+  const m = metiersDepannables().find(x => t.includes(x.nom));
+  if (m) return m.cle;
+  // Le champ de l'électricien dit le métier aussi sûrement que la puce, et il
+  // reste rempli sur une fiche ancienne dont le vocabulaire a bougé.
+  return txt(v?.intervention_electrique) ? 'electricite' : null;
+}
+
+/**
+ * Cette fiche est-elle un DÉPANNAGE ?
+ *
+ * ⚠ UN CORPS DE MÉTIER NE SUFFIT PAS : un prospect qui refait sa cuisine coche
+ * « Électricité » AUSSI. Dès qu'un CHANTIER de rénovation est coché, ce n'est
+ * plus un dépannage.
+ */
+export function estDepannage(v) {
+  const t = listeTravaux(v?.types_travaux);
+  if (t.some(x => CHANTIERS.includes(x))) return false;
+  return !!metierDepannage(v);
+}
+
+/**
+ * Ce rendez-vous est-il un dépannage ÉLECTRIQUE ?
+ *
+ * ⚠ LA NUANCE VIENT D'ÉLODIE (12/11/2026 : « on est d'accord que ce mail n'est
+ * que pour les dépannages électriques ? »). Depuis le 01/12 la plomberie a son
+ * mail à elle : la question n'est plus « est-ce un dépannage ? » mais
+ * « lequel ? », et c'est `metierDepannage` qui répond.
+ */
 export function estDepannageElectrique(v) {
-  const t = Array.isArray(v?.types_travaux) ? v.types_travaux
-    : String(v?.types_travaux || '').split(',').map(x => x.trim());
-  const elec = t.includes(METIER_ELEC) || !!txt(v?.intervention_electrique);
-  return elec && !t.some(x => CHANTIERS.includes(x));
+  return estDepannage(v) && metierDepannage(v) === 'electricite';
 }
 
 // Les deux lignes que le mail annonce, dans cet ordre.
@@ -702,13 +784,21 @@ export function estDepannageElectrique(v) {
 // mail du lendemain, sans déploiement. Les écrire dans ce fichier ferait
 // annoncer au client un prix et lui facturer un autre, et personne ne le
 // verrait avant la première réclamation.
-const CODES_MINIMUM = ['deplacement', 'diagnostic'];
+// Les deux lignes annoncées, par métier. ⚠ CE SONT DES CODES DE `rgd_tarifs`,
+// pas des libellés : un libellé se réécrit dans l'écran de cotation, un code
+// non. `plo_01` est le diagnostic / recherche de fuite simple.
+const CODES_MINIMUM = {
+  electricite: ['deplacement', 'diagnostic'],
+  plomberie: ['deplacement', 'plo_01'],
+};
 const PAR_UNITE = { heure: ' / heure', m2: ' / m²', ml: ' / ml' };
 
-/** Les lignes de la grille électricité qui portent les prix minimum. */
-export function tarifsMinimumElec() {
-  const grille = db.t('rgd_tarifs').filter(t => t.metier === 'electricite' && t.actif !== false);
-  return CODES_MINIMUM.map(c => grille.find(t => t.code === c)).filter(Boolean);
+/** Les lignes de la grille d'un métier qui portent les prix minimum. */
+export function tarifsMinimum(metier) {
+  const codes = CODES_MINIMUM[metier];
+  if (!codes) return [];
+  const grille = db.t('rgd_tarifs').filter(t => t.metier === metier && t.actif !== false);
+  return codes.map(c => grille.find(t => t.code === c)).filter(Boolean);
 }
 
 const euros = (n) => `${Number(n || 0).toLocaleString('fr-FR',
@@ -726,30 +816,50 @@ const euros = (n) => `${Number(n || 0).toLocaleString('fr-FR',
  * ouvre ce message pour vérifier, c'est le jour et l'heure ; un tableau de
  * tarifs en tête ferait de la confirmation un devis.
  *
- * ⚠ ET LE MAIL PART MÊME SI LA GRILLE EST MUETTE : `blocPrixElec` rend une
+ * ⚠ ET LE MAIL PART MÊME SI LA GRILLE EST MUETTE : `blocPrix` rend une
  * chaîne vide plutôt que de tout annuler. Un rendez-vous non confirmé coûte
  * plus cher qu'un rendez-vous confirmé sans les prix.
  */
-export function corpsConfirmationElec(v, { jour, heure, duree, lieu }) {
+// Les mots qui changent d'un métier à l'autre, et eux seuls. ⚠ UN SEUL
+// GABARIT, DEUX JEUX DE MOTS : deux textes complets auraient divergé à la
+// première correction — celle du 12/11 sur la main-d'œuvre n'aurait été faite
+// que d'un côté, et personne ne l'aurait vu avant une réclamation.
+const MOTS_DEPANNAGE = {
+  electricite: {
+    objet: 'intervention électrique',
+    artisan: 'Un électricien',
+    acces: 'libérer l’accès au tableau électrique',
+    observe: 'ce qui ne fonctionne plus',
+  },
+  plomberie: {
+    objet: 'intervention de plomberie',
+    artisan: 'Un plombier',
+    acces: 'dégager l’accès au point d’eau concerné et repérer votre robinet d’arrêt général',
+    observe: 'ce qui fuit ou ne fonctionne plus',
+  },
+};
+
+export function corpsConfirmationDepannage(v, { jour, heure, duree, lieu }, metier = 'electricite') {
   const e = (t) => String(t ?? '').replace(/[&<>"]/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const prenom = txt(v.prenom) || nomComplet(v);
   const quand = `${jourEnToutesLettres(jour)} à ${heure.replace(':', ' h ')}`;
   const combien = duree >= 120 ? '2 heures' : (duree >= 90 ? '1 h 30' : 'une heure');
+  const mots = MOTS_DEPANNAGE[metier] || MOTS_DEPANNAGE.electricite;
   return `
     <p>Bonjour ${e(prenom)},</p>
     <p>Nous vous confirmons votre rendez-vous pour votre
-       <strong>intervention électrique</strong>.</p>
+       <strong>${e(mots.objet)}</strong>.</p>
     <p style="margin:18px 0;padding:14px 16px;border-left:3px solid #FD7A2D;background:#FFF5EE">
       <strong style="font-size:16px">${e(quand)}</strong><br>
       ${lieu ? e(lieu) + '<br>' : ''}
       <span style="color:#666">Comptez environ ${e(combien)} sur place.</span>
     </p>
-    <p>Un électricien de RGD Renova se présentera à cette adresse. Pensez à
-       libérer l’accès au tableau électrique et, si vous le pouvez, notez ce que
-       vous avez observé : ce qui ne fonctionne plus, depuis quand, ce qui a
-       été fait avant notre appel.</p>
-    ${blocPrixElec()}
+    <p>${e(mots.artisan)} de RGD Renova se présentera à cette adresse. Pensez à
+       ${e(mots.acces)} et, si vous le pouvez, notez ce que vous avez
+       observé : ${e(mots.observe)}, depuis quand, ce qui a été fait avant notre
+       appel.</p>
+    ${blocPrix(metier)}
     <p>Si vous devez décaler ce rendez-vous, répondez simplement à ce
        message.</p>
     <p>À très bientôt,<br><strong>RGD Renova</strong></p>`;
@@ -777,8 +887,8 @@ export function corpsConfirmationElec(v, { jour, heure, duree, lieu }) {
  * un tableau de prix vide, dans un mail qui l'annonce, se lit comme une panne.
  * Le rendez-vous, lui, est confirmé quand même.
  */
-export function blocPrixElec() {
-  const lignes = tarifsMinimumElec();
+export function blocPrix(metier = 'electricite') {
+  const lignes = tarifsMinimum(metier);
   if (!lignes.length) return '';
   const e = (t) => String(t ?? '').replace(/[&<>"]/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -897,11 +1007,20 @@ async function envoyerMail(v, { subject, html }) {
 }
 
 // La confirmation : le texte du dépannage ou celui de la visite technique.
-const envoyerConfirmation = (v, quand) => envoyerMail(v, estDepannageElectrique(v)
-  ? { subject: `Votre rendez-vous — ${jourEnToutesLettres(quand.jour)}`,
-      html: corpsConfirmationElec(v, quand) }
-  : { subject: `Votre visite technique — ${jourEnToutesLettres(quand.jour)}`,
-      html: corpsConfirmation(v, quand) });
+//
+// ⚠ LE MÉTIER CHOISIT LE TEXTE, ET SEULS CEUX QUI ONT DES MOTS Y ONT DROIT
+// (01/12/2026, Élodie : « on va créer un mail pour le dépannage alors »). Un
+// métier dépannable dont `MOTS_DEPANNAGE` ne parle pas encore recevrait sinon
+// un mail qui annonce un électricien pour une fuite d'eau : il retombe sur la
+// visite technique, qui ne promet rien de faux.
+const envoyerConfirmation = (v, quand) => {
+  const metier = estDepannage(v) ? metierDepannage(v) : null;
+  return envoyerMail(v, metier && MOTS_DEPANNAGE[metier]
+    ? { subject: `Votre rendez-vous — ${jourEnToutesLettres(quand.jour)}`,
+        html: corpsConfirmationDepannage(v, quand, metier) }
+    : { subject: `Votre visite technique — ${jourEnToutesLettres(quand.jour)}`,
+        html: corpsConfirmation(v, quand) });
+};
 
 
 

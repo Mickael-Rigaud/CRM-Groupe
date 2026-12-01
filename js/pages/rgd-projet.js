@@ -61,10 +61,11 @@ import { esc, openModal, closeModal, toast, toastGeste, fmtDate } from '../ui.js
 // trois colonnes, appelées par le tableau et par `ecrireStatut` : c'est le
 // FORMULAIRE qui ne les écrit plus, pas la règle qui disparaît.
 import { titresPrestationsCreees, chargerTitresPrestations } from '../data/rgd-prestations.js';
-import { DEMANDEUR, BIEN, RESIDENCE, TRAVAUX, BUDGETS, CONNU, listeTravaux,
+import { DEMANDEUR, BIEN, RESIDENCE, TRAVAUX, BUDGETS, CONNU, listeTravaux, CHANTIERS,
          CONNU_RECOMMANDATION, CONNU_APPORTEUR } from '../data/rgd-formulaire.js';
 import { valeursProjet, valeursSuivi, personneDe, enregistrerProjet, ditCreneau,
-         adresseChantier, apercuRappel } from '../data/rgd-projet.js';
+         adresseChantier, apercuRappel,
+         metiersDepannables, typesDePanne, metierDepannage, estDepannage } from '../data/rgd-projet.js';
 import {
   lireCreneaux, occupationDuJour, placesLibres, hhmm, lundiDe,
   aujourdhuiParis, maintenantParis, DUREES,
@@ -192,6 +193,19 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
     type_intervention: proj.type_intervention || '',
     superficie: proj.superficie || '',
     types_travaux: listeTravaux(proj.types_travaux),
+    depannage_type: proj.depannage_type || '',
+    // ⚠ LA VOIE N'EST PAS UNE COLONNE, ELLE SE DÉDUIT (01/12/2026, Élodie :
+    // « je voudrais que l'on demande dès le début si c'est un dépannage ou une
+    // intervention »). Un corps de métier coché sans chantier EST un dépannage,
+    // le CRM le sait déjà — c'est ce qui choisit le mail envoyé au client.
+    // L'écrire une seconde fois en base finirait par contredire les travaux.
+    //
+    // ⚠ VIDE À LA CRÉATION, ET C'EST LA DEMANDE : tant qu'on n'a pas répondu,
+    // la suite de l'étape ne s'affiche pas. Une fiche déjà remplie, elle, ouvre
+    // sur sa voie, même si elle ne porte aucun travail (alors « intervention »,
+    // le cas général avant aujourd'hui).
+    voie: estDepannage(proj) ? 'depannage'
+      : ((proj.types_travaux || '').length || (proj.projet_description || '').length ? 'chantier' : ''),
     intervention_electrique: proj.intervention_electrique || '',
     budget_annonce: proj.budget_annonce || '',
     adresse_chantier: proj.adresse_chantier || '',
@@ -366,8 +380,47 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
   // de servir les deux usages.
   const ecranProjet = () => (monMetier ? ecranProjetMetier() : ecranProjetComplet());
 
+  // La question d'entrée, puis la voie choisie. ⚠ LES DEUX VOIES PARTAGENT LES
+  // MÊMES HELPERS ET LES MÊMES COLONNES : un dépannage n'est pas une autre sorte
+  // de fiche, c'est la même fiche avec moins de questions.
+  const VOIES = [
+    ['depannage', 'Dépannage', 'Une panne, une fuite, un remplacement.'],
+    ['chantier', 'Intervention', 'Un chantier de rénovation, puis un devis.'],
+  ];
+  const blocVoie = () => `
+    <div class="mail-champ plein" data-champ="voie">
+      <span>De quoi s'agit-il ?</span>
+      <div class="rgp-voies">
+        ${VOIES.map(([cle, titre, aide]) => `
+          <button type="button" class="rgp-voie ${v.voie === cle ? 'on' : ''}" data-voie="${cle}">
+            <b>${esc(titre)}</b><span>${esc(aide)}</span></button>`).join('')}
+      </div>
+    </div>`;
+
+  // ⚠ CE QUI NE S'AFFICHE PAS EN DÉPANNAGE : type de bien, usage du bien,
+  // superficie et budget annoncé. Pour une fuite sous un évier, aucun des
+  // quatre ne sert, et ils occupaient la moitié de l'écran. Ils ne sont pas
+  // effacés pour autant — une fiche qui les porte les garde, et les retrouve
+  // en repassant par « Intervention ».
+  const blocDepannage = () => {
+    const metiers = metiersDepannables();
+    const metier = metierDepannage(v);
+    const pannes = metier ? typesDePanne(metier) : [];
+    return `
+      ${puces('types_travaux', 'Métier', metiers.map(m => m.nom))}
+      ${metier ? puce('depannage_type', 'Type de panne', pannes) : ''}
+      ${zone('projet_description', 'Détails', 3,
+        'Ce qui ne va pas, depuis quand, ce qui a déjà été essayé…')}
+      ${blocAdresseChantier()}`;
+  };
+
   const ecranProjetComplet = () => `
     <div class="mf-grille">
+      ${blocVoie()}
+      ${v.voie === 'depannage' ? blocDepannage() : v.voie === 'chantier' ? ecranProjetChantier() : ''}
+    </div>`;
+
+  const ecranProjetChantier = () => `
       ${puce('type_projet', 'Type de bien', BIEN)}
       ${puce('type_intervention', 'Usage du bien', RESIDENCE)}
       ${champ('superficie', 'Superficie', { type: 'number', inputmode: 'numeric', placeholder: 'm²' })}
@@ -386,12 +439,19 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
            chantier que le CRM ecrit porte adresse, code postal et ville en
            trois colonnes. Avec un seul champ libre, la visite partait avec la
            rue du chantier et le code postal DU PROSPECT. -->
+      ${blocAdresseChantier()}`;
+
+  // L'adresse du chantier, partagée par les deux voies et par l'écran de
+  // l'ouvrier. ⚠ EN TROIS CHAMPS depuis le 01/10/2026 : le chantier que le CRM
+  // écrit porte adresse, code postal et ville en trois colonnes. Avec un seul
+  // champ libre, la visite partait avec la rue du chantier et le code postal DU
+  // PROSPECT.
+  const blocAdresseChantier = () => `
       <div class="rgp-adresse plein">
         ${champ('adresse_chantier', 'Adresse du chantier')}
         ${champ('code_postal_chantier', 'Code postal')}
         ${champ('ville_chantier', 'Ville')}
-      </div>
-    </div>`;
+      </div>`;
 
   // L'écran de l'ouvrier : l'ordre est celui qu'Élodie a écrit, champ par
   // champ. Pas de budget annoncé — ce n'est pas lui qui chiffre.
@@ -416,16 +476,7 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
         { plein: true, placeholder: 'Ce qu’il y a à faire : tableau, mise aux normes, point lumineux…' })}
       ${zone('projet_description', 'Détails du projet', 4,
         'Ce qu’il y a à faire, pièce par pièce : l’état actuel, ce que la personne veut obtenir, ses délais, ce qui l’inquiète…')}
-      <!-- ⚠ L'ADRESSE DU CHANTIER EST EN TROIS CHAMPS depuis le 01/10/2026
-           (demande du jour) et ce n'est pas qu'une affaire de saisie : le
-           chantier que le CRM ecrit porte adresse, code postal et ville en
-           trois colonnes. Avec un seul champ libre, la visite partait avec la
-           rue du chantier et le code postal DU PROSPECT. -->
-      <div class="rgp-adresse plein">
-        ${champ('adresse_chantier', 'Adresse du chantier')}
-        ${champ('code_postal_chantier', 'Code postal')}
-        ${champ('ville_chantier', 'Ville')}
-      </div>
+      ${blocAdresseChantier()}
     </div>`;
 
   // ⚠ L'ADRESSE TIENT SUR UNE SEULE LIGNE (demandé le 01/10/2026) : rue, code
@@ -781,6 +832,23 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
         v[cle] = v[cle].includes(y) ? v[cle].filter(z => z !== y) : [...v[cle], y];
         dessine();
       });
+    });
+    // La question d'entrée. ⚠ PASSER À « DÉPANNAGE » RETIRE LES CHANTIERS
+    // COCHÉS, et il le faut : un chantier coché ferait repartir la fiche en
+    // intervention au premier enregistrement — c'est lui qui tranche, pas la
+    // voie choisie à l'écran. Dans l'autre sens, le type de panne s'efface :
+    // une rénovation de cuisine n'a pas de type de panne, et le garder
+    // l'enverrait en base sans que rien ne le montre.
+    dans.querySelectorAll('[data-voie]').forEach(b => b.onclick = () => {
+      const voie = b.dataset.voie;
+      if (voie === v.voie) return;
+      v.voie = voie;
+      if (voie === 'depannage') {
+        v.types_travaux = (v.types_travaux || []).filter(t => !CHANTIERS.includes(t));
+      } else {
+        v.depannage_type = '';
+      }
+      dessine();
     });
     dans.querySelectorAll('[data-puce]').forEach(g => {
       const cle = g.dataset.puce;
