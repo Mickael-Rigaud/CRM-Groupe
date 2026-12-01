@@ -100,7 +100,7 @@ import { attribuerFicheRgd, proprietaireDeLaFiche } from './rgd-attribuer.js';
 import { majNote, COLONNE_NOTE } from '../data/rgd-clients.js';
 // Les devis faits dans le CRM avec la grille des tarifs (29/10/2026).
 import { devisCrmDe } from '../data/rgd-devis-crm.js';
-import { blocDevisCrm, ouvrirDevisCrm, choisirFacture, libelleBoutonFacture, peutFaireDevisCrm,
+import { blocDevisCrm, ouvrirDevisCrm, choisirFacture, libelleBoutonDevis, peutFaireDevisCrm,
   blocReprise, brancherReprise } from './rgd-devis-crm.js';
 import { bonsDeLaFiche, bonRempli, numeroBon } from '../data/rgd-bon-attachement.js';
 import { ouvrirPdfImporte } from './rgd-facture-import.js';
@@ -779,7 +779,7 @@ export function ouvrirFicheRgd(x, onChange, retour = null) {
               faire, 2 fiches sur 202 portent un corps de métier, et AUCUN devis
               CRM n'existait à ce jour. Cocher le métier les rend. */ ''}
         ${peutFaireDevisCrm() && estDepannage(proj)
-          ? `<button type="button" class="btn sm rgdf-devis" data-faire-devis>${libelleBoutonFacture()}</button>
+          ? `<button type="button" class="btn sm rgdf-devis" data-faire-devis>${libelleBoutonDevis()}</button>
         <button type="button" class="btn ghost sm" data-bon-neuf>+ Bon d’attachement</button>` : ''}
         </div>
         <!-- Attribuer ne dépend pas de refusDeProjet : une fiche en lecture

@@ -120,7 +120,7 @@ export function blocDevisCrm(devis, peutFaire) {
   const tableau = (liste) => `<div class="rgdf-tableau"><table><tbody>${liste.map(rangee).join('')}</tbody></table></div>`;
   return `<section class="rgdf-bloc rdc-bloc">
     <h3>Factures ${factures.length ? `<span class="rgdf-compte">${factures.length}</span>` : ''}
-      ${peutFaire ? `<button type="button" class="btn sm rdc-nouveau" id="rdc-nouveau">${libelleBoutonFacture()}</button>` : ''}</h3>
+      ${peutFaire ? `<button type="button" class="btn sm rdc-nouveau" id="rdc-nouveau">${libelleBoutonDevis()}</button>` : ''}</h3>
     ${factures.length ? tableau(factures)
       : '<p class="rgdf-rien">Aucune facture faite dans le CRM pour ce dossier.</p>'}
   </section>
@@ -1403,11 +1403,15 @@ export function choisirFacture(x, retour = null) {
 }
 
 /**
- * Ce que dit le bouton. ⚠ IL NE PROMET PLUS UNE FACTURE À QUI NE PEUT QUE FAIRE
- * UN DEVIS : sans l'import, il n'ouvre plus de choix du tout, il ouvre le
- * formulaire de devis.
+ * Ce que dit le bouton : « + Devis », pour tout le monde (01/12/2026, Élodie :
+ * « et donc mets le bouton + devis et pas + devis ou facture »).
+ *
+ * ⚠ IL NE NOMME PAS L'IMPORT, ET C'EST VOULU : déposer une facture faite
+ * ailleurs est un geste rare, réservé à la direction ; l'annoncer sur le bouton
+ * mettait sur le même plan ce qu'on fait dix fois par semaine et ce qu'on fait
+ * deux fois par mois. L'import reste à un clic, dans la fenêtre.
  */
-export const libelleBoutonFacture = () => (peutImporterFacture() ? '+ Devis ou facture' : '+ Devis');
+export const libelleBoutonDevis = () => '+ Devis';
 
 /** Qui peut faire un devis : toute personne de RGD, dès qu'une grille existe. */
 export const peutFaireDevisCrm = () => scope.activityKeys.includes('rgd') && metiersAvecGrille().length > 0;
