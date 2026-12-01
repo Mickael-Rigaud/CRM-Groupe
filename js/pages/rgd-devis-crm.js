@@ -387,6 +387,47 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
    * payée par virement n'est signée par personne, et l'attendre aurait fermé
    * l'encaissement à tout ce qui ne passe pas par le téléphone de Franck.
    */
+  /**
+   * Les trois étapes d'un DEVIS, lues de la base à chaque dessin.
+   *
+   * ⚠ ELLES MANQUAIENT (01/12/2026, Élodie : « j'ai fait le devis, je l'ai
+   * signé et je n'ai plus la possibilité de l'envoyer [...] et après je veux
+   * passer directement à la facturation »). Les deux gestes ÉTAIENT là —
+   * mesuré sur la démo complète avant d'écrire une ligne — mais le bouton du
+   * bas disait « Suivant » sans dire quoi, et « Établir la facture »
+   * attendait au milieu d'une liste de huit prestations. Jusqu'ici tout
+   * passait par des FACTURES, où la frise nomme chaque étape ; le devis
+   * n'avait rien.
+   *
+   * ⚠ L'ORDRE EST LE SIEN : on fait signer SUR PLACE, puis on envoie. C'est
+   * l'inverse du devis de chantier (envoyé, puis accepté plus tard), et c'est
+   * voulu — en dépannage le client est devant Franck, le téléphone à la main.
+   *
+   * ⚠ TROIS, PAS CINQ : ni bon d'attachement ni encaissement. Ils appartiennent
+   * à la facture, et le devis ne réclame rien.
+   */
+  function pasDuDevis() {
+    if (!dev || !existant) return [];
+    const f = factureSuite();
+    return [
+      { cle: 'signature', label: 'Accepté', mot: 'Faire signer ▸',
+        fait: !!existant.signature || existant.statut === 'signe',
+        quand: existant.date_signature,
+        icone: DESSINS.paraphe,
+        ouvert: true, aide: 'Faire accepter le devis au client, signé sur place' },
+      { cle: 'envoi', label: 'Envoyé', mot: 'Envoyer le devis ▸',
+        fait: !!existant.envoye_le, quand: existant.envoye_le,
+        icone: DESSINS.enveloppe,
+        ouvert: true, aide: 'Envoyer le devis au client par mail' },
+      { cle: 'facture', label: 'Facturé', mot: 'Établir la facture ▸',
+        fait: !!f, quand: f?.created_at,
+        icone: DESSINS.billet,
+        ouvert: existant.statut === 'signe',
+        aide: f ? 'Ouvrir la facture tirée de ce devis'
+          : 'Établir la facture depuis ce devis, à la fin des travaux' },
+    ];
+  }
+
   function pasDeLaFacture() {
     if (dev || !existant) return [];
     const b = bonDuDevis(existant);
@@ -426,7 +467,11 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
    * faire diverger aurait donné deux avis sur ce qu'il reste à faire, dans la
    * même fenêtre.
    */
-  const prochainPas = () => pasDeLaFacture().find(p => !p.fait && p.ouvert) || null;
+  // ⚠ UNE SEULE PORTE VERS LES ÉTAPES : la frise, l'anneau de l'étape courante
+  // et le bouton du bas lisent tous `lesPas()`. Deux listes auraient donné
+  // deux avis sur ce qu'il reste à faire, dans la même fenêtre.
+  const lesPas = () => (dev ? pasDuDevis() : pasDeLaFacture());
+  const prochainPas = () => lesPas().find(p => !p.fait && p.ouvert) || null;
 
   /**
    * La frise, dessinée.
@@ -452,7 +497,7 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
    * part. Vu à l'écran, pas deviné.
    */
   function frise() {
-    const pas = pasDeLaFacture();
+    const pas = lesPas();
     if (!pas.length) return '';
     const suivant = prochainPas();
     const jour = (v) => (v ? fmtDate(String(v).slice(0, 10)) : '');
@@ -702,11 +747,15 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
         <button type="button" class="btn ghost sm" id="rdc-bon-pdf">Imprimer</button>
       </div>`;
       })()}
-      ${dev && existant.statut === 'signe' ? `<div class="rdc-statut"><span class="muted small">Travaux faits</span>
-        ${suite
-          ? `<span class="chip green">Facturés — ${esc(suite.numero || 'brouillon')}</span>
-             <button type="button" class="btn ghost sm" id="rdc-voir-facture">Ouvrir la facture</button>`
-          : '<button type="button" class="btn sm" id="rdc-facturer">Établir la facture</button>'}
+      ${/* ⚠ CETTE RANGÉE N'A PLUS DE BOUTON « ÉTABLIR LA FACTURE » (01/12/2026) :
+            la frise le porte, et le bouton du bas le nomme. Trois portes vers
+            le même geste, dans une fenêtre qu'on fait défiler, auraient fini par
+            ne plus faire la même chose — et c'est justement de ne pas l'avoir
+            TROUVÉ qu'Élodie se plaignait, pas de son absence. Elle reste pour
+            DIRE où est passée la facture, ce que la frise ne dit pas. */ ''}
+      ${dev && suite ? `<div class="rdc-statut"><span class="muted small">Travaux faits</span>
+        <span class="chip green">Facturés — ${esc(suite.numero || 'brouillon')}</span>
+        <button type="button" class="btn ghost sm" id="rdc-voir-facture">Ouvrir la facture</button>
       </div>` : ''}` : ''}
 
       <div class="rdc-pied">
@@ -742,9 +791,13 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
                 encore à recommencer le parcours. Il nomme maintenant la
                 prochaine étape de la frise, et il n'y en a plus aucune quand
                 la frise est pleine — restent « Fermer » et le PDF. */ ''}
+          ${/* ⚠ LE DEVIS AUSSI NOMME SON ÉTAPE (01/12/2026) : `dev ? null` forçait
+                « Suivant » sur un devis signé, alors que l'étape à faire était
+                « Envoyer le devis ». Le bouton existait, le geste marchait —
+                rien ne le disait. */ ''}
           ${(() => {
-            const suite = dev ? null : prochainPas();
-            if (!dev && existant && !suite) return '';
+            const suite = prochainPas();
+            if (existant && !suite) return '';
             return `<button type="button" class="btn" id="rdc-suivant">${
               esc(suite ? suite.mot : 'Suivant')}</button>`;
           })()}`}
@@ -796,9 +849,11 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
         // « Envoyer » qu'on rencontrait ensuite était celui du bon. Le client
         // recevait donc le constat d'heures sans la facture qu'il venait de
         // signer — et personne ne pouvait s'en apercevoir depuis l'écran.
-        if (!dev) { proposerEnvoi(); return; }
-        closeModal(true);
-        ouvrirDevisCrm(x, existant, retour);
+        // ⚠ LE DEVIS AUSSI PROPOSE SON ENVOI (01/12/2026, Élodie : « je l'ai
+        // signé et je n'ai plus la possibilité de l'envoyer »). Il refermait et
+        // rouvrait la fenêtre, muette : signer un devis ne menait nulle part,
+        // alors que signer une facture proposait l'envoi depuis le 11/11.
+        proposerEnvoi();
       },
     });
     // ⚠ LES CONDITIONS GÉNÉRALES SE LISENT AVANT DE SIGNER, PAS APRÈS
@@ -840,16 +895,25 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
    * renverra depuis la fiche — ce qui est perdu ici ne l'est pas ailleurs.
    */
   function proposerEnvoi() {
-    m.querySelector('.modal-head h2').textContent = `${G.label} ${existant.numero || ''} signée`;
+    // ⚠ LE DEVIS N'ANNONCE PAS LE BON : il chiffre des travaux qui ne sont pas
+    // faits, et il n'y a rien à constater. Ce qui suit, c'est la facture — à
+    // la fin du chantier, pas maintenant.
+    const dit = dev ? 'accepté' : 'signée';
+    m.querySelector('.modal-head h2').textContent = `${G.label} ${existant.numero || ''} ${dit}`;
     hote.innerHTML = `
       <div class="rdc-apres">
-        <p class="rdc-apres-titre">✓ ${esc(G.label)} ${esc(existant.numero || '')} signée</p>
-        <p class="rdc-aide">Elle part maintenant au client, en pièce jointe.
-        Le <b>bon d'attachement</b> s'ouvrira juste après : le client est encore là, c'est le
-        seul moment où il peut le signer.</p>
+        <p class="rdc-apres-titre">✓ ${esc(G.label)} ${esc(existant.numero || '')} ${dit}</p>
+        <p class="rdc-aide">${dev
+          ? `Il part maintenant au client, en pièce jointe — c'est sa trace du prix qu'il vient
+             d'accepter. La <b>facture</b> s'établira depuis ce devis à la fin des travaux,
+             aux mêmes prestations et aux mêmes prix.`
+          : `Elle part maintenant au client, en pièce jointe.
+             Le <b>bon d'attachement</b> s'ouvrira juste après : le client est encore là, c'est le
+             seul moment où il peut le signer.`}</p>
         <div class="form-actions">
           <button type="button" class="btn ghost" id="rdc-envoi-tard">Plus tard</button>
-          <button type="button" class="btn" id="rdc-envoi-maintenant">Envoyer la facture ▸</button>
+          <button type="button" class="btn" id="rdc-envoi-maintenant">Envoyer ${
+            dev ? 'le devis' : 'la facture'} ▸</button>
         </div>
       </div>`;
     hote.querySelector('#rdc-envoi-tard').onclick = () => {
@@ -857,7 +921,7 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
       ouvrirDevisCrm(x, existant, retour);
     };
     hote.querySelector('#rdc-envoi-maintenant').onclick = () =>
-      ouvrirEnvoi(existant, () => proposerLeBon());
+      ouvrirEnvoi(existant, dev ? null : () => proposerLeBon());
   }
 
   /**
@@ -1156,6 +1220,15 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
           { versEnvoi: quoi === 'bonEnvoi' });
         return;
       }
+      // ⚠ LA FACTURE SE FAIT, OU S'OUVRE SI ELLE EXISTE : une étape faite reste
+      // cliquable partout ailleurs dans cette frise, et la grimer ici aurait
+      // laissé un anneau vert qui ne mène nulle part.
+      if (quoi === 'facture') {
+        const f = factureSuite();
+        if (f) { closeModal(true); ouvrirDevisCrm(x, f, retour); return; }
+        await etablirLaFacture();
+        return;
+      }
       if (quoi === 'signature') {
         if (signe) return;
         const d = await enregistrer();
@@ -1189,14 +1262,15 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
     // mail, le bon d'attachement suit — chaque étape appelle la suivante.
     const bSuivant = hote.querySelector('#rdc-suivant');
     if (bSuivant) bSuivant.onclick = async () => {
-      // ⚠ SUR UNE FACTURE, IL DÉLÈGUE À LA FRISE : même étape, même geste. Sur
-      // un DEVIS il n'y a pas de frise (ni bon, ni encaissement) et le fil
-      // reste celui d'avant — enregistrer puis faire accepter, envoyer ensuite.
-      const suite = dev ? null : prochainPas();
+      // ⚠ IL DÉLÈGUE À LA FRISE, DEVIS COMME FACTURE (01/12/2026) : même étape,
+      // même geste. Le devis en était exclu — `dev ? null` — et retombait sur
+      // le fil d'avant, qui s'arrêtait à la signature.
+      const suite = prochainPas();
       if (suite) {
-        // L'envoi enchaîne sur le bon tant que celui-ci n'est pas signé : c'est
-        // le parcours du dépannage, pas un aller simple.
-        if (suite.cle === 'envoi' && signe) {
+        // L'envoi d'une FACTURE enchaîne sur le bon tant que celui-ci n'est pas
+        // signé : c'est le parcours du dépannage, pas un aller simple. Un devis
+        // n'a pas de bon — il annonce des travaux qui ne sont pas faits.
+        if (suite.cle === 'envoi' && signe && !dev) {
           const b = bonDuDevis(existant);
           ouvrirEnvoi(existant, b?.signature ? null : () => proposerLeBon());
           return;
@@ -1305,19 +1379,6 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
     // brouillon, et c'est là qu'il faut corriger les écarts du chantier avant
     // de l'émettre. Laisser le devis ouvert aurait fait croire que la facture
     // est déjà prête.
-    const bFacturer = hote.querySelector('#rdc-facturer');
-    if (bFacturer) bFacturer.onclick = async () => {
-      bFacturer.disabled = true;
-      try {
-        const f = await facturerLeDevis(existant);
-        toast(`Facture établie depuis le devis ${existant.numero || ''} — à vérifier avant l’envoi`);
-        closeModal(true);
-        ouvrirDevisCrm(x, f, retour);
-      } catch (e) {
-        bFacturer.disabled = false;
-        toast(e.message || 'Facture non établie', 'error');
-      }
-    };
     const bVoirFacture = hote.querySelector('#rdc-voir-facture');
     if (bVoirFacture) bVoirFacture.onclick = () => {
       const f = factureSuite();
@@ -1331,6 +1392,30 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
       closeModal(true);
       ouvrirDevisCrm(x, existant, retour);
     };
+  }
+
+  /**
+   * Établir la facture depuis le devis ouvert.
+   *
+   * ⚠ ON QUITTE LE DEVIS POUR OUVRIR LA FACTURE NEUVE : elle naît en brouillon,
+   * et c'est là qu'il faut corriger les écarts du chantier avant de l'émettre.
+   * Laisser le devis ouvert aurait fait croire que la facture est déjà prête.
+   *
+   * ⚠ DEUX PORTES, UN SEUL GESTE (01/12/2026) : l'étape de la frise et le
+   * bouton du bas, qui passe par la même étape. Le code vivait dans le
+   * `onclick` d'un bouton `#rdc-facturer` qui n'existe plus ; le recopier pour
+   * la frise aurait fait deux `insert` en base, et deux copies d'un insert
+   * finissent par diverger.
+   */
+  async function etablirLaFacture() {
+    try {
+      const f = await facturerLeDevis(existant);
+      toast(`Facture établie depuis le devis ${existant.numero || ''} — à vérifier avant l’envoi`);
+      closeModal(true);
+      ouvrirDevisCrm(x, f, retour);
+    } catch (e) {
+      toast(e.message || 'Facture non établie', 'error');
+    }
   }
 
   // ⚠ L'ENVOI SE PRÉPARE DANS LA MÊME FENÊTRE (29/10/2026, Élodie : « un

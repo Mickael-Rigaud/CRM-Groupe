@@ -97,7 +97,8 @@ import { ORDRE_ETAPES, ETAPES_RGD, ETAPES_CLES, ETAPE_DU_STATUT, STATUT_DE_L_ETA
          aSigneUnDevis, ORDRE_ETAPES as ORDRE,
          visiteDeLaFiche, finDeChantierDe, envoisDevisDe,
          confirmationSmsDe } from '../data/rgd-etapes.js';
-import { sansNoteAuto } from '../data/rgd-projet.js';
+import { sansNoteAuto, estDepannage, metierDepannage } from '../data/rgd-projet.js';
+import { nomMetier } from '../data/rgd-devis-crm.js';
 import { db } from '../data/db.js';
 import { esc, eur, fmtDate, fmtDateTime, terms, hit, searchInput, bindSearch, restoreFocus, etiqueterColonnes } from '../ui.js';
 import { poserEspace } from './espace.js';
@@ -605,6 +606,33 @@ const travauxDe = (d) => {
   try { return JSON.parse(brut).join(', '); } catch { return brut; }
 };
 
+/**
+ * Ce que dit la colonne « Projet ».
+ *
+ * ⚠ UN DÉPANNAGE SE DIT « DÉPANNAGE » (01/12/2026, Élodie : « dans la fiche
+ * prospect j'ai mis dépannage plomberie, dans projet je voudrais que l'on
+ * retrouve le dépannage »). La colonne recopiait `types_travaux`, c'est-à-dire
+ * « Plomberie » — le même mot qu'une rénovation de salle de bain, alors que les
+ * deux ne se traitent pas du tout pareil : l'une part en dépannage chez Franck,
+ * l'autre en devis sur Costructor.
+ *
+ * ⚠ LE GENRE SE LIT DES TRAVAUX, IL N'EST PAS STOCKÉ : un corps de métier qui a
+ * une grille de cotation, aucun CHANTIER coché. C'est la règle que tiennent
+ * déjà le formulaire de demande, le mail de confirmation et les deux gestes de
+ * la fiche. Une quatrième définition ici aurait fini par ranger la même fiche
+ * dans deux catégories selon l'écran.
+ *
+ * ⚠ ET LES TYPES DE PANNE SUIVENT : « Dépannage plomberie » tout seul
+ * n'apprend rien de plus que « Plomberie ». C'est la panne qu'on vient chercher
+ * dans cette colonne.
+ */
+const projetDit = (d) => {
+  if (!estDepannage(d)) return travauxDe(d);
+  const pannes = travauxDe({ types_travaux: d.depannage_type });
+  const m = nomMetier(metierDepannage(d));
+  return `Dépannage ${m ? m.toLowerCase() : ''}`.trim() + (pannes ? ` — ${pannes}` : '');
+};
+
 // ⚠ L'APPORTEUR PASSE AVANT TOUT LE RESTE. Un nom de partenaire est un fait
 // vérifiable ; « Recommandation » coché dans la liste d'à côté est une
 // catégorie, et c'est souvent la même chose dite plus vaguement. Le fait gagne
@@ -643,7 +671,7 @@ export function demandeDe(d, tables = {}) {
     email: d.email, tel: d.telephone,
     ville: d.ville, adresse: [d.adresse, [d.code_postal, d.ville].filter(Boolean).join(' ')]
       .filter(Boolean).join(' '),
-    projet: travauxDe(d) || d.projet_description || d.type_projet, budget: d.budget,
+    projet: projetDit(d) || d.projet_description || d.type_projet, budget: d.budget,
     // ⚠ LE STATUT AFFICHÉ EST CELUI DE L'ÉTAPE, la même règle que `ficheDe` —
     // et elle manquait ici (17/11/2026). Une demande dont le rendez-vous est
     // pris arrive dans l'onglet « RDV » par les faits ; son menu de statut
@@ -668,7 +696,11 @@ export function ficheDe(f, etapeDe) {
     recu: f.meta_received_at || q?.cree || '', nom: q?.nom || '(fiche sans contact)',
     type: q?.type || null, email: q?.email, tel: q?.tel,
     ville: q?.ville, adresse: adresseDe(q),
-    projet: f.meta_type_projet, budget: f.meta_budget,
+    // ⚠ ICI, LE DÉPANNAGE SEULEMENT (01/12/2026) : une fiche client porte
+    // déjà `meta_type_projet`, rempli par le site, et le remplacer par
+    // `types_travaux` aurait changé la colonne de deux cents lignes pour une
+    // demande qui n'en visait qu'une.
+    projet: estDepannage(f) ? projetDit(f) : f.meta_type_projet, budget: f.meta_budget,
     // ⚠ LE STATUT AFFICHÉ EST CELUI DE L'ÉTAPE, pas la valeur brute.
     // Quand les faits ont pris de l'avance — un chantier tourne, le suivi est
     // resté à « nouveau prospect » — c'est l'étape qui dit vrai. Afficher la
