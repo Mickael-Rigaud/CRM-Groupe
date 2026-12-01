@@ -11341,3 +11341,66 @@ button.u-tab { border: 0; background: transparent; }
   --accent-ink: color-mix(in srgb, var(--m) 58%, #000);
   --on-accent: #fff;
 }
+
+
+/* ═══ LA FENÊTRE D'UNE PRESTATION ════════════════════════════════════
+   01/12/2026, Élodie : « quand on veut ajouter une prestation, je voudrais que
+   le formulaire soit plus ergonomique, moderne et dynamique tout en reprenant
+   les catégories ».
+
+   ⚠ RIEN N'EST INVENTÉ ICI : les pastilles de catégorie sont `.rtf-metier`,
+   c'est-à-dire les onglets de métier de l'écran d'à côté ; les unités sont
+   `.rdc-seg`, les segments de l'en-tête du devis ; l'aperçu est `.rtf-pr`, la
+   rangée même du catalogue. Un style neuf aurait fait une quatrième manière de
+   choisir dans la même application.
+
+   ⚠ ET LA FENÊTRE PREND `--m`, LA COULEUR DE SA GRILLE, comme le devis depuis
+   ce matin : on ajoute une prestation À une grille. */
+.rtf-neuf[style*="--m"] {
+  --accent: var(--m);
+  --accent-2: color-mix(in srgb, var(--m) 82%, #000);
+  --accent-soft: color-mix(in srgb, var(--m) 12%, #fff);
+  --accent-ink: color-mix(in srgb, var(--m) 58%, #000);
+  --on-accent: #fff;
+}
+.rtf-n-grille { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 15px 18px; }
+.rtf-n-plein { grid-column: 1 / -1; }
+.rtf-n-champ { display: grid; gap: 7px; align-content: start; min-width: 0; }
+.rtf-n-champ > span { font-size: 11.5px; font-weight: 800; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--muted); }
+.rtf-n-champ > span small { font-weight: 700; text-transform: none; letter-spacing: 0; opacity: .75; }
+.rtf-n-champ > input { width: 100%; box-sizing: border-box; font: inherit; padding: 11px 13px;
+  border: 1px solid var(--line-strong); border-radius: 11px; background: var(--card); color: var(--text); }
+.rtf-n-champ > input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: 1px; border-color: var(--accent); }
+.rtf-n-cats { gap: 7px; }
+.rtf-neuf .rdc-seg { flex-wrap: wrap; }
+.rtf-n-plus { border-style: dashed; }
+.rtf-n-neuve { width: 100%; box-sizing: border-box; font: inherit; padding: 10px 13px; margin-top: 2px;
+  border: 1px solid var(--accent); border-radius: 11px; background: var(--card); color: var(--text); }
+.rtf-n-neuve[hidden] { display: none; }
+.rtf-n-prix { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.rtf-n-euro { display: inline-flex; align-items: center; gap: 6px; padding: 0 13px 0 0;
+  border: 1px solid var(--line-strong); border-radius: 11px; background: var(--card); }
+.rtf-n-euro:focus-within { border-color: var(--accent);
+  outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+.rtf-n-euro input { width: 120px; border: 0; background: none; font: inherit; font-weight: 700;
+  padding: 11px 0 11px 13px; color: var(--text); }
+.rtf-n-euro input:focus { outline: none; }
+.rtf-n-euro i { font-style: normal; font-weight: 700; color: var(--muted); }
+.rtf-n-des { white-space: nowrap; }
+
+/* ⚠ L'APERÇU NE SE CLIQUE PAS : `.rtf-pr` est un bouton dans le catalogue, ici
+   c'est un `div`. Lui laisser le curseur de la main promettrait une fenêtre qui
+   ne s'ouvrira pas. */
+.rtf-n-apercu { margin-top: 16px; padding-top: 14px; border-top: 1px dashed var(--line); display: grid; gap: 8px; }
+.rtf-n-apercu-dit { font-size: 11.5px; font-weight: 800; letter-spacing: .04em;
+  text-transform: uppercase; color: var(--muted); }
+.rtf-n-apercu .rtf-pr { cursor: default; background: var(--card-2); }
+.rtf-n-pied { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; }
+.rtf-n-pied .grow { flex: 1; }
+
+@media (max-width: 620px) {
+  .rtf-n-grille { grid-template-columns: minmax(0, 1fr); }
+  .rtf-n-champ { grid-column: 1 / -1; }
+}

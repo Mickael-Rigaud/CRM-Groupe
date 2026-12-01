@@ -186,39 +186,106 @@ export const rgdTarifsPage = {
       const lies = (t.ajoute_aussi || [])
         .map(c => db.t('rgd_tarifs').find(x => x.metier === t.metier && x.code === c)?.libelle || c);
       const cats = [...new Set(toutes(state.metier).map(x => x.categorie).filter(Boolean))];
+      const combien = (c) => toutes(state.metier).filter(x => (x.categorie || '') === c).length;
+      // ⚠ « + Nouvelle » EST UN ÉTAT, PAS UN CHAMP VIDE : la fenêtre se redessine
+      // entièrement à chaque ajout de variante, et un drapeau dans le DOM
+      // disparaîtrait avec elle — on reviendrait à la catégorie d'avant sans
+      // rien dire.
+      let catNeuve = creation && !t.categorie && cats.length === 0;
 
-      const corps = () => `<div class="form rtf-f">
-        <div class="field"><label>Prestation *</label>
-          <input id="f-lib" value="${esc(t.libelle)}" placeholder="Remplacement d’un mitigeur de lavabo…"></div>
-        <div class="field"><label>Précision <span class="muted">(facultatif)</span></label>
-          <input id="f-prec" value="${esc(t.precision || '')}" placeholder="Forfait de base, plus la main-d’œuvre…"></div>
-        <div class="field half"><label>Catégorie</label>
-          <input id="f-cat" value="${esc(t.categorie || '')}" list="rtf-cats" placeholder="${esc(AUTRES)}"></div>
-        <div class="field half"><label>Unité</label>
-          <select id="f-unite">${Object.entries(LIBELLE_UNITE).map(([k, l]) =>
-            `<option value="${k}" ${k === t.unite ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-        ${(t.variantes || []).length ? `<div class="field"><label>Variantes</label>
+      /**
+       * La rangée telle qu'elle paraîtra dans la grille.
+       *
+       * ⚠ C'EST LE MÊME GABARIT QUE `prestationHtml`, pas une imitation : même
+       * référence à gauche, même « dès », même « HT / heure ». Un aperçu qui
+       * ne ressemble qu'à peu près au résultat est pire que pas d'aperçu : on
+       * croit avoir vérifié.
+       */
+      const apercu = () => {
+        const v = t.variantes || [];
+        const nums = (v.length ? v.map(x => Number(x.prix_ht)) : [Number(t.prix_ht)])
+          .filter(n => Number.isFinite(n));
+        const bas = nums.length ? Math.min(...nums) : 0;
+        const des = t.a_partir_de || v.length > 1;
+        return `<span class="rtf-ref">${esc(tarif?.reference || '—')}</span>
+          <span class="rtf-lib">${esc(String(t.libelle).trim() || 'Nom de la prestation')}
+            ${t.precision ? `<small>${esc(t.precision)}</small>` : ''}</span>
+          <span class="rtf-prix">${des ? '<span class="rtf-des">dès</span>' : ''}
+            <span class="rtf-montant">${esc(euros(bas))}</span>
+            <span class="rtf-unite">HT${PAR_UNITE[t.unite] || ''}</span></span>`;
+      };
+
+      // ⚠ LA FENÊTRE PREND LA COULEUR DE SA GRILLE, comme le devis et comme les
+      // onglets de cet écran : on ajoute une prestation À une grille, et
+      // confondre les deux coûte un prix rangé au mauvais endroit.
+      const corps = () => `<div class="rtf-neuf" style="--m:${couleurDe(state.metier)}">
+        <div class="rtf-n-grille">
+        <label class="rtf-n-champ rtf-n-plein"><span>Prestation *</span>
+          <input id="f-lib" value="${esc(t.libelle)}" placeholder="Remplacement d’un mitigeur de lavabo…"></label>
+        <label class="rtf-n-champ rtf-n-plein"><span>Précision <small>facultatif</small></span>
+          <input id="f-prec" value="${esc(t.precision || '')}" placeholder="Forfait de base, plus la main-d’œuvre…"></label>
+        ${/* ⚠ LES CATÉGORIES SE TOUCHENT, ELLES NE SE RETAPENT PAS (01/12/2026,
+              Élodie : « tout en reprenant les catégories »). C'était un champ
+              libre avec une `datalist` : il fallait connaître le nom exact, et
+              « Robineterie » créait une huitième catégorie à côté des sept. Ce
+              sont les pastilles des onglets de métier, avec leur compte. */ ''}
+        <div class="rtf-n-champ rtf-n-plein"><span>Catégorie</span>
+          <div class="rtf-metiers rtf-n-cats">
+            ${cats.map(c => `<button type="button" class="rtf-metier${
+              !catNeuve && c === t.categorie ? ' on' : ''}" data-f-cat="${esc(c)}">${esc(c)}<i>${combien(c)}</i></button>`).join('')}
+            <button type="button" class="rtf-metier${!catNeuve && !t.categorie ? ' on' : ''}"
+              data-f-cat="">${esc(AUTRES)}<i>${combien('')}</i></button>
+            <button type="button" class="rtf-metier rtf-n-plus${catNeuve ? ' on' : ''}" data-f-cat-neuve>+ Nouvelle</button>
+          </div>
+          <input id="f-cat-neuve" class="rtf-n-neuve" ${catNeuve ? '' : 'hidden'}
+            value="${catNeuve ? esc(t.categorie || '') : ''}" placeholder="Nom de la nouvelle catégorie…">
+        </div>
+        ${/* ⚠ L'UNITÉ PREND TOUTE LA LARGEUR : à mi-largeur, « Au mètre linéaire »
+              se coupait à « Au mètre linéa… ». Vu à l'écran, pas deviné. */ ''}
+        <div class="rtf-n-champ rtf-n-plein"><span>Unité</span>
+          <div class="rdc-seg">${Object.entries(LIBELLE_UNITE).map(([k, l]) =>
+            `<button type="button" class="${k === t.unite ? 'on' : ''}" data-f-unite="${k}">${esc(l)}</button>`).join('')}</div></div>
+        ${(t.variantes || []).length ? '' : `<div class="rtf-n-champ"><span>Prix HT *</span>
+          <div class="rtf-n-prix">
+            <span class="rtf-n-euro"><input id="f-prix" type="number" inputmode="decimal" min="0" step="1"
+              value="${esc(t.prix_ht)}" placeholder="0"><i>€</i></span>
+            ${/* ⚠ « DÈS » EST UNE PASTILLE, PLUS UNE CASE À COCHER : c'est la
+                  même décision que l'unité (quel genre de prix), et une case
+                  perdue sous le champ ne se voyait pas. */ ''}
+            <button type="button" class="rtf-metier rtf-n-des${t.a_partir_de ? ' on' : ''}"
+              data-f-des title="Le prix affiché est un minimum : « dès 149 € »">dès</button>
+          </div></div>`}
+        </div>
+        ${(t.variantes || []).length ? `<div class="rtf-n-champ rtf-n-plein"><span>Variantes</span>
           <div class="rtf-variantes">${t.variantes.map((v, i) => `<div class="rtf-variante">
             <input data-v="${i}" data-vc="libelle" value="${esc(v.libelle)}" placeholder="Standard" aria-label="Nom de la variante">
             <span class="rtf-euro"><input type="number" inputmode="decimal" min="0" step="1" data-v="${i}" data-vc="prix_ht"
               value="${esc(v.prix_ht)}" aria-label="Prix HT de la variante"> €</span>
             <button type="button" class="icon-btn" data-v-retirer="${i}" aria-label="Retirer la variante">✕</button>
-          </div>`).join('')}</div></div>`
-        : `<div class="field half"><label>Prix HT (€) *</label>
-          <input id="f-prix" type="number" inputmode="decimal" min="0" step="1" value="${esc(t.prix_ht)}"></div>`}
-        <div class="field half"><label class="check"><input type="checkbox" id="f-des" ${t.a_partir_de ? 'checked' : ''}>
-          Prix « dès » <span class="muted">(un minimum)</span></label></div>
-        <div class="field"><button type="button" class="lien" id="f-v-ajout">+ Ajouter une variante</button></div>
-        ${lies.length ? `<p class="muted small">Ajoute aussi sur le devis : ${esc(lies.join(', '))}</p>` : ''}
-        <datalist id="rtf-cats">${cats.map(c => `<option value="${esc(c)}">`).join('')}</datalist>
-      </div>
+          </div>`).join('')}</div></div>` : ''}
+        <div class="rtf-n-pied">
+          <button type="button" class="lien" id="f-v-ajout">+ Ajouter une variante</button>
+          ${lies.length ? `<span class="muted small">Ajoute aussi sur le devis : ${esc(lies.join(', '))}</span>` : ''}
+        </div>
+        ${/* ⚠ L'APERÇU EST LA PIÈCE QUI REND LA FENÊTRE « DYNAMIQUE » : il se
+              réécrit à chaque frappe. Dix propositions figées n'auraient pas
+              répondu à la demande (elle l'a déjà dit le 20/11) ; ce qui se voit
+              bouger, si. Et il sert : « dès », l'unité et la précision ne se
+              lisent nulle part ailleurs avant d'enregistrer. */ ''}
+        <div class="rtf-n-apercu">
+          <span class="rtf-n-apercu-dit">Dans la grille, elle apparaîtra ainsi</span>
+          <div class="rtf-pr" id="f-apercu">${apercu()}</div>
+        </div>
+        ${/* ⚠ LES BOUTONS SONT DANS LE CADRE TEINTÉ, pas à côté : « Ajouter »
+              restait orange au milieu d'une fenêtre bleue, puisque `--m` ne vit
+              que sur `.rtf-neuf`. Vu sur une capture, pas deviné. */ ''}
       <div class="form-actions rtf-f-actions">
         ${creation ? '' : `<button type="button" class="btn ghost" id="f-actif">${
           tarif.actif === false ? 'Remettre dans la grille' : 'Retirer de la grille'}</button>`}
         <span class="grow"></span>
         <button type="button" class="btn ghost" id="f-annuler">Annuler</button>
         <button type="button" class="btn" id="f-ok">${creation ? 'Ajouter' : 'Enregistrer'}</button>
-      </div>`;
+      </div></div>`;
 
       const monter = () => {
         openModal(creation ? `Nouvelle prestation — ${nomMetier(state.metier)}`
@@ -230,9 +297,10 @@ export const rgdTarifsPage = {
         const v = (id) => m.querySelector('#' + id);
         if (v('f-lib')) t.libelle = v('f-lib').value;
         if (v('f-prec')) t.precision = v('f-prec').value;
-        if (v('f-cat')) t.categorie = v('f-cat').value;
-        if (v('f-unite')) t.unite = v('f-unite').value;
-        if (v('f-des')) t.a_partir_de = v('f-des').checked;
+        // ⚠ CATÉGORIE, UNITÉ ET « DÈS » S'ÉCRIVENT DÉJÀ DANS `t` AU CLIC : ce
+        // sont des pastilles, plus des champs. Seule la catégorie neuve se
+        // tape, donc elle seule se relève.
+        if (catNeuve && v('f-cat-neuve')) t.categorie = v('f-cat-neuve').value;
         if (v('f-prix')) t.prix_ht = v('f-prix').value;
         m.querySelectorAll('[data-vc]').forEach(c => {
           t.variantes[Number(c.dataset.v)][c.dataset.vc] = c.value;
@@ -241,6 +309,39 @@ export const rgdTarifsPage = {
 
       function brancher(m) {
         m.querySelector('#f-annuler').onclick = () => closeModal();
+
+        // ⚠ ON NE REDESSINE PAS LA FENÊTRE À CHAQUE CLIC : `openModal` la
+        // remplace, et le curseur du nom partirait avec. Les pastilles
+        // basculent leur classe sur place, et l'aperçu se réécrit seul.
+        const voir = () => { relever(m); const a = m.querySelector('#f-apercu'); if (a) a.innerHTML = apercu(); };
+        const seul = (sel, cible) => m.querySelectorAll(sel).forEach(b => b.classList.toggle('on', b === cible));
+
+        m.querySelectorAll('#f-lib, #f-prec, #f-prix, [data-vc]').forEach(c => c.oninput = voir);
+
+        const neuf = m.querySelector('#f-cat-neuve');
+        m.querySelectorAll('[data-f-cat]').forEach(b => b.onclick = () => {
+          catNeuve = false;
+          t.categorie = b.dataset.fCat;
+          if (neuf) { neuf.hidden = true; neuf.value = ''; }
+          seul('[data-f-cat], [data-f-cat-neuve]', b);
+        });
+        m.querySelector('[data-f-cat-neuve]').onclick = (e) => {
+          catNeuve = true;
+          t.categorie = '';
+          seul('[data-f-cat], [data-f-cat-neuve]', e.currentTarget);
+          if (neuf) { neuf.hidden = false; neuf.focus(); }
+        };
+        if (neuf) neuf.oninput = () => { t.categorie = neuf.value; };
+
+        m.querySelectorAll('[data-f-unite]').forEach(b => b.onclick = () => {
+          t.unite = b.dataset.fUnite; seul('[data-f-unite]', b); voir();
+        });
+        const des = m.querySelector('[data-f-des]');
+        if (des) des.onclick = () => {
+          t.a_partir_de = !t.a_partir_de;
+          des.classList.toggle('on', t.a_partir_de);
+          voir();
+        };
         m.querySelector('#f-v-ajout').onclick = () => {
           relever(m);
           t.variantes = t.variantes || [];
