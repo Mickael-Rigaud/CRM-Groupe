@@ -1347,7 +1347,11 @@ export const rgdClientsPage = {
         const ligneSms = sms
           ? `<span class="rcl-rdv-sms" title="Confirmation envoyée au client">SMS envoyé le ${
               esc(fmtDateTime(sms.le))}</span>`
-          : `<span class="rcl-rdv-sms muted">${passe ? 'pas de SMS' : 'SMS à venir'}</span>`;
+          // Case décochée à la prise du rendez-vous (01/12/2026) : on le dit,
+          // sinon « SMS à venir » promettrait un message qui ne partira pas.
+          : visite.sms_confirmation === false
+            ? '<span class="rcl-rdv-sms muted" title="Case décochée à la prise du rendez-vous">SMS désactivé</span>'
+            : `<span class="rcl-rdv-sms muted">${passe ? 'pas de SMS' : 'SMS à venir'}</span>`;
 
         return `<span class="rcl-rdv${passe ? ' est-passe' : ''}">
           <b>${jour ? esc(fmtDate(jour)) : '—'}</b>

@@ -979,6 +979,18 @@ export async function poserRendezVous(v, { contactId, organisationId }) {
         p_description: descriptionRendezVous(v),
       });
       if (rep?.ok === false) throw new Error(rep.error || 'refusé');
+      // ⚠ LA CASE DU SMS DÉCOCHÉE (01/12/2026, Élodie) : on ne l'écrit que pour
+      // dire NON — la colonne vaut `true` par défaut. Un rendez-vous déjà connu
+      // (`deja`) reçoit aussi le choix : c'est la dernière décision qui compte.
+      // Son échec est dit, pas avalé : un SMS qu'on croyait arrêté partirait.
+      if (v.rdv_sms === false && rep?.chantier) {
+        try {
+          await db.update('rgd_chantiers', rep.chantier, { sms_confirmation: false });
+        } catch (e) {
+          manques.push('le SMS de confirmation n’a pas pu être désactivé '
+            + `(${String(e.message || e).slice(0, 60)}) — il partira 24 h avant`);
+        }
+      }
       // ⚠ UNE RPC N'ALIMENTE PAS LE CACHE, et sans ce rechargement le
       // rendez-vous qu'on vient de poser N'APPARAÎT NULLE PART avant un
       // rafraîchissement de la page : la fiche lit `rgd_chantiers` et

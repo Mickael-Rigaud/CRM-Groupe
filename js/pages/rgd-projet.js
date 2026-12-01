@@ -205,6 +205,9 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
     // Le créneau retenu. Vide tant qu'on n'a rien choisi — prendre un
     // rendez-vous n'est pas obligatoire pour noter une demande.
     rdv_jour: '', rdv_heure: '', rdv_duree: 60,
+    // Le SMS de confirmation automatique, 24 h avant (01/12/2026). Coché par
+    // défaut : c'est ce qui se passait jusqu'ici pour toutes les visites.
+    rdv_sms: true,
     adresse_differente: false,
     // Le rappel à poser dans la to-do. ⚠ C'EST UNE ACTION, PAS UNE VALEUR
     // STOCKÉE : vide à chaque ouverture, même sur une fiche qui en porte déjà
@@ -697,7 +700,13 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
            <button type="button" class="btn ghost sm" id="rgp-rdv-retirer">Retirer</button>
            <p>Le rendez-vous sera créé dans l’agenda à l’enregistrement, et le
               client recevra une confirmation par e-mail${v.email ? '.'
-                : ' <b>— mais aucune adresse e-mail n’est renseignée pour l’instant.</b>'}</p>`
+                : ' <b>— mais aucune adresse e-mail n’est renseignée pour l’instant.</b>'}</p>
+           <!-- La case du SMS (01/12/2026, Elodie). Cochee par defaut. -->
+           <label class="check rgp-rdv-sms">
+             <input type="checkbox" id="rgp-rdv-sms" ${v.rdv_sms !== false ? 'checked' : ''}>
+             <span>Envoyer le SMS de confirmation automatique, 24 h avant le rendez-vous${
+               v.telephone ? '' : ' <b>— aucun téléphone renseigné pour l’instant</b>'}</span>
+           </label>`
         : '<b>Aucun créneau choisi</b>'}
     </div>`;
 
@@ -910,6 +919,9 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
       // suivant. On le relâche plutôt que d'enregistrer un horaire impossible.
       if (v.rdv_jour && !encorePossible()) { v.rdv_jour = ''; v.rdv_heure = ''; }
       dessine();
+    });
+    dans.querySelector('#rgp-rdv-sms')?.addEventListener('change', (e) => {
+      v.rdv_sms = e.target.checked;
     });
     dans.querySelectorAll('[data-jour][data-heure]').forEach(b2 => b2.onclick = () => {
       const meme = v.rdv_jour === b2.dataset.jour && v.rdv_heure === b2.dataset.heure;
