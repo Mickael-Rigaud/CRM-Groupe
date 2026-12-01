@@ -259,7 +259,10 @@ export function brancherReprise(root, x, apres = null) {
   });
 }
 
-export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'facture') {
+// ⚠ LE GENRE PAR DÉFAUT EST « devis » DEPUIS LE 01/12/2026 : une facture ne se
+// crée plus de rien, elle naît d'un devis. Un appelant qui oublie l'argument
+// fabriquait sinon exactement ce qu'on vient de retirer de l'écran.
+export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'devis') {
   const metiers = metiersAvecGrille();
   if (!existant && !metiers.length) { toast('Aucune grille de tarifs n’est en place', 'error'); return; }
   const surface = Number(valeursProjet(x).superficie) || null;
@@ -1369,26 +1372,42 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'f
  * fiche ne se reconstruirait plus en sortant du formulaire.
  */
 export function choisirFacture(x, retour = null) {
+  // ⚠ UNE FACTURE NE SE CRÉE PLUS DE RIEN (01/12/2026, Élodie : « dans nouveau
+  // document je voudrais juste le bouton créer un devis puisque dans le
+  // cheminement il y a la création de la facture. On ne peut pas créer la
+  // facture comme ça »). Elle naît d'un devis, par « Facturer » — c'est ce qui
+  // garantit qu'elle dit les mêmes prestations aux mêmes prix que ce que le
+  // client a accepté. Le genre `facture` reste : `facturerLeDevis` s'en sert, et
+  // les factures déjà faites se relisent.
+  //
+  // ⚠ L'IMPORT RESTE, ET CE N'EST PAS UNE CRÉATION : c'est une facture faite
+  // AILLEURS (Costructor, le comptable) dont on dépose le PDF. La retirer
+  // fermerait la seule porte des factures qui ne viennent pas du CRM.
+  if (!peutImporterFacture()) {
+    // Un choix à une seule entrée n'est pas un choix : on ouvre le formulaire.
+    ouvrirDevisCrm(x, null, retour, 'devis');
+    return;
+  }
   const m = openModal('Nouveau document', `
     <div class="rdc-choix">
-      <button type="button" class="btn" id="rdc-creer">+ Créer une facture</button>
-      <p class="small muted">${esc(GENRES.facture.aide)} Depuis la grille des tarifs : on touche les
-      prestations, le CRM calcule et sort le PDF. Elle porte « acquittée » dès qu’on la marque réglée.</p>
-      <button type="button" class="btn ghost" id="rdc-devis">+ Créer un devis</button>
-      <p class="small muted">${esc(GENRES.devis.aide)} Même grille, même PDF, mais il annonce un prix
-      au lieu de réclamer une somme. La facture se fera à la fin des travaux, depuis ce devis.</p>
-      ${peutImporterFacture() ? `<button type="button" class="btn ghost" id="rdc-importer">↑ Importer une facture</button>
+      <button type="button" class="btn" id="rdc-devis">+ Créer un devis</button>
+      <p class="small muted">${esc(GENRES.devis.aide)} Depuis la grille des tarifs : on touche les
+      prestations, le CRM calcule et sort le PDF. La facture se fera à la fin des travaux,
+      <b>depuis ce devis</b>.</p>
+      <button type="button" class="btn ghost" id="rdc-importer">↑ Importer une facture</button>
       <p class="small muted">Une facture faite ailleurs — Costructor, le comptable. On dépose
-      son PDF et son montant ; elle garde son numéro d’origine.</p>` : ''}
+      son PDF et son montant ; elle garde son numéro d’origine.</p>
     </div>`, { onClose: () => retour?.() });
-  m.querySelector('#rdc-creer').onclick = () => ouvrirDevisCrm(x, null, retour, 'facture');
   m.querySelector('#rdc-devis').onclick = () => ouvrirDevisCrm(x, null, retour, 'devis');
-  const imp = m.querySelector('#rdc-importer');
-  if (imp) imp.onclick = () => ouvrirImportFacture(x, retour);
+  m.querySelector('#rdc-importer').onclick = () => ouvrirImportFacture(x, retour);
 }
 
-/** Ce que dit le bouton, qui ouvre toujours un choix depuis le 02/11. */
-export const libelleBoutonFacture = () => '+ Facture ou devis';
+/**
+ * Ce que dit le bouton. ⚠ IL NE PROMET PLUS UNE FACTURE À QUI NE PEUT QUE FAIRE
+ * UN DEVIS : sans l'import, il n'ouvre plus de choix du tout, il ouvre le
+ * formulaire de devis.
+ */
+export const libelleBoutonFacture = () => (peutImporterFacture() ? '+ Devis ou facture' : '+ Devis');
 
 /** Qui peut faire un devis : toute personne de RGD, dès qu'une grille existe. */
 export const peutFaireDevisCrm = () => scope.activityKeys.includes('rgd') && metiersAvecGrille().length > 0;
