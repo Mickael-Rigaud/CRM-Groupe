@@ -68,6 +68,42 @@ export const rgdTarifsPage = {
     const toutes = (m) => db.t('rgd_tarifs').filter(t => t.metier === m)
       .sort((a, b) => (a.ordre || 0) - (b.ordre || 0));
 
+    /**
+     * La référence d'une prestation neuve (01/12/2026, Élodie : « je veux que
+     * ça me génère automatiquement la référence de la prestation comme les
+     * prestations que tu as ajoutées »). Elle restait vide : la grille
+     * affichait « — », et la recherche par référence ne la trouvait jamais.
+     *
+     * ⚠ LE PRÉFIXE SE LIT DANS LA GRILLE, IL N'EST PAS ÉCRIT ICI. L'électricité
+     * porte `ELEC-`, la plomberie `PLO-` : ce sont les références de SES
+     * documents, reprises à l'import. Une table `{ electricite: 'ELEC' }` dans
+     * ce fichier aurait fini par contredire la grille — et c'est la grille qui
+     * s'imprime sur le devis. On prend donc le préfixe LE PLUS PORTÉ par la
+     * grille, et le nom du métier ne sert que si elle est vide.
+     *
+     * ⚠ LE RANG EST LE PLUS GRAND + 1, PAS LE NOMBRE DE LIGNES : une prestation
+     * retirée laisse son numéro derrière elle, et compter les lignes aurait
+     * redonné une référence déjà imprimée sur un devis parti.
+     *
+     * ⚠ ELLE NE GARANTIT PAS L'UNICITÉ À DEUX. Si deux personnes ouvrent la
+     * fenêtre en même temps, elles verront le même numéro ; la base ne l'interdit
+     * pas (l'unique porte sur `metier + code`). C'est assumé : une référence est
+     * un repère de lecture, pas une clé, et une seule personne tient la grille.
+     */
+    const prefixeDuMetier = (m) => ((nomMetier(m) || m).normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4) || 'REF');
+
+    const referenceNeuve = (m) => {
+      const morceaux = toutes(m)
+        .map(x => String(x.reference || '').trim().match(/^([A-Za-z]+)-?(\d+)$/))
+        .filter(Boolean);
+      const compte = new Map();
+      morceaux.forEach(([, p]) => compte.set(p.toUpperCase(), (compte.get(p.toUpperCase()) || 0) + 1));
+      const prefixe = [...compte.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || prefixeDuMetier(m);
+      const rangs = morceaux.filter(([, p]) => p.toUpperCase() === prefixe).map(([, , n]) => Number(n));
+      return `${prefixe}-${String((rangs.length ? Math.max(...rangs) : 0) + 1).padStart(2, '0')}`;
+    };
+
     // Les métiers connus, plus ceux que la base porte sans qu'on les ait
     // nommés : une grille importée ne doit pas rester invisible.
     const metiers = () => [...new Set([...Object.keys(METIERS), ...db.t('rgd_tarifs').map(t => t.metier)])];
@@ -181,17 +217,27 @@ export const rgdTarifsPage = {
       const creation = !tarif;
       const t = creation
         ? { libelle: '', precision: '', categorie: state.categorie === AUTRES ? '' : (state.categorie || ''),
+            // ⚠ LA GRILLE VIT DANS `t`, PAS DANS `state` (01/12/2026, Élodie :
+            // « d'abord je veux choisir le type de dépannage et après la
+            // catégorie »). Elle était prise à l'onglet ouvert et ne se
+            // changeait pas : pour poser un prix de plomberie, il fallait
+            // d'abord refermer la fenêtre et changer d'onglet.
+            metier: state.metier,
             unite: 'forfait', prix_ht: '', a_partir_de: false, variantes: [] }
         : structuredClone(tarif);
       const lies = (t.ajoute_aussi || [])
         .map(c => db.t('rgd_tarifs').find(x => x.metier === t.metier && x.code === c)?.libelle || c);
-      const cats = [...new Set(toutes(state.metier).map(x => x.categorie).filter(Boolean))];
-      const combien = (c) => toutes(state.metier).filter(x => (x.categorie || '') === c).length;
+      // ⚠ DES FONCTIONS, PLUS DES CONSTANTES : les catégories ne sont plus les
+      // mêmes d'une grille à l'autre, et `t.metier` change maintenant en cours
+      // de saisie. Figées à l'ouverture, elles auraient proposé « Tableau et
+      // protections » sur une prestation de plomberie.
+      const cats = () => [...new Set(toutes(t.metier).map(x => x.categorie).filter(Boolean))];
+      const combien = (c) => toutes(t.metier).filter(x => (x.categorie || '') === c).length;
       // ⚠ « + Nouvelle » EST UN ÉTAT, PAS UN CHAMP VIDE : la fenêtre se redessine
       // entièrement à chaque ajout de variante, et un drapeau dans le DOM
       // disparaîtrait avec elle — on reviendrait à la catégorie d'avant sans
       // rien dire.
-      let catNeuve = creation && !t.categorie && cats.length === 0;
+      let catNeuve = creation && !t.categorie && !cats().length;
 
       /**
        * La rangée telle qu'elle paraîtra dans la grille.
@@ -207,7 +253,10 @@ export const rgdTarifsPage = {
           .filter(n => Number.isFinite(n));
         const bas = nums.length ? Math.min(...nums) : 0;
         const des = t.a_partir_de || v.length > 1;
-        return `<span class="rtf-ref">${esc(tarif?.reference || '—')}</span>
+        // ⚠ LA RÉFÉRENCE À VENIR SE VOIT AVANT D'ENREGISTRER, et elle suit la
+        // grille choisie juste au-dessus : changer de type de dépannage change
+        // le préfixe sous les yeux.
+        return `<span class="rtf-ref">${esc(creation ? referenceNeuve(t.metier) : (tarif?.reference || '—'))}</span>
           <span class="rtf-lib">${esc(String(t.libelle).trim() || 'Nom de la prestation')}
             ${t.precision ? `<small>${esc(t.precision)}</small>` : ''}</span>
           <span class="rtf-prix">${des ? '<span class="rtf-des">dès</span>' : ''}
@@ -218,12 +267,21 @@ export const rgdTarifsPage = {
       // ⚠ LA FENÊTRE PREND LA COULEUR DE SA GRILLE, comme le devis et comme les
       // onglets de cet écran : on ajoute une prestation À une grille, et
       // confondre les deux coûte un prix rangé au mauvais endroit.
-      const corps = () => `<div class="rtf-neuf" style="--m:${couleurDe(state.metier)}">
+      const corps = () => `<div class="rtf-neuf" style="--m:${couleurDe(t.metier)}">
         <div class="rtf-n-grille">
-        <label class="rtf-n-champ rtf-n-plein"><span>Prestation *</span>
-          <input id="f-lib" value="${esc(t.libelle)}" placeholder="Remplacement d’un mitigeur de lavabo…"></label>
-        <label class="rtf-n-champ rtf-n-plein"><span>Précision <small>facultatif</small></span>
-          <input id="f-prec" value="${esc(t.precision || '')}" placeholder="Forfait de base, plus la main-d’œuvre…"></label>
+        ${/* ⚠ LE TYPE DE DÉPANNAGE EN PREMIER, PUIS LA CATÉGORIE (01/12/2026,
+              Élodie, mot pour mot). L'ordre est celui de la décision : on dit
+              OÙ va la prestation avant de dire CE QU'ELLE EST. Le nom et le prix
+              suivent. C'est aussi l'ordre des deux listes à l'écran d'à côté —
+              onglet de métier, puis colonne des catégories.
+
+              ⚠ SEULEMENT À LA CRÉATION : déplacer une prestation DÉJÀ POSÉE
+              d'une grille à l'autre changerait la grille des devis qui la
+              citent. Le titre de la fenêtre dit déjà de laquelle elle vient. */ ''}
+        ${creation && metiers().length > 1 ? `<div class="rtf-n-champ rtf-n-plein"><span>Type de dépannage</span>
+          <div class="rtf-metiers rtf-n-cats">${metiers().map(k => `<button type="button"
+            class="rtf-metier${k === t.metier ? ' on' : ''}" style="--m:${couleurDe(k)}"
+            data-f-metier="${esc(k)}">${esc(nomMetier(k))}<i>${toutes(k).filter(x => x.actif !== false).length}</i></button>`).join('')}</div></div>` : ''}
         ${/* ⚠ LES CATÉGORIES SE TOUCHENT, ELLES NE SE RETAPENT PAS (01/12/2026,
               Élodie : « tout en reprenant les catégories »). C'était un champ
               libre avec une `datalist` : il fallait connaître le nom exact, et
@@ -231,7 +289,7 @@ export const rgdTarifsPage = {
               sont les pastilles des onglets de métier, avec leur compte. */ ''}
         <div class="rtf-n-champ rtf-n-plein"><span>Catégorie</span>
           <div class="rtf-metiers rtf-n-cats">
-            ${cats.map(c => `<button type="button" class="rtf-metier${
+            ${cats().map(c => `<button type="button" class="rtf-metier${
               !catNeuve && c === t.categorie ? ' on' : ''}" data-f-cat="${esc(c)}">${esc(c)}<i>${combien(c)}</i></button>`).join('')}
             <button type="button" class="rtf-metier${!catNeuve && !t.categorie ? ' on' : ''}"
               data-f-cat="">${esc(AUTRES)}<i>${combien('')}</i></button>
@@ -240,6 +298,10 @@ export const rgdTarifsPage = {
           <input id="f-cat-neuve" class="rtf-n-neuve" ${catNeuve ? '' : 'hidden'}
             value="${catNeuve ? esc(t.categorie || '') : ''}" placeholder="Nom de la nouvelle catégorie…">
         </div>
+        <label class="rtf-n-champ rtf-n-plein"><span>Prestation *</span>
+          <input id="f-lib" value="${esc(t.libelle)}" placeholder="Remplacement d’un mitigeur de lavabo…"></label>
+        <label class="rtf-n-champ rtf-n-plein"><span>Précision <small>facultatif</small></span>
+          <input id="f-prec" value="${esc(t.precision || '')}" placeholder="Forfait de base, plus la main-d’œuvre…"></label>
         ${/* ⚠ L'UNITÉ PREND TOUTE LA LARGEUR : à mi-largeur, « Au mètre linéaire »
               se coupait à « Au mètre linéa… ». Vu à l'écran, pas deviné. */ ''}
         <div class="rtf-n-champ rtf-n-plein"><span>Unité</span>
@@ -318,6 +380,20 @@ export const rgdTarifsPage = {
 
         m.querySelectorAll('#f-lib, #f-prec, #f-prix, [data-vc]').forEach(c => c.oninput = voir);
 
+        // ⚠ CHANGER DE GRILLE REDESSINE LA FENÊTRE, et il le faut : les
+        // catégories proposées ne sont plus les mêmes. `relever` d'abord, sinon
+        // le nom et le prix déjà tapés partiraient avec l'ancien dessin.
+        m.querySelectorAll('[data-f-metier]').forEach(b => b.onclick = () => {
+          if (b.dataset.fMetier === t.metier) return;
+          relever(m);
+          t.metier = b.dataset.fMetier;
+          // Une catégorie de l'autre grille n'existe pas ici : la garder
+          // poserait la prestation dans une catégorie à une seule ligne, sans
+          // que rien ne le dise.
+          if (t.categorie && !cats().includes(t.categorie)) { t.categorie = ''; catNeuve = false; }
+          monter();
+        });
+
         const neuf = m.querySelector('#f-cat-neuve');
         m.querySelectorAll('[data-f-cat]').forEach(b => b.onclick = () => {
           catNeuve = false;
@@ -385,9 +461,14 @@ export const rgdTarifsPage = {
           };
           try {
             if (creation) {
-              const liste = toutes(state.metier);
+              // ⚠ LA GRILLE EST CELLE DE LA FENÊTRE, PAS CELLE DE L'ONGLET : le
+              // code doit être unique DANS SA GRILLE, et l'ordre se compte dans
+              // la même. Les lire sur `state.metier` aurait posé la prestation
+              // en plomberie avec un code calculé sur l'électricité.
+              const liste = toutes(t.metier);
               await db.insert('rgd_tarifs', {
-                ...champs, metier: state.metier,
+                ...champs, metier: t.metier,
+                reference: referenceNeuve(t.metier),
                 code: codeDepuis(champs.libelle, new Set(liste.map(x => x.code))),
                 ordre: Math.max(0, ...liste.map(x => x.ordre || 0)) + 10,
                 ajoute_aussi: [], actif: true,
@@ -395,6 +476,9 @@ export const rgdTarifsPage = {
             } else {
               await db.update('rgd_tarifs', tarif.id, champs);
             }
+            // On ouvre l'écran sur ce qu'on vient de poser, grille comprise :
+            // sinon la prestation ajoutée à l'autre grille semblerait perdue.
+            if (creation && t.metier !== state.metier) { state.metier = t.metier; state.categorie = null; }
             if (champs.categorie) state.categorie = champs.categorie;
             closeModal();
             toast(`« ${champs.libelle} » ${creation ? 'ajoutée à la grille' : 'enregistrée'}`);
