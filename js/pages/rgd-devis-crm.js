@@ -48,6 +48,24 @@ import { ic, COCHE, ouvrirEncaissement } from './rgd-encaissement.js';
 const AIDE_TVA = { 10: 'logement de plus de 2 ans', 20: 'neuf ou local professionnel',
   5.5: 'rénovation énergétique' };
 
+// ⚠ L'EXEMPLE DE L'OBJET SUIT LA GRILLE (01/12/2026, Élodie : « corrige
+// l'exemple de l'objet »). Il était écrit en dur au singulier de
+// l'électricité : un devis de plomberie proposait « Rénovation électrique
+// complète, mise aux normes… », c'est-à-dire l'exemple d'un autre métier — et
+// d'un autre travail, puisque ces grilles chiffrent des DÉPANNAGES, pas des
+// rénovations.
+//
+// ⚠ UN MÉTIER SANS EXEMPLE N'EN INVENTE PAS : le jour où une troisième grille
+// arrive, mieux vaut un exemple générique qu'un exemple faux.
+const EXEMPLE_OBJET = {
+  electricite: { devis: 'Recherche de panne et remise en service du tableau…',
+    facture: 'Dépannage électrique, remise en service du tableau…' },
+  plomberie: { devis: 'Recherche de fuite et remplacement du robinet…',
+    facture: 'Dépannage plomberie, fuite sous évier…' },
+};
+const exempleObjet = (metier, dev) =>
+  EXEMPLE_OBJET[metier]?.[dev ? 'devis' : 'facture'] || 'Objet de l’intervention…';
+
 const euros = (n) => eur(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // ⚠ CINQ DESSINS, UN PAR ÉTAPE, ET TOUS DIFFÉRENTS DE LOIN : à 17 px, deux
@@ -608,6 +626,17 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
     const issu = devisSource();
     const suite = factureSuite();
 
+    // ⚠ LA GRILLE TEINTE TOUT LE FORMULAIRE (01/12/2026, Élodie : « quand on
+    // sélectionne la plomberie en bleu, je voudrais que le orange soit en bleu
+    // pour que l'on sache que l'on a changé de prestations »). Seule la
+    // pastille du segment changeait : on pouvait chiffrer une fuite dans la
+    // grille électricité sans s'en apercevoir, et les deux listes se
+    // ressemblent trop pour que le titre suffise.
+    //
+    // ⚠ LA COULEUR NE S'ÉCRIT PAS ICI : `--m` porte celle de `COULEUR_METIER`,
+    // et le CSS en déduit les quatre autres variables d'accent. Deux endroits
+    // où écrire un bleu auraient donné deux bleus.
+    hote.style.setProperty('--m', couleurMetier(etat.metier));
     hote.innerHTML = `
       ${frise()}
       ${signe ? `<p class="rdc-note">${annulee
@@ -632,7 +661,7 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
             si le taux est le bon. */ ''}
       <div class="rdc-entete">
         <label class="rdc-objet"><span>Objet ${dev ? 'du devis' : 'de la facture'}</span>
-          <input id="rdc-objet" value="${esc(etat.objet)}" placeholder="${dev ? 'Rénovation électrique complète, mise aux normes…' : 'Dépannage électrique, mise aux normes du tableau…'}" ${dis}></label>
+          <input id="rdc-objet" value="${esc(etat.objet)}" placeholder="${esc(exempleObjet(etat.metier, dev))}" ${dis}></label>
         <div class="rdc-reglages">
           ${/* ⚠ CHAQUE GRILLE SA COULEUR (01/12/2026, Élodie : « je voudrais une
                 couleur différente pour distinguer les deux prestations »). La
@@ -747,15 +776,19 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
         <button type="button" class="btn ghost sm" id="rdc-bon-pdf">Imprimer</button>
       </div>`;
       })()}
-      ${/* ⚠ CETTE RANGÉE N'A PLUS DE BOUTON « ÉTABLIR LA FACTURE » (01/12/2026) :
-            la frise le porte, et le bouton du bas le nomme. Trois portes vers
-            le même geste, dans une fenêtre qu'on fait défiler, auraient fini par
-            ne plus faire la même chose — et c'est justement de ne pas l'avoir
-            TROUVÉ qu'Élodie se plaignait, pas de son absence. Elle reste pour
-            DIRE où est passée la facture, ce que la frise ne dit pas. */ ''}
-      ${dev && suite ? `<div class="rdc-statut"><span class="muted small">Travaux faits</span>
-        <span class="chip green">Facturés — ${esc(suite.numero || 'brouillon')}</span>
-        <button type="button" class="btn ghost sm" id="rdc-voir-facture">Ouvrir la facture</button>
+      ${/* ⚠ LE BOUTON EST REVENU ICI LE JOUR OÙ JE L'AVAIS RETIRÉ (01/12/2026,
+            Élodie : « j'avais l'édition automatique de la facture à partir du
+            devis, pourquoi tu l'as supprimé ?? »). Je l'avais remplacé par
+            l'étape de la frise et le bouton du bas, en me disant que trois
+            portes vers le même geste finiraient par diverger. Ce n'est pas le
+            risque qui compte ici : c'est le geste qu'elle fait dix fois par
+            semaine, et elle le cherchait là. Les trois passent par
+            `etablirLaFacture`, donc elles ne peuvent PAS diverger. */ ''}
+      ${dev && existant.statut === 'signe' ? `<div class="rdc-statut"><span class="muted small">Travaux faits</span>
+        ${suite
+          ? `<span class="chip green">Facturés — ${esc(suite.numero || 'brouillon')}</span>
+             <button type="button" class="btn ghost sm" id="rdc-voir-facture">Ouvrir la facture</button>`
+          : '<button type="button" class="btn sm" id="rdc-facturer">Établir la facture</button>'}
       </div>` : ''}` : ''}
 
       <div class="rdc-pied">
@@ -883,6 +916,57 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
   };
 
   /**
+   * Ce qui s'ouvre une fois le document parti.
+   *
+   * ⚠ UN ENVOI NE FERME PLUS LA FENÊTRE SUR UN DEVIS SIGNÉ (01/12/2026,
+   * Élodie : « j'avais l'édition automatique de la facture à partir du devis »).
+   * Le devis partait, la fenêtre se refermait, et la facturation — l'étape
+   * d'après — n'était plus nulle part : il fallait rouvrir le devis depuis la
+   * fiche pour la retrouver. La facture enchaîne sur son bon d'attachement
+   * depuis le 11/11 ; le devis enchaîne désormais sur sa facture.
+   *
+   * ⚠ ON RELIT `existant.statut`, PAS `signe` : `signe` a été calculé à
+   * l'ouverture de la fenêtre et vaut encore `false` sur un devis qu'on vient
+   * de faire signer dans cette même fenêtre.
+   */
+  const suiteDeLEnvoi = () => {
+    if (!existant || existant.statut !== 'signe') return null;
+    if (dev) return factureSuite() ? null : () => proposerLaFacture();
+    const b = bonDuDevis(existant);
+    return b?.signature ? null : () => proposerLeBon();
+  };
+
+  /**
+   * Juste après l'envoi d'un devis signé : on établit la facture.
+   *
+   * ⚠ « PLUS TARD » EXISTE, SANS PÉNALITÉ : le chantier peut durer trois jours,
+   * et la facture s'établit à la fin. Le devis est signé, envoyé et en base —
+   * sa facture se fera depuis la fiche, par le même geste.
+   */
+  function proposerLaFacture() {
+    m.querySelector('.modal-head h2').textContent = `Devis ${existant.numero || ''} envoyé`;
+    hote.innerHTML = `
+      <div class="rdc-apres">
+        <p class="rdc-apres-titre">✓ Devis ${esc(existant.numero || '')} envoyé</p>
+        <p class="rdc-aide">La <b>facture</b> se tire de ce devis : mêmes prestations, mêmes prix,
+        rien à ressaisir. Elle naît en brouillon — on y corrige les écarts du chantier
+        avant de l'émettre.</p>
+        <div class="form-actions">
+          <button type="button" class="btn ghost" id="rdc-fact-tard">Plus tard</button>
+          <button type="button" class="btn" id="rdc-fact-maintenant">Établir la facture ▸</button>
+        </div>
+      </div>`;
+    hote.querySelector('#rdc-fact-tard').onclick = () => {
+      closeModal(true);
+      ouvrirDevisCrm(x, db.byId('rgd_devis_crm', existant.id) || existant, retour);
+    };
+    hote.querySelector('#rdc-fact-maintenant').onclick = (e) => {
+      e.currentTarget.disabled = true;
+      etablirLaFacture();
+    };
+  }
+
+  /**
    * Juste après la signature : on envoie la facture au client.
    *
    * ⚠ C'EST UNE ÉTAPE À ELLE, PAS UN BOUTON PARMI D'AUTRES (11/11/2026,
@@ -921,7 +1005,7 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
       ouvrirDevisCrm(x, existant, retour);
     };
     hote.querySelector('#rdc-envoi-maintenant').onclick = () =>
-      ouvrirEnvoi(existant, dev ? null : () => proposerLeBon());
+      ouvrirEnvoi(existant, suiteDeLEnvoi());
   }
 
   /**
@@ -1242,7 +1326,7 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
         let d = existant;
         if (existant.statut === 'brouillon') { d = await enregistrer(); if (!d) return; }
         modifie = false; existant = d;
-        ouvrirEnvoi(existant, null);
+        ouvrirEnvoi(existant, suiteDeLEnvoi());
       }
     }
     const bEnr = hote.querySelector('#rdc-enregistrer');
@@ -1267,14 +1351,8 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
       // le fil d'avant, qui s'arrêtait à la signature.
       const suite = prochainPas();
       if (suite) {
-        // L'envoi d'une FACTURE enchaîne sur le bon tant que celui-ci n'est pas
-        // signé : c'est le parcours du dépannage, pas un aller simple. Un devis
-        // n'a pas de bon — il annonce des travaux qui ne sont pas faits.
-        if (suite.cle === 'envoi' && signe && !dev) {
-          const b = bonDuDevis(existant);
-          ouvrirEnvoi(existant, b?.signature ? null : () => proposerLeBon());
-          return;
-        }
+        // ⚠ L'ENCHAÎNEMENT EST DANS `suiteDeLEnvoi`, PAS ICI (01/12/2026) : il
+        // était recopié à trois endroits, et le devis n'en avait aucun.
         faireLePas(suite.cle);
         return;
       }
@@ -1379,6 +1457,8 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
     // brouillon, et c'est là qu'il faut corriger les écarts du chantier avant
     // de l'émettre. Laisser le devis ouvert aurait fait croire que la facture
     // est déjà prête.
+    const bFacturer = hote.querySelector('#rdc-facturer');
+    if (bFacturer) bFacturer.onclick = () => { bFacturer.disabled = true; etablirLaFacture(); };
     const bVoirFacture = hote.querySelector('#rdc-voir-facture');
     if (bVoirFacture) bVoirFacture.onclick = () => {
       const f = factureSuite();

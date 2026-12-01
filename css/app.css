@@ -11311,3 +11311,33 @@ button.u-tab { border: 0; background: transparent; }
 .rdc-seg-metier button.on { color: var(--m); }
 .rdc-seg-metier button.on i { opacity: 1; }
 .rdc-seg-metier button:hover i { opacity: .85; }
+
+
+/* ═══ LA COULEUR DE LA GRILLE TIENT TOUT LE DEVIS ═══════════════════════
+   01/12/2026, Élodie : « quand on sélectionne la plomberie en bleu, je voudrais
+   que le orange soit en bleu pour que l'on sache que l'on a changé de
+   prestations ». Seule la pastille du segment changeait, et les deux grilles se
+   ressemblent trop pour qu'on sache où l'on est : titres de catégorie, prix,
+   prestation choisie, TVA retenue, frise et bouton du bas prennent la teinte.
+
+   ⚠ UNE SEULE DÉFINITION DE LA COULEUR, ET ELLE EST EN JAVASCRIPT
+   (`COULEUR_METIER`, js/data/rgd-devis-crm.js) : le formulaire pose `--m` à
+   chaque dessin, et les quatre autres variables d'accent s'en DÉDUISENT ici.
+   Les réécrire aurait donné deux bleus, qui auraient fini par diverger.
+
+   ⚠ POUR L'ÉLECTRICITÉ, `--m` VAUT DÉJÀ L'ORANGE DE RGD (#FD7A2D, celui
+   qu'`applyBrand` pose) : la teinte ne bouge pas. Seuls le brun foncé et le
+   fond pâle, déduits ici, s'écartent de quelques points de ceux de la marque.
+   C'est le prix d'une source unique, et il se paie dans une seule fenêtre.
+
+   ⚠ LE SÉLECTEUR EXIGE QUE `--m` SOIT POSÉ, et ce n'est pas de la coquetterie :
+   `--accent: var(--m)` sans `--m` ne retombe pas sur l'orange, il rend
+   `--accent` INVALIDE — prix, titres et boutons perdraient leur couleur. Avec
+   l'attribut, la règle entière ne s'applique pas et l'accent de l'espace tient. */
+#rdc-hote[style*="--m"] {
+  --accent: var(--m);
+  --accent-2: color-mix(in srgb, var(--m) 82%, #000);
+  --accent-soft: color-mix(in srgb, var(--m) 12%, #fff);
+  --accent-ink: color-mix(in srgb, var(--m) 58%, #000);
+  --on-accent: #fff;
+}
