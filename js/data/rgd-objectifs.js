@@ -495,13 +495,46 @@ export function detailMoisObjectif(cle, mesure) {
       note: L.length !== clients ? `${L.length} devis signés pour ${clients} client${clients > 1 ? 's' : ''} : un même client peut en signer plusieurs.` : null };
   }
   if (mesure === 'ca') {
-    for (const p of scope.rgd('rgd_paiements').filter(p => p.statut !== 'annule' && p.type !== 'remboursement'
-      && mois7(p.date_facturation) === cle)) {
-      const deal = p.deal_id && db.byId('deals', p.deal_id);
-      L.push({ date: p.date_facturation, client: nomPersonne(deal), detail: p.reference_facture || p.libelle || '—',
-        montant: Number(p.montant_ht) || 0 });
-    }
-    return { lignes: L.sort((a, b) => String(b.date).localeCompare(String(a.date))), nb: L.length };
+    const lignes = facturesEmises(d => mois7(d) === cle);
+    return { lignes, nb: lignes.length };
   }
   return { lignes: [], nb: 0 };
+}
+
+/**
+ * Les factures qui font le CA facturé : `[{ date, client, detail, montant,
+ * regle, crm }]`, de la plus récente à la plus ancienne. `garder(date)` choisit
+ * la période.
+ *
+ * ⚠ MÊMES FILTRES QUE LA LIGNE `ca` DE `moisObjectifs`, et c'est le but : la
+ * liste doit sommer le chiffre qu'elle détaille. Le détail du mois ne lisait
+ * que `rgd_paiements` et oubliait les factures faites dans le CRM, que le
+ * chiffre compte depuis le 11/11/2026 — deux écrans, deux totaux.
+ *
+ * ⚠ LE CLIENT SE CHERCHE PAR L'AFFAIRE, PUIS PAR LE DEVIS : une facture
+ * Costructor dont le projet n'est relié à aucune affaire porte quand même le
+ * numéro de son devis (01/12/2026, Élodie : « je ne vois pas de quel chantier
+ * il s'agit pour le montant facturé »).
+ */
+export function facturesEmises(garder) {
+  const L = [];
+  const devis = scope.rgd('rgd_devis');
+  for (const p of scope.rgd('rgd_paiements').filter(p => p.statut !== 'annule' && p.type !== 'remboursement'
+    && p.date_facturation && garder(p.date_facturation))) {
+    const deal = p.deal_id && db.byId('deals', p.deal_id);
+    let client = nomPersonne(deal);
+    if (client === '—' && p.costructor_quote_number) {
+      const d = devis.find(x => x.numero === p.costructor_quote_number);
+      if (d) client = nomPersonne(d);
+    }
+    if (client === '—' && deal?.title) client = deal.title;
+    L.push({ date: p.date_facturation, client, detail: p.reference_facture || p.libelle || '—',
+      montant: Number(p.montant_ht) || 0, regle: p.statut === 'recu', crm: false });
+  }
+  for (const d of scope.rgd('rgd_devis_crm').filter(d => d.genre !== 'devis' && !d.importe
+    && ['envoye', 'signe'].includes(d.statut) && d.date_devis && garder(d.date_devis))) {
+    L.push({ date: d.date_devis, client: nomPersonne(d), detail: d.numero || '—',
+      montant: Number(d.montant_ht) || 0, regle: !!d.regle_le, crm: true });
+  }
+  return L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.montant - a.montant);
 }

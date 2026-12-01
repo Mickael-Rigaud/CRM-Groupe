@@ -27,7 +27,7 @@ import {
 // formation : refaire ce calcul ici donnerait une date différente du planning.
 import { finDe } from '../data/rgd-planning.js';
 // Les objectifs de volume de RGD : un seul écrivain, partagé avec Réglages RGD.
-import { objectifsMensuels, enregistrerObjectifsMensuels } from '../data/rgd-objectifs.js';
+import { objectifsMensuels, enregistrerObjectifsMensuels, facturesEmises } from '../data/rgd-objectifs.js';
 import {
   esc, eur, daysSince, periodRange, inRange, isoDay,
   openModal, closeModal, toast,
@@ -1447,6 +1447,17 @@ function carteArgent(cles, r, state) {
     };
   }).sort((x, y) => (y.reste ?? -1) - (x.reste ?? -1) || y.ca - x.ca);
   const suivies = parStructure.filter(x => x.reste !== null).map(x => x.label);
+  // ⚠ LES FACTURES DERRIÈRE « FACTURÉ » (01/12/2026, Élodie : « je ne vois
+  // pas de quel chantier il s'agit pour le montant facturé »). La liste
+  // « chantier par chantier » ne montre que les chantiers SIGNÉS sur la
+  // période : un acompte de décembre sur un devis signé en novembre n'y
+  // figurait nulle part. Dans l'espace RGD seulement — en vue groupe la tuile
+  // cumule des structures dont les factures ne sont pas dans le CRM.
+  //
+  // ⚠ SI LA LISTE NE SOMME PAS LA TUILE, ON LE DIT au lieu de se taire :
+  // `facturesEmises` reprend les filtres du CA, un écart signale une dérive.
+  const factures = suitLesDevis && !groupe ? facturesEmises(d => inRange(d, r)) : [];
+  const sommeFactures = factures.reduce((s, f) => s + f.montant, 0);
   const pct = (l) => (l.montant ? Math.round(l.facture / l.montant * 100) : 0);
   // « 23 nov. » : le jour de signature, pour que le tri par date se lise.
   const fmtJourCourt = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
@@ -1485,6 +1496,19 @@ function carteArgent(cles, r, state) {
         <span class="ss">${encaisse === null ? 'pas encore suivi pour cette structure'
           : 'r\u00e8glements re\u00e7us sur la p\u00e9riode'}</span></div>
     </div>
+    ${factures.length ? `<div style="margin-top:16px;border-top:1px solid rgba(255,255,255,.22);padding-top:6px">
+      <span class="tb-sous" style="display:block;margin-bottom:2px">factures de la p\u00e9riode \u00b7 ce qui fait le factur\u00e9</span>
+      <div style="${factures.length > 6 ? 'max-height:228px;overflow-y:auto;padding-right:6px;' : ''}">
+      ${factures.map(f => `<div style="display:flex;align-items:baseline;gap:10px;padding:6px 0;font-size:12.5px">
+        <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%">${
+          esc(f.client && f.client !== '\u2014' ? f.client : 'Client non rattach\u00e9')}</span>
+        <span style="opacity:.8;font-size:11.5px">${fmtJourCourt(f.date)} \u00b7 ${esc(f.detail)} \u00b7 ${
+          f.regle ? 'encaiss\u00e9e' : 'en attente'}</span>
+        <b style="margin-left:auto;font-variant-numeric:tabular-nums">${eur(f.montant)}</b>
+      </div>`).join('')}
+      </div>
+      ${Math.abs(sommeFactures - t.ca) > 1 ? `<div style="font-size:11.5px;opacity:.78;padding-top:2px">ces factures font ${eur(sommeFactures)}, le total affich\u00e9 ${eur(t.ca)} : un \u00e9cart \u00e0 signaler</div>` : ''}
+    </div>` : ''}
     ${/* ⚠ LE DÉTAIL EST STYLÉ EN LIGNE : `tb-detail` est dessiné pour les
           cartes claires et disparaîtrait sur le dégradé. */ ''}
     ${/* ⚠ UN SEUL DÉTAIL, DEUX DÉCOUPAGES : par structure en vue groupe, par
