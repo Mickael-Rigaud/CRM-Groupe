@@ -11250,3 +11250,47 @@ button.u-tab { border: 0; background: transparent; }
 .rgp-voie.on span { color: rgba(255, 255, 255, .85); }
 @media (max-width: 560px) { .rgp-voies { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .rgp-voie { transition: none; } }
+
+
+/* ---- L'en-tête d'un devis : une seule ligne, des segments à toucher (01/12/2026)
+   Élodie : « quelque chose de plus intuitif, moderne et dynamique avec des
+   choses à sélectionner et si on peut tout mettre sur une seule ligne ça
+   m'arrangerait ». C'étaient trois menus déroulants sur trois lignes : il
+   fallait en ouvrir un pour savoir ce qu'il disait. Neuf valeurs en tout, elles
+   tiennent à l'écran — alors on les montre.
+   ------------------------------------------------------------------------- */
+.rdc-entete { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px 18px;
+  margin-bottom: 16px; }
+.rdc-objet { flex: 1 1 260px; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.rdc-objet > span, .rdc-reglage > span { font-size: 11px; font-weight: 800; letter-spacing: .08em;
+  text-transform: uppercase; color: var(--muted-2); }
+.rdc-objet input { font: inherit; font-size: 14px; padding: 9px 12px; border: 1px solid var(--line-strong);
+  border-radius: 10px; background: var(--card); color: var(--text); width: 100%; box-sizing: border-box; }
+.rdc-objet input:focus { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  outline-offset: -1px; }
+
+.rdc-reglages { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-end; }
+.rdc-reglage { display: flex; flex-direction: column; gap: 5px; }
+
+/* Le segment : des boutons collés dans une gouttière, celui qui est choisi
+   remonte sur un fond de carte. ⚠ PAS DE `gap` ENTRE LES BOUTONS : ce qui fait
+   lire le groupe comme UN réglage, c'est qu'ils se touchent. */
+.rdc-seg { display: inline-flex; background: var(--card-2); border: 1px solid var(--line);
+  border-radius: 11px; padding: 3px; }
+.rdc-seg button { font: inherit; font-size: 13px; font-weight: 650; color: var(--muted);
+  background: transparent; border: 0; padding: 7px 13px; border-radius: 8px; cursor: pointer;
+  white-space: nowrap; transition: .15s cubic-bezier(.2, .8, .2, 1); }
+.rdc-seg button:hover:not(:disabled) { color: var(--text); }
+.rdc-seg button.on { background: var(--card); color: var(--accent-ink);
+  box-shadow: 0 1px 2px rgba(20, 20, 60, .1), 0 6px 14px -10px rgba(20, 20, 60, .5); }
+.rdc-seg button:disabled { cursor: default; opacity: .6; }
+.rdc-seg button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* La phrase qui suit le taux choisi : ce que l'option disait quand le menu
+   était ouvert, et qui disparaissait une fois refermé. */
+.rdc-entete-dit { flex: 1 0 100%; margin: 0; font-size: 12.5px; color: var(--muted); }
+
+@media (max-width: 560px) {
+  .rdc-seg button { padding: 7px 10px; font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .rdc-seg button { transition: none; } }

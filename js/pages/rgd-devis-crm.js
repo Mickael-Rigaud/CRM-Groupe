@@ -42,6 +42,12 @@ import { bonRempli, bonDuDevis, creerBon } from '../data/rgd-bon-attachement.js'
 // à l'autre. `ic` enveloppe un chemin, `COCHE` est la coche.
 import { ic, COCHE, ouvrirEncaissement } from './rgd-encaissement.js';
 
+// ⚠ UNE SEULE DÉFINITION DES TAUX : elle sert à l'infobulle du segment ET à
+// la phrase qui le suit. Deux textes auraient fini par annoncer deux choses
+// différentes pour le même taux.
+const AIDE_TVA = { 10: 'logement de plus de 2 ans', 20: 'neuf ou local professionnel',
+  5.5: 'rénovation énergétique' };
+
 const euros = (n) => eur(n, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // ⚠ CINQ DESSINS, UN PAR ÉTAPE, ET TOUS DIFFÉRENTS DE LOIN : à 17 px, deux
@@ -568,15 +574,33 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
           <b>2.</b> Réglez quantité et prix juste en dessous <b>3.</b> Enregistrez ou sortez le PDF, en bas</p>`}
       ${issu ? `<p class="small muted">Établie depuis le devis <b>${esc(issu.numero || 'en brouillon')}</b>
         — ${euros(issu.montant_ttc)} TTC annoncés. Les écarts entre les deux sont normaux : on facture ce qui a été fait.</p>` : ''}
-      <div class="form rdc-entete">
-        <div class="field"><label>Objet ${dev ? 'du devis' : 'de la facture'}</label>
-          <input id="rdc-objet" value="${esc(etat.objet)}" placeholder="${dev ? 'Rénovation électrique complète, mise aux normes…' : 'Dépannage électrique, mise aux normes du tableau…'}" ${dis}></div>
-        ${metiers.length > 1 && !existant ? `<div class="field half"><label>Grille</label>
-          <select id="rdc-metier">${metiers.map(k => `<option value="${esc(k)}" ${k === etat.metier ? 'selected' : ''}>${esc(nomMetier(k))}</option>`).join('')}</select></div>` : ''}
-        <div class="field half"><label>TVA</label>
-          <select id="rdc-tva" ${dis}>${TVA.map(v => `<option value="${v}" ${v === etat.tva_taux ? 'selected' : ''}>${String(v).replace('.', ',')} %${v === 10 ? ' — logement de plus de 2 ans' : v === 20 ? ' — neuf ou local professionnel' : ' — rénovation énergétique'}</option>`).join('')}</select></div>
-        <div class="field half"><label>${dev ? 'Validité du devis' : 'Échéance de paiement'}</label>
-          <select id="rdc-validite" ${dis}>${[15, 30, 60, 90].map(j => `<option value="${j}" ${j === Number(etat.validite_jours) ? 'selected' : ''}>${dev ? `valable ${j} jours` : `sous ${j} jours`}</option>`).join('')}</select></div>
+      ${/* ⚠ DES SEGMENTS À TOUCHER, SUR UNE SEULE LIGNE (01/12/2026, Élodie :
+            « quelque chose de plus intuitif, moderne et dynamique avec des
+            choses à sélectionner et si on peut tout mettre sur une seule ligne
+            ça m'arrangerait »). C'étaient trois menus déroulants empilés sur
+            trois lignes : il fallait ouvrir chacun pour savoir ce qu'il disait.
+            Les valeurs tiennent toutes à l'écran, donc on les montre.
+
+            ⚠ LA PHRASE DE LA TVA N'EST PAS PERDUE, elle est DESSOUS et elle
+            SUIT le taux choisi : « logement de plus de 2 ans » était dans
+            l'option, invisible une fois le menu refermé — or c'est ce qui dit
+            si le taux est le bon. */ ''}
+      <div class="rdc-entete">
+        <label class="rdc-objet"><span>Objet ${dev ? 'du devis' : 'de la facture'}</span>
+          <input id="rdc-objet" value="${esc(etat.objet)}" placeholder="${dev ? 'Rénovation électrique complète, mise aux normes…' : 'Dépannage électrique, mise aux normes du tableau…'}" ${dis}></label>
+        <div class="rdc-reglages">
+          ${metiers.length > 1 && !existant ? `<div class="rdc-reglage"><span>Grille</span>
+            <div class="rdc-seg">${metiers.map(k => `<button type="button" class="${k === etat.metier ? 'on' : ''}"
+              data-metier="${esc(k)}">${esc(nomMetier(k))}</button>`).join('')}</div></div>` : ''}
+          <div class="rdc-reglage"><span>TVA</span>
+            <div class="rdc-seg">${TVA.map(v => `<button type="button" class="${v === etat.tva_taux ? 'on' : ''}"
+              data-tva="${v}" ${dis} title="${esc(AIDE_TVA[v] || '')}">${String(v).replace('.', ',')} %</button>`).join('')}</div></div>
+          <div class="rdc-reglage"><span>${dev ? 'Validité' : 'Échéance'}</span>
+            <div class="rdc-seg">${[15, 30, 60, 90].map(j => `<button type="button" class="${j === Number(etat.validite_jours) ? 'on' : ''}"
+              data-validite="${j}" ${dis}>${j} j</button>`).join('')}</div></div>
+        </div>
+        <p class="rdc-entete-dit">TVA à ${String(etat.tva_taux).replace('.', ',')} % — ${esc(AIDE_TVA[etat.tva_taux] || '')}.
+          ${dev ? `Devis valable ${Number(etat.validite_jours)} jours.` : `À régler sous ${Number(etat.validite_jours)} jours.`}</p>
       </div>
 
       ${familles}
@@ -1006,9 +1030,26 @@ export function ouvrirDevisCrm(x, existant = null, retour = null, genreNeuf = 'd
 
   function lier() {
     hote.querySelectorAll('[data-tarif]').forEach(b => b.onclick = () => ajouter(b.dataset.tarif));
-    hote.querySelector('#rdc-metier')?.addEventListener('change', (e) => { lire(); etat.metier = e.target.value; redessiner(); });
-    hote.querySelector('#rdc-tva')?.addEventListener('change', (e) => { etat.tva_taux = Number(e.target.value); lire(); redessiner(); });
-    hote.querySelector('#rdc-validite')?.addEventListener('change', (e) => { etat.validite_jours = Number(e.target.value); });
+    // ⚠ `lire()` AVANT DE REDESSINER, comme avec les menus : le redessin refait
+    // l'objet et les quantités, et ce qui n'a pas été relu dans `etat` part avec.
+    hote.querySelectorAll('[data-metier]').forEach(b => b.onclick = () => {
+      lire(); etat.metier = b.dataset.metier; redessiner();
+    });
+    hote.querySelectorAll('[data-tva]').forEach(b => b.onclick = () => {
+      if (b.disabled) return;
+      lire(); etat.tva_taux = Number(b.dataset.tva); redessiner();
+    });
+    hote.querySelectorAll('[data-validite]').forEach(b => b.onclick = () => {
+      if (b.disabled) return;
+      // La validité n'entre dans aucun calcul : elle se repeint seule, sans
+      // refaire l'écran — un redessin ferait perdre le curseur de l'objet.
+      lire(); etat.validite_jours = Number(b.dataset.validite);
+      hote.querySelectorAll('[data-validite]').forEach(x =>
+        x.classList.toggle('on', Number(x.dataset.validite) === etat.validite_jours));
+      const dit = hote.querySelector('.rdc-entete-dit');
+      if (dit) dit.innerHTML = dit.innerHTML.replace(/(valable|sous) \d+ jours/,
+        `$1 ${etat.validite_jours} jours`);
+    });
     hote.querySelectorAll('[data-retirer]').forEach(b => b.onclick = () => {
       lire(); etat.lignes.splice(Number(b.dataset.retirer), 1); redessiner();
     });
