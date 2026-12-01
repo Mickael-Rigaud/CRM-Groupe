@@ -63,7 +63,10 @@ export const rgdTarifsPage = {
   render(root) {
     if (guard(root)) return {};
     const coquille = poserEspace(root);
-    const state = { metier: 'electricite', categorie: null, q: '' };
+    // ⚠ PLUS DE `q` : la barre de recherche est partie le 01/12/2026, à la
+    // demande d'Élodie. La colonne des catégories reste la seule façon de
+    // naviguer — sept catégories pour quarante-quatre lignes, c'est assez.
+    const state = { metier: 'electricite', categorie: null };
 
     const toutes = (m) => db.t('rgd_tarifs').filter(t => t.metier === m)
       .sort((a, b) => (a.ordre || 0) - (b.ordre || 0));
@@ -108,17 +111,7 @@ export const rgdTarifsPage = {
     // nommés : une grille importée ne doit pas rester invisible.
     const metiers = () => [...new Set([...Object.keys(METIERS), ...db.t('rgd_tarifs').map(t => t.metier)])];
 
-    /** La recherche porte sur le libellé ET la référence : « PLO-12 » doit tomber juste. */
-    const retenues = () => {
-      const q = state.q.trim().toLowerCase();
-      if (!q) return toutes(state.metier);
-      return toutes(state.metier).filter(t =>
-        String(t.libelle || '').toLowerCase().includes(q)
-        || String(t.reference || '').toLowerCase().includes(q)
-        || String(t.categorie || '').toLowerCase().includes(q));
-    };
-
-    const groupes = () => parCategorie(retenues(), t => t.categorie);
+    const groupes = () => parCategorie(toutes(state.metier), t => t.categorie);
 
     const fourchette = (items) => {
       const p = items.map(({ item }) => Number(item.prix_ht)).filter(n => n >= 0);
@@ -169,8 +162,7 @@ export const rgdTarifsPage = {
                 style="--m:${couleurDe(m)}">${esc(nomMetier(m))}
                 <i>${toutes(m).filter(t => t.actif !== false).length}</i></button>`).join('')}
             </div>
-            <label class="rtf-cherche"><input id="rtf-q" type="search" value="${esc(state.q)}"
-              placeholder="Chercher une prestation, une référence…" aria-label="Chercher une prestation"></label>
+            <span class="grow"></span>
             <button type="button" class="btn sm" id="rtf-ajout">+ Ajouter</button>
           </div>
 
@@ -187,9 +179,7 @@ export const rgdTarifsPage = {
               </div>
               ${g.items.map(({ item }) => prestationHtml(item)).join('')}
             </div>
-          </div>` : `<div class="empty">${state.q
-            ? 'Aucune prestation ne correspond à cette recherche.'
-            : 'Cette grille est vide. « + Ajouter » pose la première prestation.'}</div>`}
+          </div>` : '<div class="empty">Cette grille est vide. « + Ajouter » pose la première prestation.</div>'}
 
           <p class="muted small rtf-pied">${actives} prestation${actives > 1 ? 's' : ''} dans la grille
             ${esc(nomMetier(state.metier))}. Une prestation se modifie en cliquant dessus.</p>
@@ -501,18 +491,6 @@ export const rgdTarifsPage = {
         ouvrir(db.byId('rgd_tarifs', b.dataset.tarif));
       });
       root.querySelector('#rtf-ajout')?.addEventListener('click', () => ouvrir(null));
-      const q = root.querySelector('#rtf-q');
-      if (q) {
-        // ⚠ LE CURSEUR SE REPOSE APRÈS LE REDESSIN : chaque touche refait
-        // l'écran, et sans cela on ne pourrait taper qu'une lettre.
-        q.oninput = () => {
-          state.q = q.value;
-          const pos = q.selectionStart;
-          draw();
-          const neuf = root.querySelector('#rtf-q');
-          if (neuf) { neuf.focus(); neuf.setSelectionRange(pos, pos); }
-        };
-      }
     }
 
     draw();

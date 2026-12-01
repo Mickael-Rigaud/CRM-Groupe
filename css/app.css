@@ -11404,3 +11404,11 @@ button.u-tab { border: 0; background: transparent; }
   .rtf-n-grille { grid-template-columns: minmax(0, 1fr); }
   .rtf-n-champ { grid-column: 1 / -1; }
 }
+
+
+/* ⚠ `.grow` N'EST PAS UNE CLASSE GLOBALE : elle n'existe que sous `.toolbar`,
+   `.hub-lines` et `.doc-row`. Sans cette ligne, le « + Ajouter » de la cotation
+   se collerait aux onglets de métier le jour où la barre de recherche est partie
+   (01/12/2026, Élodie : « enlève la barre de recherche »). Vérifié à l'écran,
+   pas supposé. */
+.rtf-barre .grow { flex: 1; }
