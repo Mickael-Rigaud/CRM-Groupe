@@ -214,16 +214,22 @@ const GROUPES_METIER = {
     // le Consuel »). Le Consuel atteste une installation ÉLECTRIQUE ; proposé
     // après une fuite sous évier, c'est une case qu'on ne peut que mal cocher.
     //
-    // ⚠ ET ON NE LUI INVENTE PAS DE REMPLAÇANT. Il n'y a pas d'équivalent dans
-    // ses documents ; écrire ici une suite à donner que personne n'a demandée
-    // ferait d'un document que le client signe l'endroit où j'invente du
-    // métier. Les trois autres suites conviennent aux deux grilles.
+    // ⚠ ET SON REMPLAÇANT N'EST PAS DE MON CRU : je l'avais laissé sans, faute
+    // d'équivalent dans ses documents, et Élodie a tranché le jour même
+    // (« ajoute le constat de dégât des eaux »). Une suite à donner écrite sur
+    // une pièce que le client signe se décide chez eux, pas ici.
+    //
+    // ⚠ C'EST UNE SUITE À DONNER, PAS UN CONSTAT. La case dit qu'il reste à
+    // transmettre le constat à l'assurance ; le bon lui-même ne déclare rien et
+    // n'engage personne sur l'origine du sinistre. Ce qui a été vu se note dans
+    // « Anomalies constatées », juste au-dessus.
     suite: {
       titre: 'Suite à donner', mode: 'plusieurs',
       options: [
         { c: 'termines', l: 'Travaux terminés' },
         { c: 'passage', l: 'Nouveau passage à prévoir' },
         { c: 'devis', l: 'Devis complémentaire à établir' },
+        { c: 'degat_eaux', l: 'Constat de dégât des eaux à transmettre' },
       ],
     },
     controles: {
