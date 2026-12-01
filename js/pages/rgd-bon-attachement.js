@@ -28,7 +28,7 @@
 import { esc, openModal, closeModal, toast, fmtDate } from '../ui.js';
 import { posePadSignature } from '../pad-signature.js';
 import {
-  GROUPES, COLONNES_MO, FOURNI_PAR, coche, saisieDepart, numeroBon,
+  groupesDe, metierDuBon, COLONNES_MO, FOURNI_PAR, coche, saisieDepart, numeroBon,
   enregistrerBonAttachement, creerBon, bonDuDevis, signerBonAttachement, supprimerBon,
   totalHeures, messageBonAttachement, nomDuResponsable,
 } from '../data/rgd-bon-attachement.js';
@@ -71,6 +71,11 @@ export function ouvrirBonAttachement(x, { bon = null, devis = null } = {}, retou
   // bouton — même procédé que la suppression d'un brouillon de facture.
   let confirmerSuppr = false;
   let docs = null;     // `rgd-documents.js`, chargé à la demande
+  // ⚠ LES CONTRÔLES SUIVENT LE MÉTIER (01/12/2026, Élodie : « adapte les
+  // contrôles avant remise sous tension pour la plomberie »). Lu UNE FOIS à
+  // l'ouverture : le métier vient de la facture ou de la fiche, et aucun des
+  // deux ne change pendant qu'on remplit le bon.
+  const G = groupesDe(metierDuBon(bon, devis, x));
 
   const titre = () => `Bon d’attachement${courant?.numero ? ' ' + courant.numero : ''}`;
   const m = openModal(titre(), '<div id="rba" class="rba"></div>',
@@ -133,7 +138,7 @@ export function ouvrirBonAttachement(x, { bon = null, devis = null } = {}, retou
   // le vocabulaire de la facture, à deux échelles.
   const EN_LISTE = ['controles'];
   const groupe = (nom, { titre: avecTitre = true } = {}) => {
-    const g = GROUPES[nom];
+    const g = G[nom];
     const prises = g.options.filter(o => coche(s, nom, o.c)).length;
     const liste = EN_LISTE.includes(nom);
     const option = (o) => {
@@ -229,7 +234,7 @@ export function ouvrirBonAttachement(x, { bon = null, devis = null } = {}, retou
     // Ce que chaque bloc annonce dans son en-tête : du concret, pas un état
     // d'avancement en pourcentage. « 3 h · 2 fournitures » se vérifie d'un
     // coup d'œil ; « 60 % rempli » ne se vérifie pas du tout.
-    const motsDe = (nom) => GROUPES[nom].options
+    const motsDe = (nom) => G[nom].options
       .filter(o => coche(s, nom, o.c)).map(o => o.l);
     const bout = (l, n = 2) => (l.length > n ? `${l.slice(0, n).join(', ')} +${l.length - n}` : l.join(', '));
     const resumeOu = [s.lieu_cp_ville, bout(motsDe('client_type'), 1), bout(motsDe('nature'))]
@@ -241,7 +246,7 @@ export function ouvrirBonAttachement(x, { bon = null, devis = null } = {}, retou
     ].filter(Boolean).join(' · ') || 'à compléter';
     const nCtrl = motsDe('controles').length;
     const resumeFin = [
-      `${nCtrl} contrôle${nCtrl > 1 ? 's' : ''} sur ${GROUPES.controles.options.length}`,
+      `${nCtrl} contrôle${nCtrl > 1 ? 's' : ''} sur ${G.controles.options.length}`,
       pretAEnvoyer ? 'signé des deux côtés' : `il manque ${manqueSignature}`,
     ].join(' · ');
 
@@ -358,7 +363,7 @@ export function ouvrirBonAttachement(x, { bon = null, devis = null } = {}, retou
         const nom = el.dataset.groupe;
         const code = el.dataset.code;
         const prise = coche(s, nom, code);
-        if (GROUPES[nom].mode === 'une') {
+        if (G[nom].mode === 'une') {
           // ⚠ ON PEUT REVENIR À « RIEN COCHÉ » : toucher la carte déjà prise
           // la relâche. Des boutons radio l'auraient interdit — voir l'en-tête.
           s[nom] = prise ? '' : code;

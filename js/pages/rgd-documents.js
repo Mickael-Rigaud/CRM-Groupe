@@ -45,7 +45,7 @@ import { valeursProjet, personneDe, nomComplet, adresseChantier } from '../data/
 import { montantDevisDe, etapeAvecMontant } from '../data/rgd-etapes.js';
 import { parCategorie, signatureRgd, MOYENS_PAIEMENT, estDevis, estAnnulee } from '../data/rgd-devis-crm.js';
 import {
-  GROUPES, coche, totalHeures, numeroBon, nomFourniPar, saisieDepart,
+  groupesDe, metierDuBon, coche, totalHeures, numeroBon, nomFourniPar, saisieDepart,
 } from '../data/rgd-bon-attachement.js';
 
 const LOGO = new URL('../../assets/logos/rgd-complet.png', import.meta.url).href;
@@ -828,7 +828,9 @@ const bonStyle = `
  * formulaire en a proposé une treizième, le PDF ne l'aurait pas imprimée — une
  * observation saisie qui n'arrive jamais chez le client, et rien pour le dire.
  */
-const casesDu = (nom, s) => GROUPES[nom].options.map((o) => {
+// ⚠ LES GROUPES SONT PASSÉS, PLUS LUS D'UNE CONSTANTE (01/12/2026) : ils
+// dépendent du métier depuis que la plomberie a ses propres contrôles.
+const casesDu = (nom, s, G) => G[nom].options.map((o) => {
   const champ = o.aussi
     ? ` : <span class="mesure${o.long ? ' long' : ''}">${esc(s?.[o.aussi] || '')}</span>${o.unite ? ' ' + o.unite : ''}`
     : '';
@@ -853,6 +855,11 @@ export function bonAttachementHtml(d, bon, devis = null) {
   // pré-remplissage d'avant le formulaire — date, objet, heures de chaque
   // ligne — sans qu'il faille d'abord le remplir à l'écran pour l'imprimer.
   const s = saisieDepart({ bon, devis, d });
+  // ⚠ LE PAPIER LIT LA MÊME DÉCLARATION QUE LE FORMULAIRE, pour le même métier.
+  // Deux sources, c'était la case saisie à l'écran qui n'arrive jamais chez le
+  // client — et rien pour le dire.
+  const G = groupesDe(metierDuBon(bon, devis));
+  const cases = (nom) => casesDu(nom, s, G);
   const fournitures = Array.isArray(s.fournitures) ? s.fournitures : [];
   const heures = totalHeures(s);
   const laDate = jour(bon?.date_bon || devis?.date_devis || new Date());
@@ -922,7 +929,7 @@ export function bonAttachementHtml(d, bon, devis = null) {
     <div class="champ"><label></label><i></i></div>
     <div class="champ"><label>Téléphone</label><i>${esc(d.telephone || '')}</i></div>
     <div class="champ"><label>E-mail</label><i>${esc(d.email || '')}</i></div>
-    <div class="ligne-cases">${casesDu('client_type', s)}</div>
+    <div class="ligne-cases">${cases('client_type')}</div>
   </div>
   <div>
     <h2>Lieu d'intervention</h2>
@@ -931,13 +938,13 @@ export function bonAttachementHtml(d, bon, devis = null) {
     <div class="champ"><label>Bât. / étage / lot</label><i>${esc(s.lieu_batiment || '')}</i></div>
     <div class="champ"><label>Accès / code</label><i>${esc(s.lieu_acces || '')}</i></div>
     <div class="champ"><label>Contact sur place</label><i>${esc(s.lieu_contact || '')}</i></div>
-    <div class="ligne-cases">${casesDu('lieu_type', s)}</div>
+    <div class="ligne-cases">${cases('lieu_type')}</div>
   </div>
 </div>
 
 <h2>Nature de l'intervention</h2>
-<div class="cases" style="grid-template-columns: 1.25fr 1fr 1fr; gap: 2.2mm 4mm;">${casesDu('nature', s)}</div>
-<div class="ligne-cases">${casesDu('regime', s)}</div>
+<div class="cases" style="grid-template-columns: 1.25fr 1fr 1fr; gap: 2.2mm 4mm;">${cases('nature')}</div>
+<div class="ligne-cases">${cases('regime')}</div>
 
 <h2>Constat et travaux réalisés</h2>
 <div class="lignes">${enLignes(s.constat, 5)}</div>
@@ -949,7 +956,7 @@ export function bonAttachementHtml(d, bon, devis = null) {
   <tfoot><tr><td colspan="6">Total heures</td><td class="tot">${heures ? esc(String(heures).replace('.', ',')) : ''}</td></tr></tfoot>
 </table>
 <div class="ligne-cases">
-  <span class="lc-titre">Déplacement</span>${casesDu('deplacement', s)}
+  <span class="lc-titre">Déplacement</span>${cases('deplacement')}
   <span class="lc-nb">Nb : <span class="mesure" style="width:10mm">${esc(s.deplacement_nb || '')}</span></span>
 </div>
 
@@ -972,20 +979,22 @@ ${piedLegal}
 </table>
 <div class="note">Fourni par : RGD (stock ou achat) ou client.</div>
 <div class="ligne-cases" style="margin-top:2mm">
-  <span class="lc-titre">Matériel déposé</span>${casesDu('materiel', s)}
+  <span class="lc-titre">Matériel déposé</span>${cases('materiel')}
 </div>
 
-<h2>Contrôles avant remise sous tension</h2>
-<div class="controles">${casesDu('controles', s)}</div>
+${/* ⚠ LES DEUX TITRES VENAIENT D'ICI, EN DUR (01/12/2026) : le papier aurait
+      imprimé « remise sous tension » au-dessus des contrôles de plomberie. */ ''}
+<h2>${esc(G.controles.titre)}</h2>
+<div class="controles">${cases('controles')}</div>
 <div class="ligne-cases" style="margin-top:3mm">
-  <span class="lc-titre">Installation remise sous tension</span>${casesDu('sous_tension', s)}
+  <span class="lc-titre">${esc(G.sous_tension.titre)}</span>${cases('sous_tension')}
 </div>
 
 <h2>Anomalies constatées hors intervention</h2>
 <div class="lignes">${enLignes(s.anomalies, 2)}</div>
 
 <h2>Suite à donner</h2>
-<div class="cases">${casesDu('suite', s)}</div>
+<div class="cases">${cases('suite')}</div>
 
 <div class="encadre">
   Le présent bon constate contradictoirement les temps passés et les fournitures réellement mises en œuvre.
@@ -1009,7 +1018,7 @@ ${piedLegal}
       ? `<div class="mention">${esc(sig.nom)} — signé sur place le ${esc(sig.quand)}</div>
          <img src="${esc(sig.image)}" alt="Signature du client">`
       : '<div class="mention">Nom, date et signature précédés de « Lu et approuvé »</div>'}
-    <div class="cases">${casesDu('reception', s)}</div>
+    <div class="cases">${cases('reception')}</div>
   </div>
 </div>
 

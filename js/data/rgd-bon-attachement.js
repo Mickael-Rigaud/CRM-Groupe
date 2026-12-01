@@ -25,6 +25,11 @@
 import { db } from './db.js';
 import { scope } from './scope.js';
 import { isoDay } from '../ui.js';
+// ⚠ UNE SEULE RÈGLE POUR LIRE LE MÉTIER D'UNE FICHE, et elle vit dans
+// `rgd-projet.js` : le formulaire, le mail de confirmation, les gestes de la
+// fiche et la colonne « Projet » la partagent déjà. Une cinquième définition
+// aurait fini par ranger la même fiche dans deux métiers selon l'écran.
+import { metierDepannage } from './rgd-projet.js';
 
 /**
  * Les groupes de cases du bon, dans l'ordre du papier.
@@ -147,6 +152,128 @@ export const COLONNES_MO = [
   { c: 'pause', l: 'Pause' },
   { c: 'duree', l: 'Durée (h)', num: true },
 ];
+
+/**
+ * Ce qui change d'un métier à l'autre (01/12/2026, Élodie : « pour le bon
+ * d'attachement, adapte les contrôles avant remise sous tension pour la
+ * plomberie »). Le bon était écrit pour l'électricité d'un bout à l'autre : un
+ * plombier cochait « Essai des différentiels 30 mA » et « Résistance de terre »
+ * avant de faire signer le client.
+ *
+ * ⚠ ON REMPLACE DES GROUPES, ON N'EN AJOUTE PAS. Quatre parlent d'électricité
+ * — `nature`, `suite`, `controles`, `sous_tension` — et eux seuls sont
+ * redéclarés. Les huit autres (type de client, lieu, conditions, déplacement,
+ * matériel déposé, réception…) sont les mêmes quel que soit le métier, et les
+ * recopier par grille aurait fait deux listes à tenir.
+ *
+ * ⚠ LA CLÉ `sous_tension` NE CHANGE PAS, MÊME EN PLOMBERIE. C'est un CODE de
+ * stockage, pas une phrase : la renommer `remise_en_eau` ferait perdre leur
+ * coche à tous les bons déjà signés, sans que personne ne le voie. Même règle
+ * que les codes d'option, en haut de ce fichier. Seul le titre se lit.
+ *
+ * ⚠ ET `essai` GARDE SON CODE DANS LES DEUX GRILLES : c'est le même geste,
+ * l'essai devant le client. Lui donner deux codes aurait empêché de compter
+ * les bons où il a été fait.
+ */
+const GROUPES_METIER = {
+  plomberie: {
+    // ⚠ CES NATURES SONT LES CATÉGORIES DE SA PROPRE GRILLE (01/12/2026,
+    // Élodie : « adapte aussi la nature »). Elles ne sont pas inventées ici :
+    // ce sont, mot pour mot, les catégories de « Cotation dépannage » côté
+    // plomberie — Robinetterie, WC et chasse d'eau, Vidage et évacuation,
+    // Réparation de fuites et canalisations, Dépannage chauffe-eau électrique.
+    // C'est déjà le vocabulaire du formulaire de demande (les « types de
+    // panne ») et celui du devis. Une troisième liste à moi aurait fait dire
+    // trois choses différentes au même dossier.
+    //
+    // ⚠ « Diagnostic et recherche de fuite » N'Y FIGURE PAS DEUX FOIS : c'est
+    // `depannage`, la première case, qui le dit. Et « Déplacement et
+    // main-d'œuvre » n'est pas une nature de travaux, c'est ce qui se facture
+    // en plus — même écart que dans les types de panne.
+    //
+    // ⚠ LES CODES COMMUNS RESTENT COMMUNS : `depannage`, `securite`, `neuve`,
+    // `renovation` et `autre` sont ceux de l'électricité, parce que c'est le
+    // même fait. Leur donner des codes à eux aurait empêché de compter les
+    // dépannages tous métiers confondus.
+    nature: {
+      titre: 'Nature de l’intervention', mode: 'plusieurs',
+      options: [
+        { c: 'depannage', l: 'Dépannage / recherche de fuite' },
+        { c: 'securite', l: 'Mise en sécurité' },
+        { c: 'robinetterie', l: 'Robinetterie' },
+        { c: 'wc', l: 'WC et chasse d’eau' },
+        { c: 'vidage', l: 'Vidage et évacuation' },
+        { c: 'canalisation', l: 'Réparation de fuites et canalisations' },
+        { c: 'chauffe_eau', l: 'Dépannage chauffe-eau électrique' },
+        { c: 'neuve', l: 'Installation neuve' },
+        { c: 'renovation', l: 'Rénovation partielle / totale' },
+        { c: 'autre', l: 'Autre', aussi: 'nature_autre', long: true, large: true },
+      ],
+    },
+    // ⚠ PAS DE CONSUEL EN PLOMBERIE (01/12/2026, Élodie : « adapte aussi […]
+    // le Consuel »). Le Consuel atteste une installation ÉLECTRIQUE ; proposé
+    // après une fuite sous évier, c'est une case qu'on ne peut que mal cocher.
+    //
+    // ⚠ ET ON NE LUI INVENTE PAS DE REMPLAÇANT. Il n'y a pas d'équivalent dans
+    // ses documents ; écrire ici une suite à donner que personne n'a demandée
+    // ferait d'un document que le client signe l'endroit où j'invente du
+    // métier. Les trois autres suites conviennent aux deux grilles.
+    suite: {
+      titre: 'Suite à donner', mode: 'plusieurs',
+      options: [
+        { c: 'termines', l: 'Travaux terminés' },
+        { c: 'passage', l: 'Nouveau passage à prévoir' },
+        { c: 'devis', l: 'Devis complémentaire à établir' },
+      ],
+    },
+    controles: {
+      titre: 'Contrôles avant remise en eau', mode: 'plusieurs',
+      options: [
+        { c: 'etancheite', l: 'Essai d’étanchéité sous pression',
+          aussi: 'controle_pression', unite: 'bar' },
+        { c: 'fuite', l: 'Absence de fuite aux raccords, après remise en eau' },
+        { c: 'purge', l: 'Purge de l’air du circuit' },
+        { c: 'evacuation', l: 'Écoulement et évacuation vérifiés' },
+        { c: 'arret', l: 'Manœuvre du robinet d’arrêt et de la vanne générale' },
+        { c: 'essai', l: 'Essai de fonctionnement devant le client' },
+      ],
+    },
+    sous_tension: {
+      titre: 'Installation remise en eau', mode: 'une',
+      options: [
+        { c: 'oui', l: 'Oui' },
+        { c: 'non', l: 'Non, motif', aussi: 'sous_tension_motif', long: true },
+      ],
+    },
+  },
+};
+
+/**
+ * Les groupes du bon pour un métier donné. Le formulaire ET le gabarit imprimé
+ * passent par ici : c'est ce qui empêche une case saisie à l'écran de manquer
+ * sur le papier du client.
+ */
+export const groupesDe = (metier) =>
+  (GROUPES_METIER[metier] ? { ...GROUPES, ...GROUPES_METIER[metier] } : GROUPES);
+
+/**
+ * Le métier d'un bon. Il n'est pas stocké sur le bon, et c'est voulu : il se
+ * lit de la facture dont il dépend, qui le tient déjà. Un bon autonome le lit
+ * de sa fiche, par la même règle que partout ailleurs (un corps de métier qui
+ * a une grille, aucun chantier coché).
+ *
+ * ⚠ LE REPLI EST L'ÉLECTRICITÉ, et il n'est pas neutre : c'est ce que le bon
+ * disait à tout le monde jusqu'au 01/12/2026. Un bon d'avant, rouvert, garde
+ * donc les contrôles sous lesquels il a été signé.
+ */
+export function metierDuBon(bon = null, devis = null, x = null) {
+  const d = devis || (bon?.devis_id ? db.byId('rgd_devis_crm', bon.devis_id) : null);
+  if (d?.metier) return d.metier;
+  const f = x?.ligne
+    || (bon?.fiche_id ? db.byId('rgd_clients', bon.fiche_id) : null)
+    || (bon?.demande_id ? db.byId('rgd_demandes', bon.demande_id) : null);
+  return (f && metierDepannage(f)) || 'electricite';
+}
 
 /** Vrai si cette coche est portée par la saisie — un choix unique ou une liste. */
 export const coche = (saisie, nom, code) => {
@@ -409,11 +536,16 @@ export function messageBonAttachement(bon, devis, nomClient) {
   const suite = devis?.numero
     ? `Il accompagne la facture n° ${devis.numero} et ne vous demande aucun règlement.`
     : 'Il ne porte aucun montant et ne vous demande aucun règlement.';
+  // ⚠ LE MAIL DISAIT « AVANT LA REMISE SOUS TENSION » À TOUT LE MONDE
+  // (01/12/2026) — y compris au client d'une fuite sous évier. Il nomme la
+  // même chose que le titre des contrôles, et par la même source.
+  const remise = metierDuBon(bon, devis) === 'plomberie'
+    ? 'remise en eau' : 'remise sous tension';
   return `${salut}
 
 Vous trouverez ci-joint le bon d’attachement n° ${numeroBon(bon)} de notre intervention.
 
-Il reprend le détail des temps passés, des fournitures posées et des contrôles effectués avant la remise sous tension. ${suite}
+Il reprend le détail des temps passés, des fournitures posées et des contrôles effectués avant la ${remise}. ${suite}
 
 Nous vous invitons à le conserver avec vos documents.
 
