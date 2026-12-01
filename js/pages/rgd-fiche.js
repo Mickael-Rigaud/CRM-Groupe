@@ -80,7 +80,7 @@ import { ETAPES_RGD, ETAPES_HORS_CYCLE, ORDRE_ETAPES, STATUT_DE_L_ETAPE, ecrireS
          montantDevisDe, etapeAvecMontant, COL_RELANCE, derniereRelance,
          aujourdhui, estVisiteTechnique } from '../data/rgd-etapes.js';
 import { scope } from '../data/scope.js';
-import { refusDeProjet, valeursProjet, valeursSuivi, sansNoteAuto,
+import { refusDeProjet, valeursProjet, valeursSuivi, sansNoteAuto, estDepannage,
   // ⚠ LA MÊME PORTE QUE LE FORMULAIRE : `poserRappel` porte le titre coupé
   // à 80 caractères, les deux commentaires rassemblés dans les notes et la
   // tâche assignée à soi-même. Un second `db.insert` ici aurait recopié
@@ -766,7 +766,20 @@ export function ouvrirFicheRgd(x, onChange, retour = null) {
         ${refusDeProjet(x)
           ? `<p class="rgdf-origine" title="${esc(refusDeProjet(x))}">Lecture seule</p>`
           : '<button type="button" class="btn ghost sm rgdf-modifier" id="rgdf-modifier">Modifier les informations</button>'}
-        ${peutFaireDevisCrm() ? `<button type="button" class="btn sm rgdf-devis" data-faire-devis>${libelleBoutonFacture()}</button>
+        ${/* ⚠ LES DEUX GESTES NE S'OFFRENT QU'AUX DÉPANNAGES (01/12/2026, Élodie :
+              « si c'est un contact dépannage je voudrais lui proposer + facture ou
+              devis et + bon d'attachement sur la fiche prospect. Si ce n'est pas le
+              cas on peut supprimer parce que ça ne sert à rien en vrai parce que si
+              c'est intervention, les devis seront faits sur Costructor »).
+
+              ⚠ LA FICHE NE PORTE PAS SON GENRE, IL SE LIT DANS LES TRAVAUX — même
+              règle que le mail de confirmation et que le formulaire. Une fiche
+              ancienne dont personne n'a coché le métier passe donc pour une
+              intervention et n'offre plus ces deux boutons : mesuré avant de le
+              faire, 2 fiches sur 202 portent un corps de métier, et AUCUN devis
+              CRM n'existait à ce jour. Cocher le métier les rend. */ ''}
+        ${peutFaireDevisCrm() && estDepannage(proj)
+          ? `<button type="button" class="btn sm rgdf-devis" data-faire-devis>${libelleBoutonFacture()}</button>
         <button type="button" class="btn ghost sm" data-bon-neuf>+ Bon d’attachement</button>` : ''}
         </div>
         <!-- Attribuer ne dépend pas de refusDeProjet : une fiche en lecture
