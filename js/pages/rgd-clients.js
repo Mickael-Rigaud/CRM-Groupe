@@ -1322,7 +1322,24 @@ export const rgdClientsPage = {
       // être rangé dans une autre étape (un second devis signé, un rendez-vous)
       // tout en ayant un devis qui attend. Le filtre de recherche ne s'y
       // applique donc pas, et le clic ouvre la fiche par son contact.
-      const sansRep = state.vue === 'devis_envoye' ? devisSansReponse(['rgd']) : null;
+      //
+      // ⚠ ET LES DEVIS RÉCENTS SONT DANS LE MÊME TABLEAU, EN SECOND GROUPE
+      // (02/12/2026, Élodie : « pourquoi 3 devis pour 6 dossiers ? », puis « je
+      // voudrais que ce soit plus clair »). Ne montrer que les plus de 15 jours
+      // au-dessus d'un « Total de l'étape · 6 dossiers » faisait chercher les
+      // trois autres. Ils sont là, grisés, avec le jour où ils passeront dans
+      // le premier groupe.
+      const SEUIL_SANS_REP = 15;
+      const tousEnvoyes = state.vue === 'devis_envoye' ? devisSansReponse(['rgd'], 0) : null;
+      const sansRep = tousEnvoyes && {
+        jours: SEUIL_SANS_REP,
+        lignes: tousEnvoyes.lignes,
+        vieux: tousEnvoyes.lignes.filter(l => l.jours >= SEUIL_SANS_REP),
+        recents: tousEnvoyes.lignes.filter(l => l.jours < SEUIL_SANS_REP),
+      };
+      if (sansRep) sansRep.montant = sansRep.vieux.reduce((t, l) => t + l.montant, 0);
+      // Le jour où un devis récent bascule dans « sans réponse ».
+      const basculeLe = (l) => { const d = new Date(l.envoyeLe + 'T12:00:00'); d.setDate(d.getDate() + SEUIL_SANS_REP); return d.toISOString().slice(0, 10); };
       // ⚠ PRÉSENTÉ EN TABLEAU, LA DURÉE D'ATTENTE EN BARRE (02/12/2026, Élodie
       // a choisi la proposition B parmi trois : tuiles, tableau, colonnes par
       // ancienneté). La barre est relative au devis le plus ancien de la liste,
@@ -1330,25 +1347,41 @@ export const rgdClientsPage = {
       // de 60 jours, orange au-delà de 30.
       const couleurAttente = (j) => (j > 60 ? '#D61F69' : j > 30 ? '#D97706' : 'var(--accent)');
       const thSr = 'text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:6px 10px;border-bottom:1px solid var(--line)';
+      const ligneSr = (l, recent) => {
+        const i = sansRep.lignes.indexOf(l);
+        const max = Math.max(...sansRep.lignes.map(x => x.jours), 1);
+        return `<tr${l.cle ? ` data-sansrep="${i}" class="click" tabindex="0" title="Ouvrir la fiche"` : ''} style="${l.cle ? 'cursor:pointer;' : ''}${recent ? 'opacity:.62' : ''}">
+              <td class="rcl-sr-td tbl-titre"><b style="font-weight:650">${esc(l.client && l.client !== '\u2014' ? l.client : 'Sans fiche')}</b></td>
+              <td class="rcl-sr-td"><span class="muted">${esc(l.numero)}</span></td>
+              <td class="rcl-sr-td" style="white-space:nowrap"><span>${esc(fmtDate(l.envoyeLe))}</span></td>
+              <td class="rcl-sr-td" style="white-space:nowrap"><span>${recent
+                ? `${l.jours}\u00a0j · <span class="muted">sans réponse le ${esc(fmtDate(basculeLe(l)))}</span>`
+                : `<span style="display:inline-block;vertical-align:middle;width:110px;height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-right:8px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(l.jours / max * 100))}%;background:${couleurAttente(l.jours)}"></i></span><b style="color:${couleurAttente(l.jours)}">${l.jours}\u00a0j</b>`}</span></td>
+              <td class="rcl-sr-td"><span>${l.relances ? `${l.relances} · dernière le ${esc(fmtDate(l.derniere))}` : '<span class="muted">aucune</span>'}</span></td>
+              <td class="rcl-sr-td rcl-sr-mt" style="font-weight:700;white-space:nowrap"><span>${esc(eur(l.montant))}</span></td>
+            </tr>`;
+      };
       const bandeauSansReponse = () => {
-        if (!sansRep || !sansRep.nb) return '';
-        const max = Math.max(...sansRep.lignes.map(l => l.jours), 1);
+        if (!sansRep || !sansRep.lignes.length) return '';
         // ⚠ REPLIÉ PAR DÉFAUT (02/12/2026, Élodie : « le tableau prend beaucoup
         // de place »). La ligne de titre garde l'essentiel — combien, pour
         // quel montant — et un clic déplie. L'état est gardé dans `state`, sinon
         // chaque redessin (un statut changé, une page tournée) le refermerait.
         //
-        // ⚠ « SUR LES N DOSSIERS DE L'ÉTAPE » : sans cette précision, « 3 devis »
-        // juste au-dessus de « Total de l'étape · 6 dossiers » se lisait comme
-        // une liste incomplète. Les autres ont simplement un devis plus récent.
-        const n = lignesProspects.length;
+        // ⚠ LE TITRE COMPTE LES DEUX GROUPES (« 3 devis sans réponse… · 3 autres
+        // envoyés il y a moins de 15 jours ») : « 3 devis sur les 6 dossiers de
+        // l'étape » n'avait pas suffi à dire où étaient les trois autres. Le
+        // montant à droite reste celui des seuls devis sans réponse.
         return `<details class="rcl-sansrep" data-sansrep-pli${state.sansRepOuvert ? ' open' : ''}
           style="padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card-2)">
           <summary style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;font-weight:600;cursor:pointer;list-style:none">
-            <span><span class="tb-caret" style="display:inline-block;width:14px">${state.sansRepOuvert ? '\u25be' : '\u25b8'}</span>Sans réponse depuis plus de ${sansRep.jours} jours
-              <span class="s muted" style="font-weight:400">· ${sansRep.nb} devis${n > sansRep.nb
-                ? ` sur les ${n} dossiers de l’étape · les autres ont moins de ${sansRep.jours} jours` : ''}</span></span>
-            <b style="font-family:var(--font-display);font-size:17px;white-space:nowrap">${esc(eur(sansRep.montant))}</b>
+            <span><span class="tb-caret" style="display:inline-block;width:14px">${state.sansRepOuvert ? '\u25be' : '\u25b8'}</span>${
+              sansRep.vieux.length
+                ? `${sansRep.vieux.length} devis sans réponse depuis plus de ${sansRep.jours} jours`
+                : `Aucun devis sans réponse depuis plus de ${sansRep.jours} jours`}
+              ${sansRep.recents.length ? `<span class="s muted" style="font-weight:400">· ${sansRep.recents.length}${sansRep.vieux.length ? ` autre${
+                sansRep.recents.length > 1 ? 's' : ''}` : ''} envoyé${sansRep.recents.length > 1 ? 's' : ''} il y a moins de ${sansRep.jours} jours</span>` : ''}</span>
+            ${sansRep.vieux.length ? `<b style="font-family:var(--font-display);font-size:17px;white-space:nowrap">${esc(eur(sansRep.montant))}</b>` : ''}
           </summary>
           ${/* ⚠ TOUT SE VOIT UNE FOIS DÉPLIÉ, MÊME SUR TÉLÉPHONE (02/12/2026,
                 Élodie : « quand on déplie le tableau je voudrais tout voir »).
@@ -1366,14 +1399,10 @@ export const rgdClientsPage = {
           <table class="tbl-fiches" style="width:100%;border-collapse:collapse;font-size:13.5px">
             <thead><tr><th style="${thSr}">Client</th><th style="${thSr}">Devis</th><th style="${thSr}">Envoyé le</th>
               <th style="${thSr}">Attente</th><th style="${thSr}">Relances</th><th style="${thSr};text-align:right">Montant HT</th></tr></thead>
-            <tbody>${sansRep.lignes.map((l, i) => `<tr${l.cle ? ` data-sansrep="${i}" class="click" tabindex="0" title="Ouvrir la fiche" style="cursor:pointer"` : ''}>
-              <td class="rcl-sr-td tbl-titre"><b style="font-weight:650">${esc(l.client && l.client !== '\u2014' ? l.client : 'Sans fiche')}</b></td>
-              <td class="rcl-sr-td"><span class="muted">${esc(l.numero)}</span></td>
-              <td class="rcl-sr-td" style="white-space:nowrap"><span>${esc(fmtDate(l.envoyeLe))}</span></td>
-              <td class="rcl-sr-td" style="white-space:nowrap"><span><span style="display:inline-block;vertical-align:middle;width:110px;height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-right:8px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(l.jours / max * 100))}%;background:${couleurAttente(l.jours)}"></i></span><b style="color:${couleurAttente(l.jours)}">${l.jours}\u00a0j</b></span></td>
-              <td class="rcl-sr-td"><span>${l.relances ? `${l.relances} · dernière le ${esc(fmtDate(l.derniere))}` : '<span class="muted">aucune</span>'}</span></td>
-              <td class="rcl-sr-td rcl-sr-mt" style="font-weight:700;white-space:nowrap"><span>${esc(eur(l.montant))}</span></td>
-            </tr>`).join('')}</tbody>
+            <tbody>${sansRep.vieux.map(l => ligneSr(l, false)).join('')}
+              ${sansRep.recents.length ? `<tr class="tbl-seule"><td colspan="6" style="padding:12px 10px 4px;font-size:12px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.05em">
+                Envoyés il y a moins de ${sansRep.jours} jours · pas encore à relancer</td></tr>` : ''}
+              ${sansRep.recents.map(l => ligneSr(l, true)).join('')}</tbody>
           </table>
           </div>
         </details>`;
@@ -1713,6 +1742,12 @@ export const rgdClientsPage = {
       root.querySelectorAll('[data-sansrep]').forEach((el) => {
         const ouvrir = () => {
           const l = sansRep?.lignes[Number(el.dataset.sansrep)];
+          // ⚠ D'ABORD LES LIGNES DE L'ONGLET, DEMANDES COMPRISES : une demande
+          // du site (Lyneel) porte le devis sans avoir de fiche client, et la
+          // chercher dans `rgd_clients` seulement disait « aucune fiche ».
+          const x = l && dansOnglet.find(y => (y.ligne.contact_id && y.ligne.contact_id === l.cle)
+            || (y.ligne.organisation_id && y.ligne.organisation_id === l.cle));
+          if (x) { ouvrirFicheRgd(x, draw); return; }
           const f = l && scope.rgd('rgd_clients').find(x => x.contact_id === l.cle || x.organisation_id === l.cle);
           if (!f) { toast('Aucune fiche client rattachée à ce devis', 'warn'); return; }
           ouvrirFicheDuClient(f, draw);
