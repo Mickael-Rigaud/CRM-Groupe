@@ -1224,12 +1224,13 @@ function dessinerSemaine(lignes, jours) {
   const palette = new Map(lignes.map(e => [e.calendar_id, teinte(e)]));
 
   if (!matchMedia('(max-width: 820px)').matches) {
-    // ⚠ 52 PX PAR HEURE, PAS MOINS, ET C'EST UNE MESURE : un rendez-vous d'une
-    // demi-heure occupe alors 26 px, de quoi poser le titre ET l'heure en
-    // dessous (12 + 10,5 px, plus 2 de marge). À 44 px par heure il n'en
-    // restait que 22 et la seconde ligne était tranchée en son milieu — vu sur
-    // une planche agrandie, pas dans le code.
-    return `<div class="tb-cal">${grille(jours, parJour, palette, false, 52)}</div>`;
+    // ⚠ 40 PX PAR HEURE DEPUIS LE 02/12/2026 (Élodie : « l'écart entre les
+    // lignes des heures plus petit pour que ça prenne moins de place »). Il
+    // en fallait 52 pour qu'une demi-heure (26 px) porte le titre ET l'heure
+    // en dessous ; à 44 la seconde ligne était tranchée en son milieu — vu sur
+    // une planche agrandie. D'où `ag-court` (rgd-agenda.js) : sous 26 px, le
+    // titre et l'heure passent sur UNE ligne, et rien n'est coupé.
+    return `<div class="tb-cal">${grille(jours, parJour, palette, false, 40)}</div>`;
   }
   return listeSemaine(parJour, jours);
 }
