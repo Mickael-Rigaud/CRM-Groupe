@@ -539,6 +539,21 @@ export const homePage = {
         const cible = 9 * 60;
         cal.scrollTop = Math.max(0, (cible - debut) / plage * piste.offsetHeight);
       });
+      // ⚠ UNE LIGNE DE FACTURE OU DE RÈGLEMENT OUVRE LA FICHE DU CLIENT
+      // (02/12/2026, Élodie). Même recherche que l'écran Chantiers : la fiche
+      // RGD qui porte ce contact ou cette organisation. rgd-clients.js est
+      // chargé à la demande, comme depuis l'écran du jour.
+      root.querySelectorAll('[data-fiche]').forEach((el) => {
+        const ouvrir = async () => {
+          const cle = el.dataset.fiche;
+          const f = scope.rgd('rgd_clients').find(x => x.contact_id === cle || x.organisation_id === cle);
+          if (!f) { toast('Aucune fiche client rattach\u00e9e \u00e0 cette facture', 'warn'); return; }
+          const { ouvrirFicheDuClient } = await import('./rgd-clients.js');
+          ouvrirFicheDuClient(f, draw);
+        };
+        el.onclick = ouvrir;
+        el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(); } };
+      });
       // Un rendez-vous de la grille mène à l'agenda de sa structure, quand elle
       // en a un à elle. Le
       // tableau de bord ne sait pas déplacer ni supprimer un rendez-vous — c'est
@@ -1417,6 +1432,7 @@ const jourCourt = (iso) => (iso
  * ⚠ « RESTE À FACTURER » N'EST PAS UN IMPAYÉ : c'est du chantier en cours.
  * Élodie a écarté une carte sur l'argent non rentré le même jour.
  */
+const STYLE_ECHUE = 'flex:none;background:#fff;color:#D61F69;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700';
 function carteArgent(cles, r, state) {
   // ⚠ ELLE SORT POUR TOUTES LES STRUCTURES DEPUIS LE 18/11/2026, et elle
   // était réservée à RGD. Élodie : « la présentation de la vue de rgd renova,
@@ -1484,6 +1500,14 @@ function carteArgent(cles, r, state) {
   // `facturesEmises` reprend les filtres du CA, un écart signale une dérive.
   const factures = suitLesDevis && !groupe ? facturesEmises(d => inRange(d, r)) : [];
   const sommeFactures = factures.reduce((s, f) => s + f.montant, 0);
+  // ⚠ UNE FACTURE NON RÉGLÉE DONT L'ÉCHÉANCE EST PASSÉE SE DIT (02/12/2026,
+  // Élodie). Le nombre de jours, pas un simple « en retard » : c'est lui qui
+  // fait relancer. Pastille blanche, parce que du rouge sur le dégradé violet
+  // ne se lit pas.
+  const auj = isoDay();
+  const retard = (f) => (f.echeance && String(f.echeance).slice(0, 10) < auj
+    ? Math.round((new Date(auj + 'T12:00:00') - new Date(String(f.echeance).slice(0, 10) + 'T12:00:00')) / 86400000)
+    : 0);
   // ⚠ ET LES RÈGLEMENTS DERRIÈRE « ENCAISSÉ » (02/12/2026, Élodie), mêmes
   // règles : espace RGD seulement, et un écart avec la tuile se dit.
   const reglements = suitLesDevis && !groupe ? reglementsRecus(d => inRange(d, r)) : [];
@@ -1529,11 +1553,12 @@ function carteArgent(cles, r, state) {
     ${factures.length ? `<div style="margin-top:16px;border-top:1px solid rgba(255,255,255,.22);padding-top:6px">
       <span class="tb-sous" style="display:block;margin-bottom:2px">factures de la p\u00e9riode \u00b7 ce qui fait le factur\u00e9</span>
       <div style="${factures.length > 6 ? 'max-height:228px;overflow-y:auto;padding-right:6px;' : ''}">
-      ${factures.map(f => `<div style="display:flex;align-items:baseline;gap:10px;padding:6px 0;font-size:12.5px">
+      ${factures.map(f => `<div${f.cle ? ` data-fiche="${esc(f.cle)}" role="button" tabindex="0" title="Ouvrir la fiche"` : ''} style="display:flex;align-items:baseline;gap:10px;padding:6px 0;font-size:12.5px${f.cle ? ';cursor:pointer' : ''}">
         <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%">${
           esc(f.client && f.client !== '\u2014' ? f.client : 'Client non rattach\u00e9')}</span>
-        <span style="opacity:.8;font-size:11.5px">${fmtJourCourt(f.date)} \u00b7 ${esc(f.detail)} \u00b7 ${
-          f.regle ? 'encaiss\u00e9e' : 'en attente'}</span>
+        <span style="opacity:.8;font-size:11.5px">${fmtJourCourt(f.date)} \u00b7 ${esc(f.detail)}${
+          f.regle ? ' \u00b7 encaiss\u00e9e' : retard(f) ? '' : ' \u00b7 en attente'}</span>
+        ${!f.regle && retard(f) ? `<span style="${STYLE_ECHUE}">\u00e9chue depuis ${retard(f)}\u00a0j</span>` : ''}
         <b style="margin-left:auto;font-variant-numeric:tabular-nums">${eur(f.montant)}</b>
       </div>`).join('')}
       </div>
@@ -1542,7 +1567,7 @@ function carteArgent(cles, r, state) {
     ${reglements.length ? `<div style="margin-top:16px;border-top:1px solid rgba(255,255,255,.22);padding-top:6px">
       <span class="tb-sous" style="display:block;margin-bottom:2px">r\u00e8glements re\u00e7us \u00b7 ce qui fait l'encaiss\u00e9</span>
       <div style="${reglements.length > 6 ? 'max-height:228px;overflow-y:auto;padding-right:6px;' : ''}">
-      ${reglements.map(f => `<div style="display:flex;align-items:baseline;gap:10px;padding:6px 0;font-size:12.5px">
+      ${reglements.map(f => `<div${f.cle ? ` data-fiche="${esc(f.cle)}" role="button" tabindex="0" title="Ouvrir la fiche"` : ''} style="display:flex;align-items:baseline;gap:10px;padding:6px 0;font-size:12.5px${f.cle ? ';cursor:pointer' : ''}">
         <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%">${
           esc(f.client && f.client !== '\u2014' ? f.client : 'Client non rattach\u00e9')}</span>
         <span style="opacity:.8;font-size:11.5px">re\u00e7u le ${fmtJourCourt(f.date)} \u00b7 ${esc(f.detail)}</span>

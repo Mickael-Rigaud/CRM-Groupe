@@ -516,12 +516,16 @@ export function facturesEmises(garder) {
   const devis = scope.rgd('rgd_devis');
   for (const p of scope.rgd('rgd_paiements').filter(p => p.statut !== 'annule' && p.type !== 'remboursement'
     && p.date_facturation && garder(p.date_facturation))) {
-    L.push({ date: p.date_facturation, client: clientDuPaiement(p, devis), detail: p.reference_facture || p.libelle || '—',
-      montant: Number(p.montant_ht) || 0, regle: p.statut === 'recu', crm: false });
+    const qui = clientDuPaiement(p, devis);
+    L.push({ date: p.date_facturation, client: qui.client, cle: qui.cle, detail: p.reference_facture || p.libelle || '—',
+      montant: Number(p.montant_ht) || 0, regle: p.statut === 'recu', echeance: p.date_echeance || null, crm: false });
   }
   for (const d of facturesCrmComptees().filter(d => d.date_devis && garder(d.date_devis))) {
-    L.push({ date: d.date_devis, client: nomPersonne(d), detail: d.numero || '—',
-      montant: Number(d.montant_ht) || 0, regle: !!d.regle_le, crm: true });
+    // ⚠ PAS D'ÉCHÉANCE CÔTÉ CRM : `rgd_devis_crm` n'a aucune colonne pour
+    // elle. Une facture du CRM non réglée reste « en attente », jamais
+    // « échue » — on ne l'inventera pas.
+    L.push({ date: d.date_devis, client: nomPersonne(d), cle: d.contact_id || d.organisation_id || null,
+      detail: d.numero || '—', montant: Number(d.montant_ht) || 0, regle: !!d.regle_le, echeance: null, crm: true });
   }
   return L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.montant - a.montant);
 }
@@ -540,12 +544,13 @@ export function reglementsRecus(garder) {
   const devis = scope.rgd('rgd_devis');
   for (const p of scope.rgd('rgd_paiements').filter(p => p.statut === 'recu' && p.type !== 'remboursement'
     && p.date_reception && garder(p.date_reception))) {
-    L.push({ date: p.date_reception, client: clientDuPaiement(p, devis), detail: p.reference_facture || p.libelle || '—',
+    const qui = clientDuPaiement(p, devis);
+    L.push({ date: p.date_reception, client: qui.client, cle: qui.cle, detail: p.reference_facture || p.libelle || '—',
       montant: Number(p.montant_ht) || 0, crm: false });
   }
   for (const d of facturesCrmComptees().filter(d => d.regle_le && garder(d.regle_le))) {
-    L.push({ date: d.regle_le, client: nomPersonne(d), detail: d.numero || '—',
-      montant: Number(d.montant_ht) || 0, crm: true });
+    L.push({ date: d.regle_le, client: nomPersonne(d), cle: d.contact_id || d.organisation_id || null,
+      detail: d.numero || '—', montant: Number(d.montant_ht) || 0, crm: true });
   }
   return L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.montant - a.montant);
 }
@@ -556,14 +561,16 @@ const facturesCrmComptees = () => scope.rgd('rgd_devis_crm').filter(d => d.genre
   && ['envoye', 'signe'].includes(d.statut));
 
 // Le client d'une facture Costructor : par l'affaire, puis par le devis dont
-// elle porte le numéro, puis le nom de l'affaire.
+// elle porte le numéro, puis le nom de l'affaire. `cle` est le contact (ou
+// l'organisation) qui sert à ouvrir sa fiche : celle de l'affaire d'abord,
+// celle du devis sinon.
 function clientDuPaiement(p, devis) {
   const deal = p.deal_id && db.byId('deals', p.deal_id);
   let client = nomPersonne(deal);
-  if (client === '—' && p.costructor_quote_number) {
-    const d = devis.find(x => x.numero === p.costructor_quote_number);
-    if (d) client = nomPersonne(d);
-  }
+  let cle = (deal && (deal.contact_id || deal.organisation_id)) || null;
+  const d = p.costructor_quote_number ? devis.find(x => x.numero === p.costructor_quote_number) : null;
+  if (client === '—' && d) client = nomPersonne(d);
+  if (!cle && d) cle = d.contact_id || d.organisation_id || null;
   if (client === '—' && deal?.title) client = deal.title;
-  return client;
+  return { client, cle };
 }
