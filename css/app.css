@@ -10972,20 +10972,21 @@ button.u-tab { border: 0; background: transparent; }
    au moins) allongeait « Objectifs & performance », qui s'étire à sa hauteur.
    Les jours restent en tête pendant le défilement (`sticky`), au-dessus des
    rendez-vous (z-index 4 > 3 du trait de l'heure). Le défilement initial est
-   posé par home.js. */
-.tb-cal { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
+   posé par home.js. ⚠ DANS L'ESPACE D'UNE STRUCTURE SEULEMENT (`.tb-cal-compact`) :
+   la vue groupe garde la grille entière à 52 px par heure. */
+.tb-cal-compact { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
 /* Un rendez-vous court (classe posée par `grille` sous 26 px) : le titre et
    l'heure sur une ligne, le titre cède la place en premier. */
 /* ⚠ LE COIN AU-DESSUS DES HEURES SE MASQUE : en défilant, les étiquettes
    (« 08:00 ») remontaient s'afficher à côté des jours, qui restent en tête.
    Un cache collant de 38 px, pas 46 : l'étiquette de la première heure
    visible est centrée sur le bas de l'en-tête, il ne doit pas la manger. */
-.tb-cal::before { content: ""; position: sticky; top: 0; display: block; z-index: 5;
+.tb-cal-compact::before { content: ""; position: sticky; top: 0; display: block; z-index: 5;
   width: 46px; height: 38px; margin-bottom: -38px; background: var(--card); }
 .tb-cal .ag-evt.ag-court { display: flex; align-items: center; gap: 5px; }
 .tb-cal .ag-evt.ag-court b { flex: 0 1 auto; min-width: 0; }
 .tb-cal .ag-evt.ag-court span { flex: 0 1 auto; min-width: 0; opacity: .85; }
-.tb-cal .ag-col-tete { position: sticky; top: 0; z-index: 4; background: var(--card); }
+.tb-cal-compact .ag-col-tete { position: sticky; top: 0; z-index: 4; background: var(--card); }
 
 /* ---- les rendez-vous du jour, à la place de « À faire » (19/11/2026) ----
    Élodie : « remplacer à faire de la vue d'ensemble de la référence courtage par

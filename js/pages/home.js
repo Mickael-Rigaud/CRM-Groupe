@@ -324,7 +324,7 @@ export const homePage = {
                 perdu — l'écran #/today le porte en entier, et la vue groupe
                 continue de le mêler aux rendez-vous. C'est un choix de lecture,
                 pas une suppression. */ ''}
-          ${taille(carteSemaine(enFiltre ? cles : visibles, state.sem), semaineCollee ? 'tb-x7' : 'tb-x12')}
+          ${taille(carteSemaine(enFiltre ? cles : visibles, state.sem, enFiltre), semaineCollee ? 'tb-x7' : 'tb-x12')}
 
           ${/* ⚠ LES QUATRE ENCADRÉS NE SORTENT PLUS EN VUE GROUPE (17/11/2026).
                 Ils donnaient le CUMUL des structures : quatre nombres du groupe
@@ -532,7 +532,7 @@ export const homePage = {
       // « commence l'agenda qu'à partir de 9h pour la mise en page ») — elle
       // suivait l'heure qu'il est, ce qui décalait la carte d'un jour à
       // l'autre. Les rendez-vous plus matinaux restent là, en remontant.
-      root.querySelectorAll('.tb-cal').forEach((cal) => {
+      root.querySelectorAll('.tb-cal-compact').forEach((cal) => {
         const piste = cal.querySelector('.ag-piste');
         if (!piste || cal.scrollHeight <= cal.clientHeight) return;
         const debut = Number(piste.dataset.debut), plage = Number(piste.dataset.plage);
@@ -1051,7 +1051,12 @@ const libellePeriode = (p) => ({
  * « il sort d'où celui-là ?? ». Cette carte montre LES AGENDAS et rien
  * d'autre ; les rappels du CRM vivent dans « À traiter » et dans `#/today`.
  */
-function carteSemaine(cles, sem = 0) {
+// ⚠ `compact` : l'agenda resserré (32 px par heure, fenêtre qui défile) ne
+// vaut que dans l'espace d'une structure, où il fait raccourcir les objectifs.
+// La vue groupe garde la grille d'origine, entière, à 52 px par heure
+// (02/12/2026, Élodie : « pour la vue groupe remets la taille de l'agenda
+// comme à l'origine »).
+function carteSemaine(cles, sem = 0, compact = false) {
   const ids = idsDeTous(cles);
   const { du, au, jours } = bornesSemaine(sem);
   const rdv = lignesEnregistrees(cles, du, au);
@@ -1076,14 +1081,14 @@ function carteSemaine(cles, sem = 0) {
         ${peutRaccorder() ? modeEmploi() + '<p class="muted small">Puis « Raccorder les agendas » ci-dessus.</p>'
           : '<p class="muted small">La direction peut les renseigner depuis cet écran.</p>'}
       </div>
-      <div id="tb-jour">${dessinerSemaine([], jours)}</div>
+      <div id="tb-jour">${dessinerSemaine([], jours, compact)}</div>
     </section>`;
   }
   // La semaine est lue dans le CRM, pas chez Google : elle s'affiche aussitôt,
   // pour tout le monde. La recopie, elle, se fait en fond et n'appartient qu'à
   // la direction — c'est elle qui a accès aux calendriers.
   return `<section class="card">${entete}
-    <div id="tb-jour">${dessinerSemaine(rdv, jours)}</div>
+    <div id="tb-jour">${dessinerSemaine(rdv, jours, compact)}</div>
     ${monAgendaHtml(cles)}
     ${legendeHtml(cles)}
   </section>`;
@@ -1216,7 +1221,7 @@ const legendeHtml = (cles) => {
 // ⚠ LE TÉLÉPHONE GARDE LA LISTE. Sept colonnes dans 375 px font 46 px par jour :
 // l'écran Agenda lui-même n'y montre qu'une journée à la fois. Une semaine en
 // lignes dit plus qu'une colonne unique, et c'est la même matière.
-function dessinerSemaine(lignes, jours) {
+function dessinerSemaine(lignes, jours, compact = false) {
   const parJour = new Map(jours.map(j => [j, []]));
   lignes.forEach(e => parJour.get(e.day)?.push(e));
   const teinte = (e) => (e.activity && ACTIVITIES[e.activity]
@@ -1231,7 +1236,9 @@ function dessinerSemaine(lignes, jours) {
     // en dessous ; à 44 la seconde ligne était tranchée en son milieu — vu sur
     // une planche agrandie. D'où `ag-court` (rgd-agenda.js) : sous 26 px, le
     // titre et l'heure passent sur UNE ligne, et rien n'est coupé.
-    return `<div class="tb-cal">${grille(jours, parJour, palette, false, 32)}</div>`;
+    return compact
+      ? `<div class="tb-cal tb-cal-compact">${grille(jours, parJour, palette, false, 32)}</div>`
+      : `<div class="tb-cal">${grille(jours, parJour, palette, false, 52)}</div>`;
   }
   return listeSemaine(parJour, jours);
 }
