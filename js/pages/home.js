@@ -528,14 +528,15 @@ export const homePage = {
       // chemin de l'argent PLUS l'agenda : une grille de 8 h à 19 h à 52 px par
       // heure les allongeait d'autant. On garde les 52 px (en dessous, l'heure
       // d'un rendez-vous d'une demi-heure est tranchée) et on borne la fenêtre
-      // dans app.css. Elle s'ouvre une heure avant l'heure qu'il est, jamais
-      // avant 8 h, sur la semaine en cours ; à 8 h sinon.
+      // dans app.css. Elle s'ouvre TOUJOURS À 9 H (02/12/2026, Élodie :
+      // « commence l'agenda qu'à partir de 9h pour la mise en page ») — elle
+      // suivait l'heure qu'il est, ce qui décalait la carte d'un jour à
+      // l'autre. Les rendez-vous plus matinaux restent là, en remontant.
       root.querySelectorAll('.tb-cal').forEach((cal) => {
         const piste = cal.querySelector('.ag-piste');
         if (!piste || cal.scrollHeight <= cal.clientHeight) return;
         const debut = Number(piste.dataset.debut), plage = Number(piste.dataset.plage);
-        const maintenant = new Date().getHours() * 60;
-        const cible = Math.max(8 * 60, state.sem ? 8 * 60 : maintenant - 60);
+        const cible = 9 * 60;
         cal.scrollTop = Math.max(0, (cible - debut) / plage * piste.offsetHeight);
       });
       // Un rendez-vous de la grille mène à l'agenda de sa structure, quand elle
