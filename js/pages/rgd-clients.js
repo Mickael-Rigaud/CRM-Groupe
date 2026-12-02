@@ -1330,16 +1330,27 @@ export const rgdClientsPage = {
       // de 60 jours, orange au-delà de 30.
       const couleurAttente = (j) => (j > 60 ? '#D61F69' : j > 30 ? '#D97706' : 'var(--accent)');
       const thSr = 'text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:6px 10px;border-bottom:1px solid var(--line)';
-      const tdSr = 'padding:10px;border-bottom:1px solid var(--line);vertical-align:middle';
+      const tdSr = 'padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:middle';
       const bandeauSansReponse = () => {
         if (!sansRep || !sansRep.nb) return '';
         const max = Math.max(...sansRep.lignes.map(l => l.jours), 1);
-        return `<div class="rcl-sansrep" style="padding:12px 14px 6px;border-bottom:1px solid var(--line);background:var(--card-2)">
-          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;font-weight:600">
-            <span>Sans réponse depuis plus de ${sansRep.jours} jours
-              <span class="s muted" style="font-weight:400">· ${sansRep.nb} devis</span></span>
+        // ⚠ REPLIÉ PAR DÉFAUT (02/12/2026, Élodie : « le tableau prend beaucoup
+        // de place »). La ligne de titre garde l'essentiel — combien, pour
+        // quel montant — et un clic déplie. L'état est gardé dans `state`, sinon
+        // chaque redessin (un statut changé, une page tournée) le refermerait.
+        //
+        // ⚠ « SUR LES N DOSSIERS DE L'ÉTAPE » : sans cette précision, « 3 devis »
+        // juste au-dessus de « Total de l'étape · 6 dossiers » se lisait comme
+        // une liste incomplète. Les autres ont simplement un devis plus récent.
+        const n = lignesProspects.length;
+        return `<details class="rcl-sansrep" data-sansrep-pli${state.sansRepOuvert ? ' open' : ''}
+          style="padding:10px 14px;border-bottom:1px solid var(--line);background:var(--card-2)">
+          <summary style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;font-weight:600;cursor:pointer;list-style:none">
+            <span><span class="tb-caret" style="display:inline-block;width:14px">${state.sansRepOuvert ? '\u25be' : '\u25b8'}</span>Sans réponse depuis plus de ${sansRep.jours} jours
+              <span class="s muted" style="font-weight:400">· ${sansRep.nb} devis${n > sansRep.nb
+                ? ` sur les ${n} dossiers de l’étape · les autres ont moins de ${sansRep.jours} jours` : ''}</span></span>
             <b style="font-family:var(--font-display);font-size:17px;white-space:nowrap">${esc(eur(sansRep.montant))}</b>
-          </div>
+          </summary>
           <div style="overflow-x:auto;margin-top:6px">
           <table style="width:100%;min-width:720px;border-collapse:collapse;font-size:13.5px">
             <thead><tr><th style="${thSr}">Client</th><th style="${thSr}">Devis</th><th style="${thSr}">Envoyé le</th>
@@ -1348,13 +1359,13 @@ export const rgdClientsPage = {
               <td style="${tdSr}"><b style="font-weight:650">${esc(l.client && l.client !== '\u2014' ? l.client : 'Sans fiche')}</b></td>
               <td style="${tdSr}" class="muted">${esc(l.numero)}</td>
               <td style="${tdSr};white-space:nowrap">${esc(fmtDate(l.envoyeLe))}</td>
-              <td style="${tdSr};white-space:nowrap"><span style="display:inline-block;vertical-align:middle;width:160px;height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-right:8px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(l.jours / max * 100))}%;background:${couleurAttente(l.jours)}"></i></span><b style="color:${couleurAttente(l.jours)}">${l.jours}\u00a0j</b></td>
+              <td style="${tdSr};white-space:nowrap"><span style="display:inline-block;vertical-align:middle;width:110px;height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-right:8px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(l.jours / max * 100))}%;background:${couleurAttente(l.jours)}"></i></span><b style="color:${couleurAttente(l.jours)}">${l.jours}\u00a0j</b></td>
               <td style="${tdSr}">${l.relances ? `${l.relances} · dernière le ${esc(fmtDate(l.derniere))}` : '<span class="muted">aucune</span>'}</td>
               <td style="${tdSr};text-align:right;font-weight:700;white-space:nowrap">${esc(eur(l.montant))}</td>
             </tr>`).join('')}</tbody>
           </table>
           </div>
-        </div>`;
+        </details>`;
       };
 
       const bandeauTotal = () => !surMontant || !lignesProspects.length ? '' : `
@@ -1682,6 +1693,12 @@ export const rgdClientsPage = {
       // ⚠ La ligne entière ouvre la fiche, MAIS PAS SES COMMANDES : un clic sur
       // le menu de statut, une flèche, un lien ou la corbeille doit faire ce
       // qu'il annonce, pas ouvrir une modale par-dessus.
+      const pli = root.querySelector('[data-sansrep-pli]');
+      if (pli) pli.ontoggle = () => {
+        state.sansRepOuvert = pli.open;
+        const c = pli.querySelector('summary .tb-caret');
+        if (c) c.textContent = pli.open ? '\u25be' : '\u25b8';
+      };
       root.querySelectorAll('[data-sansrep]').forEach((el) => {
         const ouvrir = () => {
           const l = sansRep?.lignes[Number(el.dataset.sansrep)];
