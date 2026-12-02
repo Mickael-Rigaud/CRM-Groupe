@@ -780,15 +780,47 @@ export function chantiersResume(cles, r) {
  * devis par `issu_de`, pas par un numéro recopié. Deux sources, deux liens.
  */
 export function cheminDesSignes(cles, r) {
+  return suivreLesSignes(cles, d => inRange(d, r));
+}
+
+/**
+ * Le reste à facturer de TOUS les chantiers signés, quelle que soit la période
+ * (02/12/2026, Élodie : « le reste à facturer de tous les chantiers en
+ * cours »). La carte ne regardait que les signés de la période : en décembre,
+ * aucun, donc 0 € — alors que 22 947 € attendaient sur un devis de février
+ * 2025 et 2 273 € sur un de novembre.
+ *
+ * ⚠ SEULS LES CHANTIERS OÙ IL RESTE AU MOINS 10 € : un centime d'arrondi
+ * entre devis et factures (1 € sur Betrancourt) n'est pas un chantier en
+ * cours. Ce n'est PAS un plafond d'ancienneté : un devis signé il y a deux
+ * ans et pas fini de facturer doit se voir — c'est tout l'intérêt.
+ *
+ * ⚠ UN CHANTIER ANNULÉ SORT EN PASSANT LE DEVIS EN « REFUSÉ » DANS
+ * COSTRUCTOR, pas ici : le CRM n'a pas d'autre moyen de savoir qu'un devis
+ * signé ne sera jamais facturé (SCI Chappad, 3 100 €, juin 2025).
+ */
+export function resteAFacturerTous(cles) {
+  const c = suivreLesSignes(cles, () => true);
+  if (!c) return null;
+  const lignes = c.lignes.filter(l => l.reste >= 10);
+  const t = (f) => lignes.reduce((s, l) => s + f(l), 0);
+  return { nb: lignes.length, signe: t(l => l.montant), facture: t(l => l.facture),
+    reste: t(l => l.reste), lignes };
+}
+
+function suivreLesSignes(cles, garder) {
   if (!cles.includes('rgd') || !scope.canRgd) return null;
   const signes = [
+    // ⚠ PAS LES DEVIS REFUSÉS, MÊME DATÉS D'UNE SIGNATURE (02/12/2026) :
+    // Costructor garde la date quand un devis signé est ensuite annulé. Quatre
+    // devis étaient dans ce cas, 142 551 € comptés comme « à facturer ».
     ...scope.rgd('rgd_devis')
-      .filter(d => d.date_signature && inRange(d.date_signature, r))
+      .filter(d => d.date_signature && d.statut !== 'refuse' && garder(d.date_signature))
       .map(d => ({ id: d.id, numero: d.numero || '', date: d.date_signature,
         montant: Number(d.montant_ht) || 0, client: nomPersonne(d), crm: false })),
     ...scope.rgd('rgd_devis_crm')
       .filter(d => d.genre === 'devis' && d.statut === 'signe'
-        && inRange(d.date_signature || d.date_devis, r))
+        && garder(d.date_signature || d.date_devis))
       .map(d => ({ id: d.id, numero: d.numero || '', date: d.date_signature || d.date_devis,
         montant: Number(d.montant_ht) || 0, client: nomPersonne(d), crm: true })),
   ];

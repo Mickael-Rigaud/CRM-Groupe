@@ -21,7 +21,7 @@ import {
   // lecteur, la tuile « Ce qui part tout seul », a été retiré. La fonction
   // reste dans chiffres.js avec ses contrôles — la retirer d'ici évite de
   // croire que le tableau de bord surveille encore les envois.
-  cheminDesSignes, publicite, argentConnu, cumulMensuel, detailsPeriode, reseauApporteurs,
+  cheminDesSignes, resteAFacturerTous, publicite, argentConnu, cumulMensuel, detailsPeriode, reseauApporteurs,
 } from '../data/chiffres.js';
 // `finDe` tient compte de la fin déclarée à la main et des jours ouvrés d'une
 // formation : refaire ce calcul ici donnerait une date différente du planning.
@@ -1453,6 +1453,10 @@ function carteArgent(cles, r, state) {
   // le cumul des structures — c'est ce que dit chaque libellé.
   const suitLesDevis = cles.includes('rgd') && scope.canRgd;
   const a = suitLesDevis ? cheminDesSignes(cles, r) : null;
+  // ⚠ LE GRAND CHIFFRE NE DÉPEND PLUS DE LA PÉRIODE (02/12/2026, Élodie :
+  // « le reste à facturer de tous les chantiers en cours »). Voir
+  // `resteAFacturerTous`. La liste des signés de la période reste en dessous.
+  const tous = suitLesDevis ? resteAFacturerTous(cles) : null;
   const t = total(cles, r, scope.deals());
   const encaisse = cumulMensuel(cles, r, 'encaisse');
   // ⚠ DEUX ABSENCES QUI NE SE DISENT PAS PAREIL, et la carte les a confondues
@@ -1461,8 +1465,8 @@ function carteArgent(cles, r, state) {
   // SIGNÉ sur la période rend « 0 € ». La première ne sait pas, la seconde sait
   // que c'est zéro. Confondre les deux annonçait à RGD, un mois creux, que ses
   // devis n'étaient pas suivis.
-  const reste = suitLesDevis ? (a ? a.reste : 0) : null;
-  const nb = a ? a.nb : 0;
+  const reste = suitLesDevis ? (tous ? tous.reste : 0) : null;
+  const nb = tous ? tous.nb : 0;
   // ⚠ EN VUE GROUPE, LE DÉTAIL EST PAR STRUCTURE ET NON PAR CHANTIER
   // (18/11/2026, Élodie : « le chemin de l'argent est très ciblé pour rgd
   // renova, réadapte-le pour toutes les structures »). Lister trois chantiers
@@ -1480,7 +1484,7 @@ function carteArgent(cles, r, state) {
   // structure ne suit pas ses devis ici », et s'écrit « — », jamais « 0 € ».
   const groupe = cles.length > 1;
   const parStructure = !groupe ? [] : cles.map((k) => {
-    const c = cheminDesSignes([k], r);
+    const c = resteAFacturerTous([k]);
     return {
       cle: k, label: ACTIVITIES[k].label,
       ca: t.lignes.find(x => x.cle === k)?.ca || 0,
@@ -1516,9 +1520,12 @@ function carteArgent(cles, r, state) {
   // « 23 nov. » : le jour de signature, pour que le tri par date se lise.
   const fmtJourCourt = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
     .toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '');
+  // Avec l'année : un chantier en cours peut avoir été signé il y a deux ans.
+  const fmtJourCourtAn = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
+    .toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   return `<section class="card tb-argent">
     <h2>Le chemin de l'argent</h2>
-    <span class="tb-sous">ce qui reste \u00e0 facturer, et l'argent du mois \u00b7 ${esc(periodeAffichee(state, cles))}</span>
+    <span class="tb-sous">ce qui reste \u00e0 facturer sur tous les chantiers, et l'argent du mois \u00b7 ${esc(periodeAffichee(state, cles))}</span>
     ${/* ⚠ LE TIRET EST PLUS PETIT QUE LE CHIFFRE QU'IL REMPLACE : à 46 px,
           un cadratin devient une barre pleine aussi lourde qu'un montant, et
           l'œil la lit comme une valeur. Une absence doit peser moins. */ ''}
@@ -1530,11 +1537,22 @@ function carteArgent(cles, r, state) {
           du groupe entier, alors que deux structures sur trois n'y entrent pas. */ ''}
     <span class="tb-sous">${reste === null
       ? `les devis de ${esc(nomDesStructures(cles))} ne sont pas encore suivis dans le CRM`
-      : nb ? `restant \u00e0 facturer sur ${nb} chantier${nb > 1 ? 's' : ''} sign\u00e9${nb > 1 ? 's' : ''} sur la p\u00e9riode${
+      : nb ? `restant \u00e0 facturer sur ${nb} chantier${nb > 1 ? 's' : ''} sign\u00e9${nb > 1 ? 's' : ''} \u00b7 tous mois confondus${
           groupe && suivies.length ? ` \u00b7 ${esc(suivies.join(' et '))}` : ''}`
-      : 'aucun chantier sign\u00e9 sur la p\u00e9riode'}</span>
+      : 'plus rien \u00e0 facturer sur les chantiers sign\u00e9s'}</span>
     ${/* ⚠ DEUX TUILES, PAS TROIS : `tb-flux` est une grille de trois colonnes
           dans app.css, qu'on ne touche pas (une autre session y travaille). */ ''}
+    ${!groupe && tous && tous.lignes.length ? `<div style="margin:14px 0 0;border-top:1px solid rgba(255,255,255,.22);padding-top:6px">
+      <span class="tb-sous" style="display:block;margin-bottom:2px">chantiers en cours \u00b7 ce qui fait le reste \u00e0 facturer</span>
+      <div style="${tous.lignes.length > 6 ? 'max-height:228px;overflow-y:auto;padding-right:6px;' : ''}">
+      ${[...tous.lignes].sort((x, y) => y.reste - x.reste).map(l => `<div style="display:flex;align-items:baseline;gap:10px;padding:6px 0;font-size:12.5px">
+        <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%">${
+          esc(l.client && l.client !== '\u2014' ? l.client : `Devis ${l.numero || ''} \u00b7 sans fiche`)}</span>
+        <span style="opacity:.8;font-size:11.5px">sign\u00e9 le ${fmtJourCourtAn(l.date)} \u00b7 ${eur(l.montant)} \u00b7 ${pct(l)}\u00a0% factur\u00e9</span>
+        <b style="margin-left:auto;font-variant-numeric:tabular-nums">${eur(l.reste)}</b>
+      </div>`).join('')}
+      </div>
+    </div>` : ''}
     <div class="tb-flux" style="grid-template-columns:repeat(2,minmax(0,1fr))">
       <div class="tb-fx">
         <span class="lb">Factur\u00e9</span>
@@ -1597,7 +1615,7 @@ function carteArgent(cles, r, state) {
       <div style="font-size:11.5px;opacity:.78;padding-top:2px">à droite, ce qui reste \u00e0 facturer</div>
     </div>`
     : a && a.lignes.length ? `<div style="margin-top:16px;border-top:1px solid rgba(255,255,255,.22);padding-top:6px">
-      <span class="tb-sous" style="display:block;margin-bottom:2px">chantier par chantier \u00b7 du plus r\u00e9cent au plus ancien</span>
+      <span class="tb-sous" style="display:block;margin-bottom:2px">sign\u00e9s sur la p\u00e9riode \u00b7 du plus r\u00e9cent au plus ancien</span>
       ${/* \u26a0 TOUS LES CHANTIERS, DU PLUS R\u00c9CENT AU PLUS ANCIEN (24/11/2026,
             \u00c9lodie ne trouvait pas SCI Bardock sign\u00e9 la veille). Coup\u00e9e \u00e0 3 et
             rang\u00e9e par reste \u00e0 facturer, la liste rel\u00e9guait un chantier SOLD\u00c9
