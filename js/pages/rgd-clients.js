@@ -1330,7 +1330,6 @@ export const rgdClientsPage = {
       // de 60 jours, orange au-delà de 30.
       const couleurAttente = (j) => (j > 60 ? '#D61F69' : j > 30 ? '#D97706' : 'var(--accent)');
       const thSr = 'text-align:left;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600;padding:6px 10px;border-bottom:1px solid var(--line)';
-      const tdSr = 'padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:middle';
       const bandeauSansReponse = () => {
         if (!sansRep || !sansRep.nb) return '';
         const max = Math.max(...sansRep.lignes.map(l => l.jours), 1);
@@ -1351,17 +1350,29 @@ export const rgdClientsPage = {
                 ? ` sur les ${n} dossiers de l’étape · les autres ont moins de ${sansRep.jours} jours` : ''}</span></span>
             <b style="font-family:var(--font-display);font-size:17px;white-space:nowrap">${esc(eur(sansRep.montant))}</b>
           </summary>
-          <div style="overflow-x:auto;margin-top:6px">
-          <table style="width:100%;min-width:720px;border-collapse:collapse;font-size:13.5px">
+          ${/* ⚠ TOUT SE VOIT UNE FOIS DÉPLIÉ, MÊME SUR TÉLÉPHONE (02/12/2026,
+                Élodie : « quand on déplie le tableau je voudrais tout voir »).
+                Le tableau imposait 720 px et défilait de côté : sur un
+                téléphone on ne voyait que le client et le numéro. Il porte
+                maintenant `tbl-fiches`, donc css/mobile.css en fait une fiche
+                par devis sous 820 px, avec les intitulés posés par
+                `etiqueterColonnes`. Les marges des cases ne valent qu'au-dessus
+                de 820 px : écrites en ligne, elles auraient écrasé celles des
+                fiches. */ ''}
+          <style>@media screen and (min-width: 821px) {
+            .rcl-sr-td { padding: 6px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+            .rcl-sr-mt { text-align: right; } }</style>
+          <div style="margin-top:6px">
+          <table class="tbl-fiches" style="width:100%;border-collapse:collapse;font-size:13.5px">
             <thead><tr><th style="${thSr}">Client</th><th style="${thSr}">Devis</th><th style="${thSr}">Envoyé le</th>
               <th style="${thSr}">Attente</th><th style="${thSr}">Relances</th><th style="${thSr};text-align:right">Montant HT</th></tr></thead>
             <tbody>${sansRep.lignes.map((l, i) => `<tr${l.cle ? ` data-sansrep="${i}" class="click" tabindex="0" title="Ouvrir la fiche" style="cursor:pointer"` : ''}>
-              <td style="${tdSr}"><b style="font-weight:650">${esc(l.client && l.client !== '\u2014' ? l.client : 'Sans fiche')}</b></td>
-              <td style="${tdSr}" class="muted">${esc(l.numero)}</td>
-              <td style="${tdSr};white-space:nowrap">${esc(fmtDate(l.envoyeLe))}</td>
-              <td style="${tdSr};white-space:nowrap"><span style="display:inline-block;vertical-align:middle;width:110px;height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-right:8px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(l.jours / max * 100))}%;background:${couleurAttente(l.jours)}"></i></span><b style="color:${couleurAttente(l.jours)}">${l.jours}\u00a0j</b></td>
-              <td style="${tdSr}">${l.relances ? `${l.relances} · dernière le ${esc(fmtDate(l.derniere))}` : '<span class="muted">aucune</span>'}</td>
-              <td style="${tdSr};text-align:right;font-weight:700;white-space:nowrap">${esc(eur(l.montant))}</td>
+              <td class="rcl-sr-td tbl-titre"><b style="font-weight:650">${esc(l.client && l.client !== '\u2014' ? l.client : 'Sans fiche')}</b></td>
+              <td class="rcl-sr-td"><span class="muted">${esc(l.numero)}</span></td>
+              <td class="rcl-sr-td" style="white-space:nowrap"><span>${esc(fmtDate(l.envoyeLe))}</span></td>
+              <td class="rcl-sr-td" style="white-space:nowrap"><span><span style="display:inline-block;vertical-align:middle;width:110px;height:8px;border-radius:9px;background:var(--line);overflow:hidden;margin-right:8px"><i style="display:block;height:100%;width:${Math.max(4, Math.round(l.jours / max * 100))}%;background:${couleurAttente(l.jours)}"></i></span><b style="color:${couleurAttente(l.jours)}">${l.jours}\u00a0j</b></span></td>
+              <td class="rcl-sr-td"><span>${l.relances ? `${l.relances} · dernière le ${esc(fmtDate(l.derniere))}` : '<span class="muted">aucune</span>'}</span></td>
+              <td class="rcl-sr-td rcl-sr-mt" style="font-weight:700;white-space:nowrap"><span>${esc(eur(l.montant))}</span></td>
             </tr>`).join('')}</tbody>
           </table>
           </div>
