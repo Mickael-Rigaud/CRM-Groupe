@@ -1065,3 +1065,46 @@ export function envoisAuto(cles, jours = 30) {
     avis: par('avis_google'),
   };
 }
+
+/**
+ * Les devis envoyés restés sans réponse (02/12/2026, Élodie) : envoyés depuis
+ * au moins `jours` jours, ni signés ni refusés. Rend `{ nb, montant, lignes }`
+ * ou null hors de l'espace RGD ; une ligne est
+ * `{ numero, client, cle, envoyeLe, jours, montant, relances, derniere }`,
+ * de la plus ancienne à la plus récente.
+ *
+ * ⚠ MÊME DÉFINITION DE « ENVOYÉ » QUE L'ONGLET « Devis envoyé » des clients
+ * (`devisEnvoye` dans rgd-etapes.js) : statut `envoye` ou `vu`, et une
+ * `date_envoi`. Le compte des jours part de cette date, celle qui arme aussi
+ * le calendrier des relances côté serveur.
+ *
+ * ⚠ LES RELANCES NE COMPTENT QUE CELLES PARTIES (`statut = envoye`) : la table
+ * garde aussi les échecs. « Relancé le 31/10 » sur un message jamais parti
+ * ferait croire le client relancé.
+ *
+ * ⚠ LES DEVIS DU CRM SONT DANS LA LISTE, sans relance : le serveur n'en
+ * programme que pour ceux de Costructor.
+ */
+export function devisSansReponse(cles, jours = 15) {
+  if (!cles.includes('rgd') || !scope.canRgd) return null;
+  const auj = isoDay();
+  const age = (iso) => Math.round((new Date(auj + 'T12:00:00') - new Date(String(iso).slice(0, 10) + 'T12:00:00')) / 86400000);
+  const envois = scope.rgd('rgd_envois_auto');
+  const L = [];
+  for (const d of scope.rgd('rgd_devis').filter(d => ['envoye', 'vu'].includes(d.statut)
+    && d.date_envoi && age(d.date_envoi) >= jours)) {
+    const rel = envois.filter(e => e.devis_id === d.id && e.nature === 'relance_devis'
+      && e.statut === 'envoye' && e.envoye_le).map(e => String(e.envoye_le).slice(0, 10)).sort();
+    L.push({ numero: d.numero || '', client: nomPersonne(d), cle: d.contact_id || d.organisation_id || null,
+      envoyeLe: String(d.date_envoi).slice(0, 10), jours: age(d.date_envoi), montant: Number(d.montant_ht) || 0,
+      relances: rel.length, derniere: rel[rel.length - 1] || null });
+  }
+  for (const d of scope.rgd('rgd_devis_crm').filter(d => d.genre === 'devis' && !d.importe
+    && d.statut === 'envoye' && d.date_devis && age(d.date_devis) >= jours)) {
+    L.push({ numero: d.numero || '', client: nomPersonne(d), cle: d.contact_id || d.organisation_id || null,
+      envoyeLe: String(d.date_devis).slice(0, 10), jours: age(d.date_devis), montant: Number(d.montant_ht) || 0,
+      relances: 0, derniere: null });
+  }
+  L.sort((a, b) => a.envoyeLe.localeCompare(b.envoyeLe));
+  return { nb: L.length, montant: L.reduce((s, l) => s + l.montant, 0), lignes: L, jours };
+}

@@ -109,6 +109,7 @@ import { supprimerFiche, boutonSuppression, restaurerFiche, purgerFiche } from '
 import { nouvelleDemandeRgd } from './rgd-projet.js';
 import { attribuerEnLotRgd } from './rgd-attribuer-lot.js';
 import { ouvrirFicheRgd } from './rgd-fiche.js';
+import { devisSansReponse } from '../data/chiffres.js';
 
 const s_ = (n) => (n > 1 ? 's' : '');
 
@@ -1312,6 +1313,34 @@ export const rgdClientsPage = {
       // pas une vue d'ensemble : on l'ouvre POUR lui, il doit être là à
       // l'ouverture. La première version l'alignait sous la colonne, ce qui
       // était joli et inutile.
+      // ⚠ LES DEVIS SANS RÉPONSE, EN TÊTE DE L'ONGLET « DEVIS ENVOYÉ »
+      // (02/12/2026, Élodie : « pas dans le tableau de bord mais plutôt dans
+      // le CRM de RGD Renova »). Ceux envoyés depuis 15 jours ou plus, ni
+      // signés ni refusés, avec leurs relances : la liste à rappeler.
+      //
+      // ⚠ LUS DANS LES DEVIS, PAS DANS LES LIGNES DU TABLEAU : un client peut
+      // être rangé dans une autre étape (un second devis signé, un rendez-vous)
+      // tout en ayant un devis qui attend. Le filtre de recherche ne s'y
+      // applique donc pas, et le clic ouvre la fiche par son contact.
+      const sansRep = state.vue === 'devis_envoye' ? devisSansReponse(['rgd']) : null;
+      const bandeauSansReponse = () => !sansRep || !sansRep.nb ? '' : `
+        <div class="rcl-sansrep" style="padding:11px 14px;border-bottom:1px solid var(--line);background:var(--card-2)">
+          <div style="display:flex;align-items:baseline;justify-content:space-between;gap:14px;font-weight:600">
+            <span>Sans réponse depuis plus de ${sansRep.jours} jours
+              <span class="s muted" style="font-weight:400">· ${sansRep.nb} devis, du plus ancien au plus récent</span></span>
+            <b style="font-family:var(--font-display);font-size:17px;white-space:nowrap">${esc(eur(sansRep.montant))}</b>
+          </div>
+          ${sansRep.lignes.map((l, i) => `<div${l.cle ? ` data-sansrep="${i}" role="button" tabindex="0" title="Ouvrir la fiche"` : ''}
+            style="display:flex;align-items:baseline;gap:10px;padding:7px 0 0;font-size:13px${l.cle ? ';cursor:pointer' : ''}">
+            <i style="flex:none;width:8px;height:8px;border-radius:50%;align-self:center;background:${
+              l.jours > 60 ? '#D61F69' : l.jours > 30 ? '#F59E0B' : 'var(--accent)'}"></i>
+            <b style="font-weight:650">${esc(l.client && l.client !== '\u2014' ? l.client : 'Sans fiche')}</b>
+            <span class="muted small">${esc(l.numero)} · envoyé le ${esc(fmtDate(l.envoyeLe))}, il y a ${l.jours}\u00a0j · ${
+              l.relances ? `${l.relances} relance${l.relances > 1 ? 's' : ''}, dernière le ${esc(fmtDate(l.derniere))}` : 'aucune relance'}</span>
+            <b style="margin-left:auto;white-space:nowrap">${esc(eur(l.montant))}</b>
+          </div>`).join('')}
+        </div>`;
+
       const bandeauTotal = () => !surMontant || !lignesProspects.length ? '' : `
         <div class="rcl-total">
           <span>Total de l’étape
@@ -1429,6 +1458,7 @@ export const rgdClientsPage = {
           ${aEtape('sav').length} client${aEtape('sav').length > 1 ? 's' : ''} en SAV —
           <a href="#/rgd/sav">voir la page SAV</a>.</p>` : ''}
         ${barreLot()}
+        ${bandeauSansReponse()}
         ${bandeauTotal()}
         <table class="tbl-fiches">
           <thead><tr>${peutAttribuer ? `<th class="rcl-coche"><input type="checkbox" id="rcl-coche-page"
@@ -1636,6 +1666,16 @@ export const rgdClientsPage = {
       // ⚠ La ligne entière ouvre la fiche, MAIS PAS SES COMMANDES : un clic sur
       // le menu de statut, une flèche, un lien ou la corbeille doit faire ce
       // qu'il annonce, pas ouvrir une modale par-dessus.
+      root.querySelectorAll('[data-sansrep]').forEach((el) => {
+        const ouvrir = () => {
+          const l = sansRep?.lignes[Number(el.dataset.sansrep)];
+          const f = l && scope.rgd('rgd_clients').find(x => x.contact_id === l.cle || x.organisation_id === l.cle);
+          if (!f) { toast('Aucune fiche client rattachée à ce devis', 'warn'); return; }
+          ouvrirFicheDuClient(f, draw);
+        };
+        el.onclick = ouvrir;
+        el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(); } };
+      });
       root.querySelectorAll('tr[data-fiche]').forEach(tr => tr.onclick = (e) => {
         if (e.target.closest('select, button, a, input, textarea')) return;
         const x = lignesProspects[Number(tr.dataset.fiche)];
