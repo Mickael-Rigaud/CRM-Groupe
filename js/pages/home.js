@@ -27,7 +27,7 @@ import {
 // formation : refaire ce calcul ici donnerait une date différente du planning.
 import { finDe } from '../data/rgd-planning.js';
 // Les objectifs de volume de RGD : un seul écrivain, partagé avec Réglages RGD.
-import { objectifsMensuels, enregistrerObjectifsMensuels, facturesEmises } from '../data/rgd-objectifs.js';
+import { objectifsMensuels, enregistrerObjectifsMensuels, facturesEmises, reglementsRecus } from '../data/rgd-objectifs.js';
 import {
   esc, eur, daysSince, periodRange, inRange, isoDay,
   openModal, closeModal, toast,
@@ -1484,6 +1484,10 @@ function carteArgent(cles, r, state) {
   // `facturesEmises` reprend les filtres du CA, un écart signale une dérive.
   const factures = suitLesDevis && !groupe ? facturesEmises(d => inRange(d, r)) : [];
   const sommeFactures = factures.reduce((s, f) => s + f.montant, 0);
+  // ⚠ ET LES RÈGLEMENTS DERRIÈRE « ENCAISSÉ » (02/12/2026, Élodie), mêmes
+  // règles : espace RGD seulement, et un écart avec la tuile se dit.
+  const reglements = suitLesDevis && !groupe ? reglementsRecus(d => inRange(d, r)) : [];
+  const sommeReglements = reglements.reduce((s, f) => s + f.montant, 0);
   const pct = (l) => (l.montant ? Math.round(l.facture / l.montant * 100) : 0);
   // « 23 nov. » : le jour de signature, pour que le tri par date se lise.
   const fmtJourCourt = (iso) => (iso ? new Date(String(iso).slice(0, 10) + 'T12:00:00')
@@ -1534,6 +1538,18 @@ function carteArgent(cles, r, state) {
       </div>`).join('')}
       </div>
       ${Math.abs(sommeFactures - t.ca) > 1 ? `<div style="font-size:11.5px;opacity:.78;padding-top:2px">ces factures font ${eur(sommeFactures)}, le total affich\u00e9 ${eur(t.ca)} : un \u00e9cart \u00e0 signaler</div>` : ''}
+    </div>` : ''}
+    ${reglements.length ? `<div style="margin-top:16px;border-top:1px solid rgba(255,255,255,.22);padding-top:6px">
+      <span class="tb-sous" style="display:block;margin-bottom:2px">r\u00e8glements re\u00e7us \u00b7 ce qui fait l'encaiss\u00e9</span>
+      <div style="${reglements.length > 6 ? 'max-height:228px;overflow-y:auto;padding-right:6px;' : ''}">
+      ${reglements.map(f => `<div style="display:flex;align-items:baseline;gap:10px;padding:6px 0;font-size:12.5px">
+        <span style="font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:42%">${
+          esc(f.client && f.client !== '\u2014' ? f.client : 'Client non rattach\u00e9')}</span>
+        <span style="opacity:.8;font-size:11.5px">re\u00e7u le ${fmtJourCourt(f.date)} \u00b7 ${esc(f.detail)}</span>
+        <b style="margin-left:auto;font-variant-numeric:tabular-nums">${eur(f.montant)}</b>
+      </div>`).join('')}
+      </div>
+      ${encaisse !== null && Math.abs(sommeReglements - encaisse) > 1 ? `<div style="font-size:11.5px;opacity:.78;padding-top:2px">ces r\u00e8glements font ${eur(sommeReglements)}, le total affich\u00e9 ${eur(encaisse)} : un \u00e9cart \u00e0 signaler</div>` : ''}
     </div>` : ''}
     ${/* ⚠ LE DÉTAIL EST STYLÉ EN LIGNE : `tb-detail` est dessiné pour les
           cartes claires et disparaîtrait sur le dégradé. */ ''}

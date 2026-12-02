@@ -453,13 +453,8 @@ export function detailMoisObjectif(cle, mesure) {
     return { lignes: L.sort((a, b) => String(b.date).localeCompare(String(a.date))), nb: L.length };
   }
   if (mesure === 'encaisse') {
-    for (const p of scope.rgd('rgd_paiements').filter(p => p.statut === 'recu'
-      && p.type !== 'remboursement' && mois7(p.date_reception) === cle)) {
-      const deal = p.deal_id && db.byId('deals', p.deal_id);
-      L.push({ date: p.date_reception, client: nomPersonne(deal),
-        detail: p.reference_facture || p.libelle || '—', montant: Number(p.montant_ht) || 0 });
-    }
-    return { lignes: L.sort((a, b) => String(b.date).localeCompare(String(a.date))), nb: L.length };
+    const lignes = reglementsRecus(d => mois7(d) === cle);
+    return { lignes, nb: lignes.length };
   }
   // ⚠ « CHANTIERS » A SA PROPRE LISTE DEPUIS LE 17/11/2026 : celle du planning,
   // avec le nom de chaque chantier et ses dates. Elle ne partage plus rien avec
@@ -521,20 +516,54 @@ export function facturesEmises(garder) {
   const devis = scope.rgd('rgd_devis');
   for (const p of scope.rgd('rgd_paiements').filter(p => p.statut !== 'annule' && p.type !== 'remboursement'
     && p.date_facturation && garder(p.date_facturation))) {
-    const deal = p.deal_id && db.byId('deals', p.deal_id);
-    let client = nomPersonne(deal);
-    if (client === '—' && p.costructor_quote_number) {
-      const d = devis.find(x => x.numero === p.costructor_quote_number);
-      if (d) client = nomPersonne(d);
-    }
-    if (client === '—' && deal?.title) client = deal.title;
-    L.push({ date: p.date_facturation, client, detail: p.reference_facture || p.libelle || '—',
+    L.push({ date: p.date_facturation, client: clientDuPaiement(p, devis), detail: p.reference_facture || p.libelle || '—',
       montant: Number(p.montant_ht) || 0, regle: p.statut === 'recu', crm: false });
   }
-  for (const d of scope.rgd('rgd_devis_crm').filter(d => d.genre !== 'devis' && !d.importe
-    && ['envoye', 'signe'].includes(d.statut) && d.date_devis && garder(d.date_devis))) {
+  for (const d of facturesCrmComptees().filter(d => d.date_devis && garder(d.date_devis))) {
     L.push({ date: d.date_devis, client: nomPersonne(d), detail: d.numero || '—',
       montant: Number(d.montant_ht) || 0, regle: !!d.regle_le, crm: true });
   }
   return L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.montant - a.montant);
+}
+
+/**
+ * Les règlements qui font le CA encaissé : `[{ date, client, detail, montant,
+ * crm }]`, datés du jour de RÉCEPTION, du plus récent au plus ancien.
+ *
+ * ⚠ MÊMES FILTRES QUE LA LIGNE `encaisse` DE `moisObjectifs` — `statut =
+ * 'recu'` côté Costructor, `regle_le` côté CRM, jamais les remboursements.
+ * Le détail du mois oubliait lui aussi les factures du CRM (02/12/2026,
+ * Élodie : la même liste que sous « Facturé », sous « Encaissé »).
+ */
+export function reglementsRecus(garder) {
+  const L = [];
+  const devis = scope.rgd('rgd_devis');
+  for (const p of scope.rgd('rgd_paiements').filter(p => p.statut === 'recu' && p.type !== 'remboursement'
+    && p.date_reception && garder(p.date_reception))) {
+    L.push({ date: p.date_reception, client: clientDuPaiement(p, devis), detail: p.reference_facture || p.libelle || '—',
+      montant: Number(p.montant_ht) || 0, crm: false });
+  }
+  for (const d of facturesCrmComptees().filter(d => d.regle_le && garder(d.regle_le))) {
+    L.push({ date: d.regle_le, client: nomPersonne(d), detail: d.numero || '—',
+      montant: Number(d.montant_ht) || 0, crm: true });
+  }
+  return L.sort((a, b) => String(b.date).localeCompare(String(a.date)) || b.montant - a.montant);
+}
+
+// Les factures du CRM qui comptent dans le CA : même filtre que
+// `facturesDuCrm` dans `moisObjectifs` (ni devis, ni importées, ni brouillons).
+const facturesCrmComptees = () => scope.rgd('rgd_devis_crm').filter(d => d.genre !== 'devis' && !d.importe
+  && ['envoye', 'signe'].includes(d.statut));
+
+// Le client d'une facture Costructor : par l'affaire, puis par le devis dont
+// elle porte le numéro, puis le nom de l'affaire.
+function clientDuPaiement(p, devis) {
+  const deal = p.deal_id && db.byId('deals', p.deal_id);
+  let client = nomPersonne(deal);
+  if (client === '—' && p.costructor_quote_number) {
+    const d = devis.find(x => x.numero === p.costructor_quote_number);
+    if (d) client = nomPersonne(d);
+  }
+  if (client === '—' && deal?.title) client = deal.title;
+  return client;
 }
