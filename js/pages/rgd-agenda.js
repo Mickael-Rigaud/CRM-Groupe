@@ -362,7 +362,7 @@ export function grille(jours, parJour, calendriers, ecriture, pxParHeure = 52, t
           // que le CRM a déjà — et il ne permettait ni de déplacer ni de
           // supprimer. Il n'est pas perdu : le panneau le propose.
           // ⚠ `ag-court` : moins de 26 px de haut, le titre et l'heure ne
-          // tiennent pas l'un sous l'autre. Le tableau de bord (40 px par heure
+          // tiennent pas l'un sous l'autre. Le tableau de bord (32 px par heure
           // depuis le 02/12/2026) les pose alors sur une seule ligne ; l'écran
           // Agenda n'a pas de règle pour cette classe et reste inchangé.
           return `<button type="button" class="ag-evt${y(f) - y(d) < 26 ? ' ag-court' : ''}" data-ev="${esc(e.id)}"

@@ -10968,12 +10968,12 @@ button.u-tab { border: 0; background: transparent; }
 .tb-cal .ag-evt span { font-size: 9.5px; line-height: 1.1; }
 /* Le trait de l'heure qu'il est reste le repère le plus utile de la carte. */
 .tb-cal .ag-now { z-index: 3; }
-/* ⚠ UNE FENÊTRE DE 8 H 30 QUI DÉFILE (02/12/2026, 40 px par heure) : la grille entière (8 h-19 h
+/* ⚠ UNE FENÊTRE DE 8 H 30 QUI DÉFILE (02/12/2026, 32 px par heure) : la grille entière (8 h-19 h
    au moins) allongeait « Objectifs & performance », qui s'étire à sa hauteur.
    Les jours restent en tête pendant le défilement (`sticky`), au-dessus des
    rendez-vous (z-index 4 > 3 du trait de l'heure). Le défilement initial est
    posé par home.js. */
-.tb-cal { max-height: 400px; overflow-y: auto; overscroll-behavior: contain; }
+.tb-cal { max-height: 340px; overflow-y: auto; overscroll-behavior: contain; }
 /* Un rendez-vous court (classe posée par `grille` sous 26 px) : le titre et
    l'heure sur une ligne, le titre cède la place en premier. */
 /* ⚠ LE COIN AU-DESSUS DES HEURES SE MASQUE : en défilant, les étiquettes
