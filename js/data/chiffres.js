@@ -810,12 +810,25 @@ export function resteAFacturerTous(cles) {
 
 function suivreLesSignes(cles, garder) {
   if (!cles.includes('rgd') || !scope.canRgd) return null;
+  // ⚠ LES CHANTIERS ANNULÉS SE DÉCLARENT DANS LE CRM (02/12/2026, Élodie :
+  // « SCI Chappad est un chantier annulé, supprime-le »). Changer le statut
+  // du devis en base ne tient pas : `costructor-devis` le réécrit à chaque
+  // relevé, toutes les demi-heures. La liste vit donc dans `rgd_reglages`
+  // (clé `chantiers_annules`, un tableau JSON de numéros de devis), que le
+  // relevé ne touche pas. Illisible ou absente : personne n'est écarté.
+  const annules = (() => {
+    try {
+      const v = JSON.parse(db.t('rgd_reglages').find(x => x.cle === 'chantiers_annules')?.valeur || '[]');
+      return new Set(Array.isArray(v) ? v.map(String) : []);
+    } catch { return new Set(); }
+  })();
   const signes = [
     // ⚠ PAS LES DEVIS REFUSÉS, MÊME DATÉS D'UNE SIGNATURE (02/12/2026) :
     // Costructor garde la date quand un devis signé est ensuite annulé. Quatre
     // devis étaient dans ce cas, 142 551 € comptés comme « à facturer ».
     ...scope.rgd('rgd_devis')
-      .filter(d => d.date_signature && d.statut !== 'refuse' && garder(d.date_signature))
+      .filter(d => d.date_signature && d.statut !== 'refuse' && !annules.has(String(d.numero))
+        && garder(d.date_signature))
       .map(d => ({ id: d.id, numero: d.numero || '', date: d.date_signature,
         montant: Number(d.montant_ht) || 0, client: nomPersonne(d), crm: false })),
     ...scope.rgd('rgd_devis_crm')
