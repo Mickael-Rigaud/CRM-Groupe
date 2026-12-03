@@ -4522,7 +4522,22 @@ button.tb-pp:hover { color: var(--text); text-decoration: underline; text-underl
 /* La toile des sources à droite des objectifs (03/12/2026, choix d'Élodie) :
    la carte n'a plus que les deux tiers de la largeur, les sept tuiles passent
    sur deux lignes, à toutes les tailles. */
-.rgd-duo-ob .rgd-ob-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* ⚠ SEULEMENT AU-DESSUS DE 760 px : sans cette borne, la règle (plus
+   précise) écrasait les deux tuiles de front du téléphone.
+   ⚠ ET LES TUILES Y SONT COMPACTES (03/12/2026, Élodie : « il faut diminuer
+   la taille de ces encadrés ») : à quatre de front dans les deux tiers de la
+   page, la taille d'origine en faisait de gros pavés. */
+@media screen and (min-width: 761px) {
+  .rgd-duo-ob .rgd-ob-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .rgd-duo-ob .rgd-bil-tuile.rgd-ob-tuile { padding: 10px 12px; border-radius: 12px; }
+  .rgd-duo-ob .rgd-bil-tuile.rgd-ob-tuile::after { width: 70px; height: 70px; right: -22px; top: -22px; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-lib { font-size: 10px; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-ligne { margin-top: 4px; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-gros { font-size: 18px; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-sur { font-size: 11px; margin-top: 1px; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-anneau { width: 36px; height: 36px; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-bas { font-size: 11px; margin-top: 6px; padding-top: 5px; }
+}
 .rgd-duo-ob > .rgd-toile { align-self: start; }
 .rgd-bil-tuile.rgd-ob-tuile { background: linear-gradient(135deg, var(--c1), var(--c2));
   padding: 12px 13px; cursor: pointer; }
