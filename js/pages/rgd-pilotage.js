@@ -44,7 +44,7 @@ import { etapesRgd, ETAPES_HORS_CYCLE } from '../data/rgd-etapes.js';
 import { objectifsMensuels, moisObjectifs, tauxPeriode, taux, detailMoisObjectif } from '../data/rgd-objectifs.js';
 import { encadreCaOuvrier } from './rgd-ca-ouvrier.js';
 import { carteBilan } from './rgd-bilan.js';
-import { carteSources } from './rgd-sources.js';
+import { carteToileSources } from './rgd-sources.js';
 // ⚠ LE BANDEAU « À REPRENDRE » VIT SUR CET ÉCRAN, et pas sur la fiche : c'est
 // celui qu'on ouvre en arrivant, et le propre d'une intervention interrompue
 // est qu'on ne sait plus chez QUI on en était.
@@ -1000,8 +1000,9 @@ export const rgdPilotagePage = {
               quel RYTHME elles entrent, le bilan ce que ce rythme a produit sur
               l'année. Du jour à l'année, de haut en bas.
 
-              ⚠ LA JOURNÉE EST À DROITE DU PIPELINE, pas des objectifs : ceux-ci
-              prennent toute la largeur, leurs sept tuiles tiennent sur une
+              ⚠ LA JOURNÉE EST À DROITE DU PIPELINE, pas des objectifs : à
+              droite des objectifs, depuis le 03/12/2026, la toile des sources.
+              Avant elle, ils prenaient toute la largeur, leurs sept tuiles sur une
               seule ligne. */ ''}
         <div class="rgd-duo">
 
@@ -1051,18 +1052,21 @@ export const rgdPilotagePage = {
 
         </div>
 
+${/* ⚠ LES OBJECTIFS ONT UNE VOISINE DEPUIS LE 03/12/2026 : la toile des
+      sources, à droite (Élodie : « une toile d'araignée à côté de objectifs du
+      mois »). Elle a choisi en connaissance de cause que les sept tuiles
+      passent sur deux lignes (4 + 3) pour lui faire place — voir
+      `.rgd-duo-ob` dans app.css. */ ''}
+<div class="rgd-duo rgd-duo-ob">
 ${carteObjectifs(moisObj, objectifs)}
+${carteToileSources()}
+</div>
 
 ${/* ⚠ `new Date()` EXPLICITE, PAS `aujourdhui` : sur cet écran `aujourdhui`
       est une CHAÎNE (`isoDay()`), et la passer à une fonction qui attend une
       Date fait tomber la vue d'ensemble entière en « Écran en échec ». Piège
       signalé par la session qui travaille sur le bilan, le 10/11/2026. */ ''}
 ${carteBilan(new Date(), alerteSync)}
-
-${/* D'où viennent les clients signés (03/12/2026, Élodie : « le graphique je
-      le trouve caché dans le CRM »). Sous le bilan : ce que l'année a produit,
-      puis par où c'est arrivé. */ ''}
-${carteSources({ lien: true })}
 
         ${docsSt.length || leads.length ? `<div class="pil-alertes">
           ${leads.length ? `<a class="pil-alerte" href="#/rgd/clients">

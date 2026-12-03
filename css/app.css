@@ -4519,6 +4519,11 @@ button.tb-pp:hover { color: var(--text); text-decoration: underline; text-underl
 @media screen and (max-width: 1150px) {
   .rgd-ob-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+/* La toile des sources à droite des objectifs (03/12/2026, choix d'Élodie) :
+   la carte n'a plus que les deux tiers de la largeur, les sept tuiles passent
+   sur deux lignes, à toutes les tailles. */
+.rgd-duo-ob .rgd-ob-tuiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.rgd-duo-ob > .rgd-toile { align-self: start; }
 .rgd-bil-tuile.rgd-ob-tuile { background: linear-gradient(135deg, var(--c1), var(--c2));
   padding: 12px 13px; cursor: pointer; }
 .rgd-ob-tuile:focus-visible { outline: 2px solid var(--c2); outline-offset: 3px; }

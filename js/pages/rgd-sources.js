@@ -78,6 +78,83 @@ export function carteSources({ lien = false } = {}) {
     </section>` : '';
 }
 
+// La toile d'araignée des sources (03/12/2026, Élodie : « un graphique en mode
+// toile d'araignée à côté de objectifs du mois », les deux mesures superposées).
+//
+// ⚠ UNE BRANCHE PAR SOURCE CONNUE, TOUJOURS LES MÊMES ET DANS LE MÊME ORDRE :
+// une branche qui apparaîtrait avec son premier client déformerait la toile
+// d'un jour à l'autre. « Source inconnue » n'est PAS une branche : elle
+// écraserait toutes les autres tant que la liste n'est pas remplie ; elle est
+// dite en clair sous la toile.
+// ⚠ LES DEUX FORMES SONT EN % DE LEUR PROPRE TOTAL (chiffre signé d'un côté,
+// clients de l'autre), sur les seuls clients dont la source est connue : c'est
+// ce qui les rend superposables. L'échelle va jusqu'à la plus grande part, pas
+// à 100 % — à huit branches, une toile graduée à 100 % resterait au centre.
+const BRANCHES = [
+  ['Meta Ads', 'Meta'], ['Recherche Google', 'Google'], ['Réseaux sociaux', 'Réseaux sociaux'],
+  ['Publicité (flyer, affichage…)', 'Publicité'], ['Recommandation', 'Recommandation'],
+  ['Réseau personnel', 'Réseau perso'], ['Partenaire / apporteur', 'Apporteur'], ['Autre', 'Autre'],
+];
+const C_CA = '#EA580C', C_CLI = '#2563EB';
+
+export function carteToileSources() {
+  const tous = clientsSignes();
+  if (!tous.length) return '';
+  const connus = tous.filter(l => l.source);
+  const inconnus = tous.filter(l => !l.source);
+  const branches = [...BRANCHES];
+  for (const l of connus) if (!branches.some(([k]) => k === l.source)) branches.push([l.source, l.source]);
+  const caTot = connus.reduce((t, l) => t + l.montant, 0);
+  const parB = branches.map(([k, court]) => {
+    const ls = connus.filter(l => l.source === k);
+    const ca = ls.reduce((t, l) => t + l.montant, 0);
+    return { k, court, ca, n: ls.length,
+      pCa: caTot ? ca / caTot * 100 : 0, pCli: connus.length ? ls.length / connus.length * 100 : 0 };
+  });
+  const max = Math.max(10, Math.ceil(Math.max(...parB.map(b => Math.max(b.pCa, b.pCli))) / 10) * 10);
+  const W = 420, H = 300, cx = W / 2, cy = H / 2 + 4, R = 100;
+  const ang = (i) => -Math.PI / 2 + i * 2 * Math.PI / branches.length;
+  const pt = (i, v) => [cx + Math.cos(ang(i)) * R * v / max, cy + Math.sin(ang(i)) * R * v / max];
+  const f = (n) => n.toFixed(1);
+  const anneau = (fr) => branches.map((_, i) => pt(i, max * fr).map(f).join(',')).join(' ');
+  const forme = (cle, coul, nom) => connus.length ? `
+    <polygon points="${parB.map((b, i) => pt(i, b[cle]).map(f).join(',')).join(' ')}"
+      fill="${coul}" fill-opacity=".16" stroke="${coul}" stroke-width="2" stroke-linejoin="round"/>
+    ${parB.map((b, i) => b[cle] > 0 ? `<circle cx="${f(pt(i, b[cle])[0])}" cy="${f(pt(i, b[cle])[1])}" r="3.5" fill="${coul}">
+      <title>${esc(b.court)} · ${nom} : ${Math.round(b[cle])} %${cle === 'pCa' ? ` (${esc(eur(b.ca))})` : ` (${b.n} client${b.n > 1 ? 's' : ''})`}</title></circle>` : '').join('')}` : '';
+  const etiquette = (b, i) => {
+    const [x, y] = pt(i, max * 1.16);
+    const c = Math.cos(ang(i));
+    const ancre = Math.abs(c) < .2 ? 'middle' : c > 0 ? 'start' : 'end';
+    return `<text x="${f(x)}" y="${f(y)}" text-anchor="${ancre}" dominant-baseline="middle"
+      style="font-size:11px;fill:${b.n ? 'var(--text)' : 'var(--muted)'};font-weight:${b.n ? 600 : 400}">${esc(b.court)}</text>`;
+  };
+  return `
+    <section class="card rgd-toile">
+      <div class="card-head"><h2>D’où viennent les clients</h2>
+        <span class="grow"></span>
+        <a class="btn ghost sm" href="#/rgd/sources">${inconnus.length ? 'Compléter' : 'Détail'} →</a></div>
+      <svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;max-width:440px;height:auto;display:block;margin:0 auto;overflow:visible"
+        aria-label="Part du chiffre signé et des clients par source">
+        ${[.25, .5, .75, 1].map(fr => `<polygon points="${anneau(fr)}" fill="none" stroke="var(--line)" stroke-width="1"/>`).join('')}
+        ${branches.map((_, i) => { const [x, y] = pt(i, max); return `<line x1="${cx}" y1="${cy}" x2="${f(x)}" y2="${f(y)}" stroke="var(--line)" stroke-width="1"/>`; }).join('')}
+        <text x="${cx + 3}" y="${f(cy - R - 3)}" style="font-size:9px;fill:var(--muted)">${max} %</text>
+        ${forme('pCli', C_CLI, 'clients')}
+        ${forme('pCa', C_CA, 'chiffre signé')}
+        ${parB.map(etiquette).join('')}
+        ${connus.length ? '' : `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle"
+          style="font-size:12px;fill:var(--muted)">Aucune source renseignée</text>`}
+      </svg>
+      <div style="display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font-size:12.5px;margin-top:4px">
+        <span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:${C_CA};vertical-align:middle;margin-right:6px"></i>Chiffre signé · ${esc(eur(caTot))}</span>
+        <span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:${C_CLI};vertical-align:middle;margin-right:6px"></i>Clients · ${connus.length}</span>
+      </div>
+      ${inconnus.length ? `<p class="small muted" style="margin:10px 0 0;text-align:center">
+        ${inconnus.length} client${inconnus.length > 1 ? 's' : ''} signé${inconnus.length > 1 ? 's' : ''} sur ${tous.length}
+        (${esc(eur(inconnus.reduce((t, l) => t + l.montant, 0)))}) sans source : hors toile tant qu’elle n’est pas renseignée.</p>` : ''}
+    </section>`;
+}
+
 export const rgdSourcesPage = {
   title: () => 'RGD Renova — Sources',
   render(root) {
