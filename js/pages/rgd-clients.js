@@ -110,7 +110,7 @@ import { nouvelleDemandeRgd } from './rgd-projet.js';
 import { attribuerEnLotRgd } from './rgd-attribuer-lot.js';
 import { ouvrirFicheRgd } from './rgd-fiche.js';
 import { devisSansReponse } from '../data/chiffres.js';
-import { clientsSignes } from '../data/rgd-sources.js';
+import { clientsSignes, couleurSource } from '../data/rgd-sources.js';
 
 const s_ = (n) => (n > 1 ? 's' : '');
 
@@ -551,9 +551,13 @@ const rafraichirRelance = (champ, ligne, jour) => {
   cell.querySelector('.rcl-relance').classList.toggle('est-vieux', !!(r && r.jours >= 14));
 };
 
+// ⚠ UNE SOURCE AJOUTÉE PREND SA COULEUR DE L'ÉCRAN SOURCES (`couleurSource`,
+// tirée de son nom), pas un brun commun : chacune la même sur les deux écrans.
 const pastilleProvenance = (cle, libelle) => {
   const p = ditProvenance(cle);
-  return `<span class="chip prov ${p.ton}">${esc(libelle || p.label)}</span>`;
+  const c = cle === 'autre' && libelle ? couleurSource(libelle) : '';
+  const style = c ? ` style="color:${c};background:color-mix(in srgb, ${c} 10%, #fff);border-color:color-mix(in srgb, ${c} 35%, transparent)"` : '';
+  return `<span class="chip prov ${p.ton}"${style}>${esc(libelle || p.label)}</span>`;
 };
 
 // ⚠ LA FICHE D'UNE PERSONNE SE FABRIQUE ICI, ET NULLE PART AILLEURS.

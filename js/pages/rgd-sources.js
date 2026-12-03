@@ -27,27 +27,11 @@ import { scope } from '../data/scope.js';
 import { esc, eur, fmtDate, toast } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadre, guard } from './rgd-espace.js';
-import { clientsSignes, enregistrerSource, sourcesAjoutees, ajouterSource } from '../data/rgd-sources.js';
+import { clientsSignes, enregistrerSource, sourcesAjoutees, ajouterSource, couleurSource } from '../data/rgd-sources.js';
 import { CONNU } from '../data/rgd-formulaire.js';
 import { ouvrirFicheDuClient } from './rgd-clients.js';
 
-// Une couleur fixe par source : la même source garde sa couleur d'une visite à
-// l'autre, quel que soit son rang. Gris = inconnue, ce qui reste à remplir.
-const COULEURS = {
-  'Meta Ads': '#2563EB', 'Recommandation': '#D97706', 'Réseau personnel': '#E11D48',
-  'Partenaire / apporteur': '#16A34A', 'Recherche Google': '#1E3A8A',
-  'Réseaux sociaux': '#6D38D6', 'Publicité (flyer, affichage…)': '#0891B2', 'Réseau professionnel': '#9F1239', 'Autre': '#64748B',
-};
-// Une source écrite à la main (« Autre », préciser) prend une couleur de cette
-// palette, tirée de son nom : toujours la même, d'un écran à l'autre.
-const PALETTE_AJOUTS = ['#7C2D12', '#4F46E5', '#65A30D', '#C2410C', '#0369A1', '#A21CAF', '#B45309', '#0F766E'];
-const couleurSource = (s) => {
-  if (!s) return '#CBD5E1';
-  if (COULEURS[s]) return COULEURS[s];
-  let h = 0;
-  for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0;
-  return PALETTE_AJOUTS[h % PALETTE_AJOUTS.length];
-};
+// Les couleurs des sources vivent dans js/data/rgd-sources.js (`couleurSource`).
 
 /**
  * La carte « Chiffre signé par source » : sur l'écran Sources, et sur la Vue

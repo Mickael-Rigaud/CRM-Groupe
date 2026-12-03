@@ -61,6 +61,30 @@ const CLE_REGLAGE = 'sources_chantiers';
 // personne ajoute, toutes la retrouvent dans la liste, dans l'ordre d'ajout.
 const CLE_AJOUTS = 'sources_ajoutees';
 
+// Une couleur fixe par source : la même source garde sa couleur d'une visite à
+// l'autre, quel que soit son rang. Gris = inconnue, ce qui reste à remplir.
+// ⚠ LES MÊMES QUE LES PASTILLES DE CLIENTS & PROSPECTS (03/12/2026, Élodie :
+// « aligne tout ») : changer une couleur ici, c'est la changer aussi dans
+// css/app.css (`.prov-*`), et réciproquement. Les sources ajoutées n'ont pas
+// de classe : la pastille de Clients & prospects lit `couleurSource`.
+const COULEURS = {
+  'Meta Ads': '#1456B8', 'Recommandation': '#A96C10', 'Réseau personnel': '#E11D48',
+  'Partenaire / apporteur': '#12805C', 'Recherche Google': '#1E3A8A',
+  'Réseaux sociaux': '#6D38D6', 'Publicité (flyer, affichage…)': '#0891B2', 'Réseau professionnel': '#9F1239', 'Autre': '#64748B',
+};
+// Une source écrite à la main (« Autre », préciser) prend une couleur de cette
+// palette, tirée de son nom : toujours la même, d'un écran à l'autre.
+// ⚠ AUCUNE COULEUR D'UNE SOURCE DE BASE N'Y EST (le bordeaux en est sorti le
+// 03/12/2026 quand « Réseau pro » l'a pris).
+const PALETTE_AJOUTS = ['#7C2D12', '#4F46E5', '#65A30D', '#C2410C', '#0369A1', '#A21CAF', '#B45309', '#0F766E'];
+export const couleurSource = (s) => {
+  if (!s) return '#CBD5E1';
+  if (COULEURS[s]) return COULEURS[s];
+  let h = 0;
+  for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return PALETTE_AJOUTS[h % PALETTE_AJOUTS.length];
+};
+
 const norm = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toUpperCase().replace(/^SCI\s+/, '').replace(/[^A-Z0-9-]+/g, ' ').trim();
 
