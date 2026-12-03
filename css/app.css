@@ -4538,6 +4538,23 @@ button.tb-pp:hover { color: var(--text); text-decoration: underline; text-underl
   .rgd-duo-ob .rgd-ob-tuile .rgd-bil-anneau { width: 36px; height: 36px; }
   .rgd-duo-ob .rgd-ob-tuile .rgd-bil-bas { font-size: 11px; margin-top: 6px; padding-top: 5px; }
 }
+/* ⚠ LES SEPT SUR UNE SEULE LIGNE AU-DESSUS DE 1580 px (03/12/2026, Élodie :
+   « et si on mettait toutes les tuiles sur une seule ligne »). Les objectifs
+   prennent alors plus de place (2,7 contre 1 pour la toile) et l'anneau
+   rapetisse. Mesuré : à 1600 px une tuile fait 123 px et rien ne déborde ; à
+   1500 px « 13 227 € » débordait de 8 px, à 1560 de 2 — d’où la borne ; en dessous on garde
+   4 + 3. Le nombre et « sur 35 000 € » ne se coupent jamais (nowrap) : coupés,
+   ils se lisaient « 13 227 / € ». */
+@media screen and (min-width: 1580px) {
+  .rgd-duo.rgd-duo-ob { grid-template-columns: minmax(0, 2.7fr) minmax(0, 1fr); }
+  .rgd-duo-ob .rgd-ob-tuiles { grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+  .rgd-duo-ob .rgd-bil-tuile.rgd-ob-tuile { padding: 9px; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-lib { font-size: 9.5px; letter-spacing: .03em; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-gros { font-size: 17px; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-gros,
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-sur { white-space: nowrap; }
+  .rgd-duo-ob .rgd-ob-tuile .rgd-bil-anneau { width: 30px; height: 30px; }
+}
 .rgd-duo-ob > .rgd-toile { align-self: start; }
 .rgd-bil-tuile.rgd-ob-tuile { background: linear-gradient(135deg, var(--c1), var(--c2));
   padding: 12px 13px; cursor: pointer; }

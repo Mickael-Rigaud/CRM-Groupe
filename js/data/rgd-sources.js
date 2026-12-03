@@ -1,77 +1,161 @@
-// D'où viennent les clients qui ont signé (03/12/2026).
+// D'où viennent les chantiers de RGD Renova (03/12/2026).
 //
 // Élodie voulait savoir ce que rapporte chaque source de clients — Meta, le
 // site, les apporteurs. Mesuré le 03/12/2026 avant de construire quoi que ce
-// soit : les 33 devis signés de RGD Renova (702 077 € HT) n'avaient AUCUNE
-// source enregistrée. Un tableau par source aurait tout rangé en « inconnue ».
-// Elle a choisi de compléter les sources d'abord : cet écran sert à ça, le
-// tableau par source viendra ensuite, sur des chiffres qui veulent dire
-// quelque chose.
+// soit : aucun chantier n'avait de source enregistrée. Elle a choisi de
+// compléter les sources d'abord : cet écran sert à ça.
 //
-// ⚠ LA SOURCE SE LIT SUR LA FICHE ET SUR LA DEMANDE, PAS SUR LE DEVIS : c'est
-// la personne qui vient de quelque part. Une personne a une source connue dès
-// que l'une de ses lignes (fiche client ou demande du site) porte un « Connu
-// via » (`comment_connu`), un apporteur, ou vient de Meta (`source =
-// 'meta_ads'`). C'est le même champ que l'étape « Le suivi » de la fiche
-// projet : on écrit au même endroit, on ne crée pas une seconde vérité.
+// ⚠ LA LISTE EST CELLE DES CHANTIERS DU BILAN COMMERCIAL, « DEPUIS LA
+// CRÉATION » (03/12/2026, Élodie : « tous les devis signés n'ont pas forcément
+// abouti à un chantier terminé, je voudrais que tu prennes en compte tous les
+// chantiers terminés du bilan commercial depuis le début »). La première
+// version partait des devis signés du CRM : 25 clients, sans les exercices
+// 2023 à 2025 que le CRM n'a pas. On lit donc `justifier('total', 'chantiers')`
+// — exactement la liste que la case « Chantiers · Depuis la création » ouvre :
+// mêmes chantiers, mêmes montants, aucun second calcul qui pourrait dériver.
 //
-// ⚠ LES DEVIS COMPTÉS SONT CEUX DU RESTE À FACTURER : signés, ni refusés ni
-// déclarés annulés (`rgd_reglages.chantiers_annules`).
+// ⚠ OÙ S'ÉCRIT LA SOURCE. Une source se dit d'une PERSONNE, et la personne a
+// une fiche : on écrit le « Connu via » (`comment_connu`) de la fiche, le même
+// champ que la fiche projet — pas une seconde vérité. Mais les chantiers de
+// 2023 à 2025 viennent des listes saisies par Élodie (`bilan_details`), en
+// texte libre, et dix d'entre eux (des SCI surtout) n'ont aucune fiche dans le
+// CRM. Pour ceux-là seulement, la source va dans le réglage `sources_chantiers`
+// (`{ CLE_DU_CHANTIER: source }`). La fiche gagne toujours sur le réglage.
+//
+// ⚠ LE RAPPROCHEMENT CHANTIER → FICHE, du plus sûr au plus vague :
+//   1. un numéro de devis du chantier connu du CRM (`rgd_devis`) : son client,
+//      ⚠ SEULEMENT SI LA FICHE PORTE LE NOM DU CHANTIER. Les numéros des
+//      listes 2023-2025 ne désignent pas toujours le même devis dans le CRM :
+//      essayé le 03/12/2026, « SCI Dawei Immo » tombait sur Chambrin, « SCI
+//      Les Alizés » sur Dejean de la Bâtie, « Le Campion » sur Holgado ;
+//   2. le nom : fiche dont le nom de famille (ou l'organisation) est la clé du
+//      chantier (« DELONG », « BARDOCK-AVESNES » → BARDOCK) ; s'il y en a
+//      plusieurs, on garde celles dont le prénom figure dans le nom saisi
+//      (« SBARDELLA Pierre » ≠ « SBARDELLA Bernard »). Plusieurs fiches au même
+//      nom complet = la même personne en double : on écrit sur toutes.
+//   Ambigu après ça → aucune fiche, la source va dans le réglage.
 import { db } from './db.js';
 import { scope } from './scope.js';
-import { nomPersonne } from './rgd-objectifs.js';
+import { justifier } from './rgd-bilan.js';
 
-const annules = () => {
-  const r = db.t('rgd_reglages').find(x => x.cle === 'chantiers_annules');
-  try { return new Set((JSON.parse(r?.valeur || '[]') || []).map(String)); } catch { return new Set(); }
-};
+const CLE_REGLAGE = 'sources_chantiers';
+
+const norm = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toUpperCase().replace(/^SCI\s+/, '').replace(/[^A-Z0-9-]+/g, ' ').trim();
 
 const cleDe = (x) => (x.contact_id ? 'c:' + x.contact_id : x.organisation_id ? 'o:' + x.organisation_id : null);
-const memeCle = (x, cle) => cleDe(x) === cle;
 
 export const sourceDite = (x) => String(x?.comment_connu || '').trim()
   || (x?.apporteur_id ? 'Partenaire / apporteur' : '')
   || (x?.source === 'meta_ads' ? 'Meta Ads' : '');
 
-/**
- * Les clients signés, un par personne : `[{ cle, client, fiche, demande,
- * source, signeLe, montant, nbDevis }]`, du plus récent au plus ancien.
- * `source` vaut '' quand rien ne la dit.
- */
-export function clientsSignes() {
-  if (!scope.canRgd) return [];
-  const off = annules();
-  const fiches = scope.rgd('rgd_clients');
-  const demandes = scope.rgd('rgd_demandes');
-  const parCle = new Map();
-  for (const d of scope.rgd('rgd_devis').filter(d => d.date_signature && d.statut !== 'refuse'
-    && !off.has(String(d.numero)))) {
-    const cle = cleDe(d);
-    if (!cle) continue;
-    const l = parCle.get(cle) || { cle, client: nomPersonne(d), signeLe: '', montant: 0, nbDevis: 0 };
-    l.montant += Number(d.montant_ht) || 0;
-    l.nbDevis += 1;
-    const s = String(d.date_signature).slice(0, 10);
-    if (s > l.signeLe) l.signeLe = s;
-    parCle.set(cle, l);
+function reglage() {
+  const brut = db.t('rgd_reglages').find(r => r.cle === CLE_REGLAGE)?.valeur;
+  if (!brut) return {};
+  try { return (typeof brut === 'string' ? JSON.parse(brut) : brut) || {}; } catch { return {}; }
+}
+
+/** Les fiches (et la demande) d'un chantier du bilan. */
+function rattacher(g, fiches, demandes, devisParNumero, identite) {
+  const cle = norm(g.cle);
+  const base = cle.split('-')[0];
+  const client = norm(g.client);
+  // Le nom de la fiche se retrouve-t-il dans le chantier ? Premier mot du nom
+  // de famille (« BOTTINO » de « BOTTINO VIZZOTTO STEFANI ») dans la clé ou le
+  // nom saisi.
+  // ⚠ N'IMPORTE QUEL MOT DE TROIS LETTRES OU PLUS, prénom compris : la fiche
+  // « SCI Drama » est saisie prénom « Drama », nom « SCI ».
+  const dans = ` ${cle} ${client} `.replace(/-/g, ' ');
+  const nomPorte = (nom) => String(nom || '').split(' ')
+    .some(m => m.length >= 3 && m !== 'SCI' && dans.includes(` ${m} `));
+  const porteLeNom = (f) => nomPorte(`${identite.get(f.id)?.prenom || ''} ${identite.get(f.id)?.nom || ''}`);
+  // Une demande n'est pas dans `identite` : son nom se lit sur son contact.
+  const demandePorteLeNom = (d) => {
+    const c = d.contact_id && db.byId('contacts', d.contact_id);
+    const o = d.organisation_id && db.byId('organisations', d.organisation_id);
+    return nomPorte(norm(c?.last_name || o?.name || o?.raison_sociale));
+  };
+  // 1. par un numéro de devis que le CRM connaît
+  for (const n of g.devis) {
+    const d = devisParNumero.get(n);
+    const k = d && cleDe(d);
+    if (!k) continue;
+    const f = fiches.filter(x => cleDe(x) === k && porteLeNom(x));
+    const dm = demandes.find(x => cleDe(x) === k && demandePorteLeNom(x)) || null;
+    if (f.length || dm) return { fiches: f, demande: f.length ? null : dm };
   }
-  return [...parCle.values()].map(l => {
-    const fiche = fiches.find(f => memeCle(f, l.cle)) || null;
-    const demande = demandes.find(d => memeCle(d, l.cle)) || null;
-    return { ...l, fiche, demande, source: sourceDite(fiche) || sourceDite(demande) };
-  }).sort((a, b) => b.signeLe.localeCompare(a.signeLe));
+  // 2. par le nom
+  let cands = fiches.filter(f => {
+    const nom = identite.get(f.id)?.nom;
+    // « LE VAN » saisi « LEVAN » dans la liste : on compare aussi sans espaces.
+    return nom && (nom === cle || nom === base || cle.startsWith(nom + ' ')
+      || nom.replace(/ /g, '') === base.replace(/ /g, ''));
+  });
+  if (cands.length > 1) {
+    const avecPrenom = cands.filter(f => {
+      const p = identite.get(f.id)?.prenom;
+      return p && (' ' + client + ' ').includes(' ' + p + ' ');
+    });
+    if (avecPrenom.length) cands = avecPrenom;
+    const complets = new Set(cands.map(f => identite.get(f.id)?.complet));
+    if (complets.size > 1) cands = [];
+  }
+  return { fiches: cands, demande: null };
 }
 
 /**
- * Écrit le « Connu via » d'un client signé : sur sa fiche s'il en a une, sinon
- * sur sa demande. Rend `{ ok, motif? }`.
+ * Les chantiers du bilan commercial depuis la création, un par ligne :
+ * `[{ cle, client, chantier, signeLe, montant, nbDevis, fiches, fiche,
+ * demande, source }]`, du plus récent au plus ancien. `source` vaut '' quand
+ * rien ne la dit.
+ */
+export function clientsSignes() {
+  if (!scope.canRgd) return [];
+  const j = justifier('total', 'chantiers');
+  const groupes = j?.groupes || [];
+  const fiches = scope.rgd('rgd_clients');
+  const demandes = scope.rgd('rgd_demandes');
+  const devisParNumero = new Map(scope.rgd('rgd_devis').filter(d => d.numero).map(d => [d.numero, d]));
+  const identite = new Map(fiches.map(f => {
+    const c = f.contact_id && db.byId('contacts', f.contact_id);
+    const o = f.organisation_id && db.byId('organisations', f.organisation_id);
+    const nom = norm(c?.last_name || o?.name || o?.raison_sociale);
+    const prenom = norm(c?.first_name);
+    return [f.id, { nom, prenom, complet: `${nom}|${prenom}` }];
+  }));
+  const regl = reglage();
+  return groupes.map(g => {
+    const { fiches: fs, demande } = rattacher(g, fiches, demandes, devisParNumero, identite);
+    const source = fs.map(sourceDite).find(Boolean) || sourceDite(demande) || String(regl[g.cle] || '').trim();
+    return { cle: g.cle, client: g.client || g.cle, chantier: g.chantier || '', signeLe: g.derniere || '',
+      montant: g.montant, nbDevis: g.devis.length, fiches: fs, fiche: fs[0] || null, demande, source };
+  }).sort((a, b) => String(b.signeLe).localeCompare(String(a.signeLe)));
+}
+
+/**
+ * Écrit la source d'un chantier : sur ses fiches s'il en a, sinon sur sa
+ * demande, sinon dans le réglage `sources_chantiers`. Rend `{ ok, motif? }`.
  */
 export async function enregistrerSource(l, valeur) {
   const v = String(valeur || '').trim() || null;
   try {
-    if (l.fiche) await db.update('rgd_clients', l.fiche.id, { comment_connu: v });
-    else if (l.demande) await db.update('rgd_demandes', l.demande.id, { comment_connu: v });
-    else return { ok: false, motif: 'ce client n’a ni fiche ni demande dans le CRM' };
+    if (l.fiches?.length) {
+      for (const f of l.fiches) await db.update('rgd_clients', f.id, { comment_connu: v });
+    } else if (l.demande) {
+      await db.update('rgd_demandes', l.demande.id, { comment_connu: v });
+    } else {
+      // ⚠ RELIRE AVANT D'ÉCRIRE : le réglage est une seule ligne pour tous les
+      // chantiers, et deux personnes qui complètent en même temps s'écraseraient
+      // si chacune repartait de sa copie en mémoire.
+      await db.recharger('rgd_reglages');
+      const m = reglage();
+      if (v) m[l.cle] = v; else delete m[l.cle];
+      const valeurJson = JSON.stringify(m);
+      const existe = db.t('rgd_reglages').some(r => r.cle === CLE_REGLAGE);
+      if (existe) await db.update('rgd_reglages', CLE_REGLAGE, { valeur: valeurJson });
+      else await db.insert('rgd_reglages', { cle: CLE_REGLAGE, valeur: valeurJson });
+      await db.recharger('rgd_reglages');
+    }
     return { ok: true };
   } catch (e) { return { ok: false, motif: String(e?.message || e) }; }
 }

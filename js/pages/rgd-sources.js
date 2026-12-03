@@ -35,6 +35,8 @@ const couleurSource = (s) => !s ? '#CBD5E1' : COULEURS[s] || '#94A3B8';
  * ⚠ CLIENTS SIGNÉS SEULEMENT, ceux qui ont un devis signé dans le CRM : les 49
  * fiches « client » importées le 21/09 sans aucun devis n'y sont pas, c'est
  * voulu (Élodie : « les clients signés qui ont généré un chiffre d'affaires »).
+ * ⚠ DEPUIS LE 03/12/2026 (après-midi), CE SONT LES CHANTIERS DU BILAN
+ * COMMERCIAL DEPUIS LA CRÉATION : voir l'en-tête de js/data/rgd-sources.js.
  */
 export function carteSources({ lien = false } = {}) {
   const tous = clientsSignes();
@@ -46,8 +48,8 @@ export function carteSources({ lien = false } = {}) {
   const parSource = new Map();
   for (const l of tous) {
     const k = l.source || '';
-    const g = parSource.get(k) || { source: k, clients: 0, montant: 0 };
-    g.clients += 1; g.montant += l.montant;
+    const g = parSource.get(k) || { source: k, chantiers: 0, montant: 0 };
+    g.chantiers += 1; g.montant += l.montant;
     parSource.set(k, g);
   }
   const total = tous.reduce((t, l) => t + l.montant, 0);
@@ -58,7 +60,7 @@ export function carteSources({ lien = false } = {}) {
     <section class="card"${lien ? '' : ' style="margin-bottom:14px"'}>
       <div class="card-head"><h2>Chiffre signé par source</h2>
         <span class="grow"></span>
-        <span class="muted small">${esc(eur(total))} HT · ${tous.length} client${tous.length > 1 ? 's' : ''}</span>
+        <span class="muted small">${esc(eur(total))} HT · ${tous.length} chantier${tous.length > 1 ? 's' : ''}</span>
         ${lien ? `<a class="btn ghost sm" href="#/rgd/sources" style="margin-left:10px">${parSource.has('') ? 'Compléter les sources' : 'Voir le détail'} →</a>` : ''}</div>
       <div role="img" aria-label="Répartition du chiffre signé par source"
         style="display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--line);gap:2px">
@@ -69,7 +71,7 @@ export function carteSources({ lien = false } = {}) {
         ${groupes.map(g => `<li style="display:flex;align-items:baseline;gap:8px;font-size:13px">
           <span style="flex:none;width:10px;height:10px;border-radius:3px;background:${couleurSource(g.source)};align-self:center"></span>
           <span style="flex:1;min-width:0">${g.source ? esc(g.source) : '<span class="muted">Source inconnue</span>'}
-            <span class="muted"> · ${g.clients} client${g.clients > 1 ? 's' : ''}</span></span>
+            <span class="muted"> · ${g.chantiers} chantier${g.chantiers > 1 ? 's' : ''}</span></span>
           <b style="white-space:nowrap">${esc(eur(g.montant))}</b>
           <span class="muted" style="width:36px;text-align:right">${pct(g.montant)} %</span></li>`).join('')}
       </ul>
@@ -121,7 +123,7 @@ export function carteToileSources() {
     <polygon points="${parB.map((b, i) => pt(i, b[cle]).map(f).join(',')).join(' ')}"
       fill="${coul}" fill-opacity=".16" stroke="${coul}" stroke-width="2" stroke-linejoin="round"/>
     ${parB.map((b, i) => b[cle] > 0 ? `<circle cx="${f(pt(i, b[cle])[0])}" cy="${f(pt(i, b[cle])[1])}" r="3.5" fill="${coul}">
-      <title>${esc(b.court)} · ${nom} : ${Math.round(b[cle])} %${cle === 'pCa' ? ` (${esc(eur(b.ca))})` : ` (${b.n} client${b.n > 1 ? 's' : ''})`}</title></circle>` : '').join('')}` : '';
+      <title>${esc(b.court)} · ${nom} : ${Math.round(b[cle])} %${cle === 'pCa' ? ` (${esc(eur(b.ca))})` : ` (${b.n} chantier${b.n > 1 ? 's' : ''})`}</title></circle>` : '').join('')}` : '';
   const etiquette = (b, i) => {
     const [x, y] = pt(i, max * 1.16);
     const c = Math.cos(ang(i));
@@ -131,15 +133,15 @@ export function carteToileSources() {
   };
   return `
     <section class="card rgd-toile">
-      <div class="card-head"><h2>D’où viennent les clients</h2>
+      <div class="card-head"><h2>D’où viennent les chantiers</h2>
         <span class="grow"></span>
         <a class="btn ghost sm" href="#/rgd/sources">${inconnus.length ? 'Compléter' : 'Détail'} →</a></div>
       <svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;max-width:440px;height:auto;display:block;margin:0 auto;overflow:visible"
-        aria-label="Part du chiffre signé et des clients par source">
+        aria-label="Part du chiffre signé et des chantiers par source">
         ${[.25, .5, .75, 1].map(fr => `<polygon points="${anneau(fr)}" fill="none" stroke="var(--line)" stroke-width="1"/>`).join('')}
         ${branches.map((_, i) => { const [x, y] = pt(i, max); return `<line x1="${cx}" y1="${cy}" x2="${f(x)}" y2="${f(y)}" stroke="var(--line)" stroke-width="1"/>`; }).join('')}
         <text x="${cx + 3}" y="${f(cy - R - 3)}" style="font-size:9px;fill:var(--muted)">${max} %</text>
-        ${forme('pCli', C_CLI, 'clients')}
+        ${forme('pCli', C_CLI, 'chantiers')}
         ${forme('pCa', C_CA, 'chiffre signé')}
         ${parB.map(etiquette).join('')}
         ${connus.length ? '' : `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle"
@@ -147,10 +149,10 @@ export function carteToileSources() {
       </svg>
       <div style="display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center;font-size:12.5px;margin-top:4px">
         <span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:${C_CA};vertical-align:middle;margin-right:6px"></i>Chiffre signé · ${esc(eur(caTot))}</span>
-        <span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:${C_CLI};vertical-align:middle;margin-right:6px"></i>Clients · ${connus.length}</span>
+        <span><i style="display:inline-block;width:14px;height:3px;border-radius:2px;background:${C_CLI};vertical-align:middle;margin-right:6px"></i>Chantiers · ${connus.length}</span>
       </div>
       ${inconnus.length ? `<p class="small muted" style="margin:10px 0 0;text-align:center">
-        ${inconnus.length} client${inconnus.length > 1 ? 's' : ''} signé${inconnus.length > 1 ? 's' : ''} sur ${tous.length}
+        ${inconnus.length} chantier${inconnus.length > 1 ? 's' : ''} sur ${tous.length}
         (${esc(eur(inconnus.reduce((t, l) => t + l.montant, 0)))}) sans source : hors toile tant qu’elle n’est pas renseignée.</p>` : ''}
     </section>`;
 }
@@ -182,28 +184,30 @@ export const rgdSourcesPage = {
         <p style="margin:0 0 12px"><a href="#/rgd/clients" class="btn ghost sm">‹ Retour à Clients &amp; prospects</a></p>
         ${carteSources()}
         <section class="card">
-          <div class="card-head"><h2>Clients signés sans source</h2>
+          <div class="card-head"><h2>Chantiers sans source</h2>
             <span class="muted small">${restants.length
-              ? `${restants.length} à compléter sur ${tous.length} client${tous.length > 1 ? 's' : ''} signé${tous.length > 1 ? 's' : ''}`
-              : `tout est complété · ${tous.length} client${tous.length > 1 ? 's' : ''} signé${tous.length > 1 ? 's' : ''}`}</span></div>
-          <p class="small muted" style="margin:0 0 10px">Choisissez comment chaque client vous a connus.
-            C’est le même champ « Connu via » que dans la fiche projet. Une fois les sources complétées,
+              ? `${restants.length} à compléter sur ${tous.length} chantier${tous.length > 1 ? 's' : ''}`
+              : `tout est complété · ${tous.length} chantier${tous.length > 1 ? 's' : ''}`}</span></div>
+          <p class="small muted" style="margin:0 0 10px">Les chantiers du bilan commercial, depuis la création.
+            Choisissez comment chaque client vous a connus : c’est le même champ « Connu via » que dans
+            la fiche projet. Un chantier sans fiche dans le CRM (« sans fiche ») garde sa source ici. Une fois les sources complétées,
             on pourra mesurer ce que rapporte chaque source : Meta, le site, les apporteurs, les recommandations.</p>
           ${lignes.length ? `<table class="tbl-fiches" style="width:100%">
-            <thead><tr><th>Client</th><th>Dernière signature</th><th>Devis signés</th>
+            <thead><tr><th>Client · chantier</th><th>Dernière signature</th><th>Devis signés</th>
               <th style="text-align:right">Montant HT</th><th>Connu via</th></tr></thead>
             <tbody>${lignes.map((l, i) => `<tr${l.source ? ' style="background:rgba(34,197,94,.08)"' : ''}>
               <td class="tbl-titre">${l.fiche ? `<button type="button" class="lien" data-ouvrir="${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>`
-                : `<b>${esc(l.client)}</b>`}</td>
+                : `<b>${esc(l.client)}</b> <span class="small muted">· sans fiche</span>`}
+                ${l.chantier ? `<div class="small muted">${esc(l.chantier)}</div>` : ''}</td>
               <td><span>${esc(fmtDate(l.signeLe))}</span></td>
               <td><span>${l.nbDevis}</span></td>
               <td style="text-align:right;white-space:nowrap"><b>${esc(eur(l.montant))}</b></td>
               <td><select data-source="${i}" aria-label="Connu via" style="max-width:240px">${options(l.source)}</select>
                 ${l.source ? '<span class="small" style="color:#16A34A;margin-left:6px">✓ enregistré</span>' : ''}</td>
             </tr>`).join('')}</tbody>
-          </table>` : '<div class="empty">Tous les clients signés ont une source.</div>'}
+          </table>` : '<div class="empty">Tous les chantiers ont une source.</div>'}
           ${connus.length ? `<p class="small muted" style="margin:10px 0 0">${connus.length} autre${connus.length > 1 ? 's' : ''}
-            client${connus.length > 1 ? 's' : ''} signé${connus.length > 1 ? 's' : ''} avai${connus.length > 1 ? 'ent' : 't'} déjà sa source.</p>` : ''}
+            chantier${connus.length > 1 ? 's' : ''} avai${connus.length > 1 ? 'ent' : 't'} déjà sa source.</p>` : ''}
         </section>`;
       root.innerHTML = cadre('#/rgd/clients', 'Sources', corps);
       root.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => {

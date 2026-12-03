@@ -553,8 +553,11 @@ function notesDeProvenance(lignes, notes) {
 function parChantier(lignes) {
   const g = new Map();
   for (const l of lignes) {
-    const x = g.get(l.cle) || { client: l.client, chantier: l.chantier, devis: [], montant: 0 };
+    // `cle` et `derniere` (03/12/2026) servent l'écran Sources, qui reprend
+    // ces chantiers un par un ; la fenêtre du bilan ne les lit pas.
+    const x = g.get(l.cle) || { cle: l.cle, client: l.client, chantier: l.chantier, devis: [], montant: 0, derniere: '' };
     x.devis.push(l.numero); x.montant += l.montant;
+    if (l.date && String(l.date) > x.derniere) x.derniere = String(l.date).slice(0, 10);
     if (!x.chantier && l.chantier) x.chantier = l.chantier;
     g.set(l.cle, x);
   }
