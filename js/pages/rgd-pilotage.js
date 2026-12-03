@@ -44,6 +44,7 @@ import { etapesRgd, ETAPES_HORS_CYCLE } from '../data/rgd-etapes.js';
 import { objectifsMensuels, moisObjectifs, tauxPeriode, taux, detailMoisObjectif } from '../data/rgd-objectifs.js';
 import { encadreCaOuvrier } from './rgd-ca-ouvrier.js';
 import { carteBilan } from './rgd-bilan.js';
+import { carteSources } from './rgd-sources.js';
 // ⚠ LE BANDEAU « À REPRENDRE » VIT SUR CET ÉCRAN, et pas sur la fiche : c'est
 // celui qu'on ouvre en arrivant, et le propre d'une intervention interrompue
 // est qu'on ne sait plus chez QUI on en était.
@@ -1057,6 +1058,11 @@ ${/* ⚠ `new Date()` EXPLICITE, PAS `aujourdhui` : sur cet écran `aujourdhui`
       Date fait tomber la vue d'ensemble entière en « Écran en échec ». Piège
       signalé par la session qui travaille sur le bilan, le 10/11/2026. */ ''}
 ${carteBilan(new Date(), alerteSync)}
+
+${/* D'où viennent les clients signés (03/12/2026, Élodie : « le graphique je
+      le trouve caché dans le CRM »). Sous le bilan : ce que l'année a produit,
+      puis par où c'est arrivé. */ ''}
+${carteSources({ lien: true })}
 
         ${docsSt.length || leads.length ? `<div class="pil-alertes">
           ${leads.length ? `<a class="pil-alerte" href="#/rgd/clients">

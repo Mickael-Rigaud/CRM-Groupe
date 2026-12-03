@@ -28,8 +28,58 @@ const COULEURS = {
 };
 const couleurSource = (s) => !s ? '#CBD5E1' : COULEURS[s] || '#94A3B8';
 
+/**
+ * La carte « Chiffre signé par source » : sur l'écran Sources, et sur la Vue
+ * d'ensemble RGD (03/12/2026, Élodie : « le graphique je le trouve caché dans
+ * le CRM »), où `lien` ajoute le bouton qui mène à l'écran pour compléter.
+ * ⚠ CLIENTS SIGNÉS SEULEMENT, ceux qui ont un devis signé dans le CRM : les 49
+ * fiches « client » importées le 21/09 sans aucun devis n'y sont pas, c'est
+ * voulu (Élodie : « les clients signés qui ont généré un chiffre d'affaires »).
+ */
+export function carteSources({ lien = false } = {}) {
+  const tous = clientsSignes();
+  // ⚠ LA RÉPARTITION SE LIT SUR TOUS LES CLIENTS SIGNÉS, PAS SUR LA LISTE À
+  // COMPLÉTER (03/12/2026, Élodie : « ce tableau une fois complété ça peut
+  // donner lieu à un graphique sympa ? »). La part grise « source
+  // inconnue » est celle qui reste à remplir : elle rétrécit à chaque menu
+  // choisi plus bas, le graphique se redessine avec la ligne.
+  const parSource = new Map();
+  for (const l of tous) {
+    const k = l.source || '';
+    const g = parSource.get(k) || { source: k, clients: 0, montant: 0 };
+    g.clients += 1; g.montant += l.montant;
+    parSource.set(k, g);
+  }
+  const total = tous.reduce((t, l) => t + l.montant, 0);
+  const groupes = [...parSource.values()].sort((a, b) =>
+    (a.source ? 0 : 1) - (b.source ? 0 : 1) || b.montant - a.montant);
+  const pct = (m) => total ? Math.round(m / total * 100) : 0;
+  return tous.length ? `
+    <section class="card"${lien ? '' : ' style="margin-bottom:14px"'}>
+      <div class="card-head"><h2>Chiffre signé par source</h2>
+        <span class="grow"></span>
+        <span class="muted small">${esc(eur(total))} HT · ${tous.length} client${tous.length > 1 ? 's' : ''}</span>
+        ${lien ? `<a class="btn ghost sm" href="#/rgd/sources" style="margin-left:10px">${parSource.has('') ? 'Compléter les sources' : 'Voir le détail'} →</a>` : ''}</div>
+      <div role="img" aria-label="Répartition du chiffre signé par source"
+        style="display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--line);gap:2px">
+        ${groupes.filter(g => g.montant > 0).map(g => `<i title="${esc(g.source || 'Source inconnue')} · ${esc(eur(g.montant))}"
+          style="display:block;flex:${g.montant} 1 0;min-width:4px;background:${couleurSource(g.source)}"></i>`).join('')}
+      </div>
+      <ul style="list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:6px 18px">
+        ${groupes.map(g => `<li style="display:flex;align-items:baseline;gap:8px;font-size:13px">
+          <span style="flex:none;width:10px;height:10px;border-radius:3px;background:${couleurSource(g.source)};align-self:center"></span>
+          <span style="flex:1;min-width:0">${g.source ? esc(g.source) : '<span class="muted">Source inconnue</span>'}
+            <span class="muted"> · ${g.clients} client${g.clients > 1 ? 's' : ''}</span></span>
+          <b style="white-space:nowrap">${esc(eur(g.montant))}</b>
+          <span class="muted" style="width:36px;text-align:right">${pct(g.montant)} %</span></li>`).join('')}
+      </ul>
+      ${parSource.has('') ? `<p class="small muted" style="margin:10px 0 0">Provisoire : la part grise se réduit
+        à mesure que les sources sont complétées${lien ? ' dans l’écran Sources' : ' ci-dessous'}.</p>` : ''}
+    </section>` : '';
+}
+
 export const rgdSourcesPage = {
-  title: () => 'RGD Renova — Sources à compléter',
+  title: () => 'RGD Renova — Sources',
   render(root) {
     if (guard(root)) return {};
     const coquille = poserEspace(root);
@@ -48,48 +98,12 @@ export const rgdSourcesPage = {
         return `<option value="">— Choisir —</option>${liste.map(o =>
           `<option value="${esc(o)}"${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
       };
-      // ⚠ LA RÉPARTITION SE LIT SUR TOUS LES CLIENTS SIGNÉS, PAS SUR LA LISTE À
-      // COMPLÉTER (03/12/2026, Élodie : « ce tableau une fois complété ça peut
-      // donner lieu à un graphique sympa ? »). La part grise « source
-      // inconnue » est celle qui reste à remplir : elle rétrécit à chaque menu
-      // choisi plus bas, le graphique se redessine avec la ligne.
-      const parSource = new Map();
-      for (const l of tous) {
-        const k = l.source || '';
-        const g = parSource.get(k) || { source: k, clients: 0, montant: 0 };
-        g.clients += 1; g.montant += l.montant;
-        parSource.set(k, g);
-      }
-      const total = tous.reduce((t, l) => t + l.montant, 0);
-      const groupes = [...parSource.values()].sort((a, b) =>
-        (a.source ? 0 : 1) - (b.source ? 0 : 1) || b.montant - a.montant);
-      const pct = (m) => total ? Math.round(m / total * 100) : 0;
-      const graphique = tous.length ? `
-        <section class="card" style="margin-bottom:14px">
-          <div class="card-head"><h2>Chiffre signé par source</h2>
-            <span class="muted small">${esc(eur(total))} HT · ${tous.length} client${tous.length > 1 ? 's' : ''}</span></div>
-          <div role="img" aria-label="Répartition du chiffre signé par source"
-            style="display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--line);gap:2px">
-            ${groupes.filter(g => g.montant > 0).map(g => `<i title="${esc(g.source || 'Source inconnue')} · ${esc(eur(g.montant))}"
-              style="display:block;flex:${g.montant} 1 0;min-width:4px;background:${couleurSource(g.source)}"></i>`).join('')}
-          </div>
-          <ul style="list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(310px,100%),1fr));gap:6px 18px">
-            ${groupes.map(g => `<li style="display:flex;align-items:baseline;gap:8px;font-size:13px">
-              <span style="flex:none;width:10px;height:10px;border-radius:3px;background:${couleurSource(g.source)};align-self:center"></span>
-              <span style="flex:1;min-width:0">${g.source ? esc(g.source) : '<span class="muted">Source inconnue</span>'}
-                <span class="muted"> · ${g.clients} client${g.clients > 1 ? 's' : ''}</span></span>
-              <b style="white-space:nowrap">${esc(eur(g.montant))}</b>
-              <span class="muted" style="width:36px;text-align:right">${pct(g.montant)} %</span></li>`).join('')}
-          </ul>
-          ${restants.length ? `<p class="small muted" style="margin:10px 0 0">Provisoire : la part grise se réduit
-            à mesure que les sources sont complétées ci-dessous.</p>` : ''}
-        </section>` : '';
       const corps = `
         ${/* Le chemin du retour (03/12/2026, Élodie) : l'écran n'est pas dans le
               menu, on y arrive depuis Clients & prospects et il faut pouvoir y
               revenir sans la flèche du navigateur. */ ''}
         <p style="margin:0 0 12px"><a href="#/rgd/clients" class="btn ghost sm">‹ Retour à Clients &amp; prospects</a></p>
-        ${graphique}
+        ${carteSources()}
         <section class="card">
           <div class="card-head"><h2>Clients signés sans source</h2>
             <span class="muted small">${restants.length
@@ -114,7 +128,7 @@ export const rgdSourcesPage = {
           ${connus.length ? `<p class="small muted" style="margin:10px 0 0">${connus.length} autre${connus.length > 1 ? 's' : ''}
             client${connus.length > 1 ? 's' : ''} signé${connus.length > 1 ? 's' : ''} avai${connus.length > 1 ? 'ent' : 't'} déjà sa source.</p>` : ''}
         </section>`;
-      root.innerHTML = cadre('#/rgd/clients', 'Sources à compléter', corps);
+      root.innerHTML = cadre('#/rgd/clients', 'Sources', corps);
       root.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => {
         const l = lignes[Number(b.dataset.ouvrir)];
         if (l?.fiche) ouvrirFicheDuClient(l.fiche, draw);
