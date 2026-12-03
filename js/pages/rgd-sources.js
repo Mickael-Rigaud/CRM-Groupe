@@ -23,6 +23,8 @@
 // s'est trompé et que l'on veut changer la source d'un chantier ») : tous les
 // chantiers qui ont une source, rangés par source, chacun avec « Changer »
 // qui déplie la même liste.
+// ⚠ LE RÉCAPITULATIF A DISPARU LE SOIR MÊME : chaque barre de « Chiffre signé
+// par source » se déplie sur ses chantiers, avec le même « Changer ».
 import { scope } from '../data/scope.js';
 import { esc, eur, fmtDate, toast } from '../ui.js';
 import { poserEspace } from './espace.js';
@@ -120,6 +122,7 @@ const C_CA = '#EA580C', C_CLI = '#2563EB';
 // `sources_ajoutees`, voir js/data/rgd-sources.js), après les sources de base.
 // Une ancienne valeur « Autre » reste visible et sélectionnée sur sa ligne.
 const AUTRE = '__autre';
+const INCONNUE = '__inconnue';
 const choixSources = (val) => {
   const l = [...BRANCHES, ...sourcesAjoutees().filter(a => !BRANCHES.some(([k]) => k === a)).map(a => [a, a])];
   return val && !l.some(([k]) => k === val) ? [...l, [val, val]] : l;
@@ -318,7 +321,9 @@ export const rgdSourcesPage = {
     // Les clés des chantiers sans source À L'OUVERTURE : ce sont elles qu'on
     // travaille, même une fois renseignées.
     // `saisie` : la ligne dont la liste a laissé place au champ « Autre ».
-    const state = { aFaire: null, edite: null, premier: true, saisie: null };
+    // `ouverte` : la barre de « Chiffre signé par source » dépliée (la source,
+    // ou INCONNUE pour la part grise).
+    const state = { aFaire: null, edite: null, premier: true, saisie: null, ouverte: null };
 
     const draw = () => {
       const tous = clientsSignes();
@@ -407,13 +412,36 @@ export const rgdSourcesPage = {
             <span class="tb-sous" style="text-align:center">${recap.length} sur ${pluriel(tous.length, 'chantier')}</span>
           </section>
 
-          <section class="card tb-x7">
-            <div class="card-head"><h2>Chiffre signé par source</h2></div>
-            <div class="tb-etapes">${barres.map(b => `<div class="tb-et">
+          ${/* ⚠ CHAQUE BARRE SE DÉPLIE SUR SES CHANTIERS (03/12/2026, Élodie : « je
+                voudrais pouvoir cliquer sur chaque source pour avoir le détail de
+                chaque chantier et donc supprimer le récapitulatif par source »).
+                Le récapitulatif est parti ; son « Changer » vit ici, sous la barre.
+                Une seule barre ouverte à la fois. */ ''}
+          <section class="card tb-x7 src-calme">
+            <div class="card-head"><h2>Chiffre signé par source</h2>
+              <span class="grow"></span><span class="muted small">Cliquer une source pour voir ses chantiers</span></div>
+            <div class="tb-etapes">${barres.map(b => {
+              const cle = b.o || INCONNUE;
+              const ouvert = state.ouverte === cle;
+              return `<div class="tb-et src-barre${ouvert ? ' ouvert' : ''}" style="--c:${couleurSource(b.o)}">
+              <button type="button" class="src-barre-bouton" data-barre="${esc(cle)}" aria-expanded="${ouvert}">
               <div class="h"><b><i class="src-point" style="--c:${couleurSource(b.o)}"></i>${esc(b.o ? b.o : b.court)}</b>
-                <span>${pluriel(b.lignes.length, 'chantier')}</span><em>${esc(eur(b.montant))}</em></div>
+                <span>${pluriel(b.lignes.length, 'chantier')}</span><em>${esc(eur(b.montant))}</em><i class="src-chevron"></i></div>
               <div class="tb-piste"><i ${larg(b.montant / maxBarre * 100)};background:${b.o ? `linear-gradient(90deg, ${couleurSource(b.o)}, color-mix(in srgb, ${couleurSource(b.o)} 55%, #fff))` : 'repeating-linear-gradient(135deg,#CBD5E1 0 6px,#E2E8F0 6px 12px)'}"></i></div>
-            </div>`).join('')}</div>
+              </button>
+              ${ouvert ? `<div class="src-detail">${[...b.lignes].sort((p, q) => q.montant - p.montant).map(l => {
+                const liste = b.o ? 'r' : 'u';
+                const i = (b.o ? recap : restants).indexOf(l);
+                const edit = state.edite === l.cle || !b.o;
+                return `<div class="src-ligne${state.edite === l.cle ? ' ouvert' : ''}">
+                  <div class="src-qui">${l.fiche ? `<button type="button" class="lien" data-fiche="${liste}:${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>` : `<b>${esc(l.client)}</b>`}
+                    <span>${esc([l.chantier, fmtDate(l.signeLe)].filter(Boolean).join(' · '))}${l.enCours ? ' <span class="src-etat">en cours</span>' : ''}${l.nonSigne ? ' <span class="src-etat gris">devis non signé</span>' : ''}</span></div>
+                  <span class="src-montant">${esc(eur(l.montant))}</span>
+                  ${b.o ? `<button type="button" class="src-changer" data-changer="${esc(l.cle)}">${state.edite === l.cle ? 'Fermer' : 'Changer'}</button>` : ''}
+                </div>${edit ? `<div class="src-ligne-choix">${pastilles(l, liste + ':' + i)}</div>` : ''}`;
+              }).join('')}</div>` : ''}
+            </div>`;
+            }).join('')}</div>
           </section>
           ${carteToileSources({ lien: false, classe: 'tb-x5' })}
 
@@ -448,27 +476,6 @@ export const rgdSourcesPage = {
               </div>`).join('')}</div>
           </section>` : ''}
 
-          ${groupesRecap.length ? `<section class="card tb-x12 src-calme">
-            <div class="card-head"><h2>Récapitulatif par source</h2>
-              <span class="grow"></span>
-              <span class="muted small">« Changer » pour corriger une source</span></div>
-            <div class="src-recap">${groupesRecap.map(g => `<div class="src-groupe" style="--c:${couleurSource(g.o)}">
-              <div class="src-groupe-tete">
-                <span class="lb">${esc(g.o)}</span>
-                <b>${esc(eur(g.montant))}</b>
-                <span>${pluriel(g.lignes.length, 'chantier')} · ${caConnu ? Math.round(g.montant / caConnu * 100) : 0} % du chiffre sourcé</span>
-              </div>
-              ${g.lignes.map(l => {
-                const i = recap.indexOf(l);
-                const ouvert = state.edite === l.cle;
-                return `<div class="src-ligne${ouvert ? ' ouvert' : ''}">
-                  <div class="src-qui"><b>${esc(l.client)}</b>${l.chantier ? `<span>${esc(l.chantier)}</span>` : ''}</div>
-                  <span class="src-montant">${esc(eur(l.montant))}</span>
-                  <button type="button" class="src-changer" data-changer="${esc(l.cle)}">${ouvert ? 'Fermer' : 'Changer'}</button>
-                </div>${ouvert ? `<div class="src-ligne-choix">${pastilles(l, 'r:' + i)}</div>` : ''}`;
-              }).join('')}
-            </div>`).join('')}</div>
-          </section>` : ''}
         </div>
         <style>
           .src-hero { margin-bottom: 18px; }
@@ -554,6 +561,17 @@ export const rgdSourcesPage = {
           .src-ok:disabled { opacity: .5; cursor: wait; }
           .src-annule { border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; cursor: pointer; }
 
+          /* Une barre cliquable, qui se déplie sur ses chantiers. */
+          .src-barre-bouton { all: unset; display: block; width: 100%; box-sizing: border-box; cursor: pointer; border-radius: 12px;
+            padding: 6px 8px; margin: -6px -8px; width: calc(100% + 16px); transition: background .2s; }
+          .src-barre-bouton:hover { background: color-mix(in srgb, var(--c) 7%, transparent); }
+          .src-barre-bouton:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+          .src-chevron { flex: none; width: 8px; height: 8px; margin-left: 10px; border-right: 2px solid var(--muted-2);
+            border-bottom: 2px solid var(--muted-2); transform: rotate(45deg) translateY(-3px); transition: transform .25s; }
+          .src-barre.ouvert .src-chevron { transform: rotate(225deg) translate(-2px, -1px); }
+          .src-detail { margin: 10px 0 6px; border: 1px solid var(--line); border-radius: 16px; background: #fff; overflow: hidden;
+            animation: srcDeplie .3s ease; border-left: 3px solid var(--c); }
+          .src-ligne .src-qui > span { display: block; font-size: 11.5px; color: var(--muted); }
           .src-recap { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; align-items: start; }
           .src-groupe { border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid var(--line);
             box-shadow: 0 16px 34px -30px rgba(21,22,42,.6); }
@@ -594,13 +612,23 @@ export const rgdSourcesPage = {
         const l = lignes[Number(b.dataset.ouvrir)];
         if (l?.fiche) ouvrirFicheDuClient(l.fiche, draw);
       });
+      root.querySelectorAll('[data-barre]').forEach(b => b.onclick = () => {
+        state.ouverte = state.ouverte === b.dataset.barre ? null : b.dataset.barre;
+        state.edite = null; state.saisie = null;
+        draw();
+      });
+      root.querySelectorAll('[data-fiche]').forEach(b => b.onclick = () => {
+        const [liste, i] = b.dataset.fiche.split(':');
+        const l = ({ r: recap, u: restants })[liste]?.[Number(i)];
+        if (l?.fiche) ouvrirFicheDuClient(l.fiche, draw);
+      });
       root.querySelectorAll('[data-changer]').forEach(b => b.onclick = () => {
         state.edite = state.edite === b.dataset.changer ? null : b.dataset.changer;
         draw();
       });
       root.querySelectorAll('select[data-src]').forEach(b => b.onchange = async () => {
         const [liste, i] = b.dataset.src.split(':');
-        const l = (liste === 'a' ? lignes : recap)[Number(i)];
+        const l = ({ a: lignes, r: recap, u: restants })[liste]?.[Number(i)];
         if (!l) return;
         if (b.value === AUTRE) { state.saisie = liste + ':' + l.cle; draw(); return; }
         // « — Choisir — » efface la source.
@@ -621,7 +649,7 @@ export const rgdSourcesPage = {
         fm.onsubmit = async (e) => {
           e.preventDefault();
           const [liste, i] = fm.dataset.autre.split(':');
-          const l = (liste === 'a' ? lignes : recap)[Number(i)];
+          const l = ({ a: lignes, r: recap, u: restants })[liste]?.[Number(i)];
           if (!l || !champ.value.trim()) return;
           fm.querySelectorAll('input, button').forEach(x => { x.disabled = true; });
           const a = await ajouterSource(champ.value, BRANCHES.map(([k]) => k));
