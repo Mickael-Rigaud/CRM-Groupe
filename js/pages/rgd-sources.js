@@ -131,7 +131,11 @@ const choixSources = (val) => (val && !BRANCHES.some(([k]) => k === val) ? [...B
 // part pas, la toile est simplement là (règle du tableau de bord). Elle ne
 // joue QUE sur la Vue d'ensemble (`lien`) : l'écran Sources redessine la carte
 // à chaque source choisie et a sa propre entrée, une fois, à l'ouverture.
-export function carteToileSources({ lien = true } = {}) {
+// ⚠ `classe` POSE LA LARGEUR DANS LA GRILLE DE L'ÉCRAN SOURCES (`tb-x5`). Elle
+// s'y ajoutait par un remplacement de texte sur `class="card rgd-toile"` : le
+// jour où la carte a pris une classe de plus, le remplacement n'a plus rien
+// trouvé, et la toile s'est retrouvée dans une colonne de 120 px (03/12/2026).
+export function carteToileSources({ lien = true, classe = '' } = {}) {
   const tous = clientsSignes();
   if (!tous.length) return '';
   const connus = tous.filter(l => l.source);
@@ -173,7 +177,7 @@ export function carteToileSources({ lien = true } = {}) {
         style="font-size:10.5px;font-weight:800;fill:${C_CA}">${Math.round(b.pCa)} %</text>` : ''}`;
   };
   return `
-    <section class="card rgd-toile toile-vive${lien ? ' toile-anime' : ''}">
+    <section class="card rgd-toile toile-vive${lien ? ' toile-anime' : ''}${classe ? ' ' + classe : ''}">
       <div class="card-head"><h2>D’où viennent les chantiers</h2>
         <span class="grow"></span>
         ${lien ? `<a class="btn ghost sm" href="#/rgd/sources">${inconnus.length ? 'Compléter' : 'Détail'} →</a>` : ''}</div>
@@ -398,7 +402,7 @@ export const rgdSourcesPage = {
               <div class="tb-piste"><i ${larg(b.montant / maxBarre * 100)};background:${b.o ? `linear-gradient(90deg, ${couleurSource(b.o)}, color-mix(in srgb, ${couleurSource(b.o)} 55%, #fff))` : 'repeating-linear-gradient(135deg,#CBD5E1 0 6px,#E2E8F0 6px 12px)'}"></i></div>
             </div>`).join('')}</div>
           </section>
-          ${carteToileSources({ lien: false }).replace('class="card rgd-toile"', 'class="card rgd-toile tb-x5"')}
+          ${carteToileSources({ lien: false, classe: 'tb-x5' })}
 
           ${/* ⚠ UNE LIGNE PAR CHANTIER, PAS UNE CARTE (03/12/2026, Élodie : « la liste
                 à compléter prend beaucoup de place pour rien »). Nom, chantier et
