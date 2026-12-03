@@ -64,6 +64,9 @@ const CLE_AJOUTS = 'sources_ajoutees';
 // L'apporteur d'un chantier SANS FICHE (03/12/2026, détail par apporteur) :
 // `{ CLE_DU_CHANTIER: id_apporteur }`. Avec une fiche, c'est son `apporteur_id`.
 const CLE_APPORTEURS = 'apporteurs_chantiers';
+// Les devis signés que rien ne compte et qu'Élodie a tranchés (03/12/2026) :
+// `{ ID_DU_DEVIS: 'oui' | 'non' }`. Voir `devisHorsBilan`.
+const CLE_HORS_BILAN = 'chantiers_hors_bilan';
 
 /**
  * Les apporteurs de RGD, pour la liste de choix : `[{ id, nom, actif }]`.
@@ -229,7 +232,7 @@ function groupesSaisis() {
 }
 
 // Les chantiers COMMENCÉS du planning, un par fiche (ou demande).
-function chantiersDuPlanning(fiches, demandes, numerosSaisis) {
+function chantiersDuPlanning(fiches, demandes, numerosSaisis, dejaCompte = () => false) {
   const planning = db.t('rgd_planning').filter(p => p.genre !== 'formation');
   const devis = scope.rgd('rgd_devis');
   const devisCrm = scope.rgd('rgd_devis_crm').filter(d => d.genre === 'devis' && d.numero);
@@ -247,8 +250,12 @@ function chantiersDuPlanning(fiches, demandes, numerosSaisis) {
     const qui = x.contact_id ? 'c:' + x.contact_id : x.organisation_id ? 'o:' + x.organisation_id : x.id;
     if (vus.has(qui)) continue;
     vus.add(qui);
-    const neufs = (l) => l.filter(d => sien(d, x) && !numerosSaisis.has(d.numero));
-    let ds = [...neufs(devis).filter(d => d.statut === 'signe'), ...neufs(devisCrm).filter(d => d.statut === 'signe')];
+    // ⚠ UN DEVIS DU CRM EST « DÉJÀ COMPTÉ » PAR SON IDENTITÉ, PAS PAR SON SEUL
+    // NUMÉRO : D202400014 est « SCI Les Alizés » dans la liste d'Élodie et
+    // Dejean de la Bâtie dans `rgd_devis` (voir `devisCouverts`).
+    const neufs = (l) => l.filter(d => sien(d, x) && !dejaCompte(d));
+    const neufsCrm = (l) => l.filter(d => sien(d, x) && !numerosSaisis.has(d.numero));
+    let ds = [...neufs(devis).filter(d => d.statut === 'signe'), ...neufsCrm(devisCrm).filter(d => d.statut === 'signe')];
     const nonSigne = !ds.length;
     if (nonSigne) ds = neufs(devis).filter(d => d.statut === 'envoye');
     const c = x.contact_id && db.byId('contacts', x.contact_id);
@@ -313,9 +320,79 @@ const nomsDe = (l) => {
 // une ligne saisie à la main sur l'écran Apporteurs d'affaires.
 const MARQUE_SOURCES = 'Ajouté depuis l’écran Sources';
 
+// ⚠ LES DEVIS SIGNÉS QUE LES LISTES DU BILAN COUVRENT VRAIMENT (03/12/2026,
+// Élodie : « pourquoi je ne retrouve pas le chantier Dejean de la Bâtie ? »).
+// Un numéro des listes ne suffit pas : D202400014 y désigne SCI Les Alizés
+// (45 175 €) et, dans `rgd_devis`, Dejean de la Bâtie (229 470 €) — le
+// chantier passait pour compté alors qu'il ne l'était nulle part. Un devis
+// est couvert quand la ligne de MÊME NUMÉRO porte AUSSI un mot de son nom.
+function nomDuDevis(d) {
+  const c = d.contact_id && db.byId('contacts', d.contact_id);
+  const o = d.organisation_id && db.byId('organisations', d.organisation_id);
+  return c ? [c.last_name, c.first_name].filter(Boolean).join(' ') : (o?.name || o?.raison_sociale || '');
+}
+function devisCouverts() {
+  const details = bilanDetails(), saisi = bilanSaisi();
+  const parNumero = new Map();
+  for (const an of Object.keys(saisi)) {
+    for (const x of details[an]?.signes || []) {
+      if (!x.numero) continue;
+      if (!parNumero.has(x.numero)) parNumero.set(x.numero, []);
+      parNumero.get(x.numero).push(x.client || '');
+    }
+  }
+  const out = new Set();
+  for (const d of scope.rgd('rgd_devis')) {
+    const clients = parNumero.get(d.numero);
+    if (!clients) continue;
+    const mots = new Set(motsNom(nomDuDevis(d)));
+    // Un devis sans nom lisible garde l'ancien comportement : le numéro suffit.
+    if (!mots.size || clients.some(c => motsNom(c).some(m => mots.has(m)))) out.add(d.id);
+  }
+  return out;
+}
+const horsBilan = () => lireReglage(CLE_HORS_BILAN, {});
+
+/**
+ * Les devis SIGNÉS que rien ne compte : absents des listes du bilan (par
+ * numéro ET nom) et pas repris par un chantier du planning. Élodie tranche
+ * chacun : « Compter ce chantier » ou « Ne pas compter ». Rend ceux qui
+ * attendent sa décision, du plus récent au plus ancien.
+ */
+export function devisHorsBilan() {
+  if (!scope.canRgd) return [];
+  const couverts = devisCouverts();
+  const tranche = horsBilan();
+  const planning = db.t('rgd_planning').filter(p => p.genre !== 'formation');
+  const fiches = scope.rgd('rgd_clients');
+  const auPlanning = (d) => fiches.some(f => ((f.contact_id && f.contact_id === d.contact_id)
+      || (f.organisation_id && f.organisation_id === d.organisation_id))
+    && ['chantier_encours', 'chantier_termine'].includes(etapeDuPlanning(f, planning)));
+  return scope.rgd('rgd_devis')
+    .filter(d => d.statut === 'signe' && !couverts.has(d.id) && !tranche[d.id] && !auPlanning(d))
+    .map(d => ({ id: d.id, numero: d.numero || '', client: nomDuDevis(d) || '—', montant: Number(d.montant_ht) || 0,
+      signeLe: String(d.date_signature || d.date_creation || '').slice(0, 10),
+      debut: String(d.work_start_at || '').slice(0, 10), facture: !!d.facture }))
+    .sort((a, b) => String(b.signeLe).localeCompare(String(a.signeLe)));
+}
+
+/** « Compter ce chantier » ('oui'), « Ne pas compter » ('non'), ou annuler (''). */
+export async function trancherHorsBilan(id, choix) {
+  try {
+    await db.recharger('rgd_reglages');
+    const m = horsBilan();
+    if (choix) m[id] = choix; else delete m[id];
+    await ecrireReglage(CLE_HORS_BILAN, m);
+    return { ok: true };
+  } catch (e) { return { ok: false, motif: String(e?.message || e) }; }
+}
+
 export function clientsSignes() {
   if (!scope.canRgd) return [];
   const { groupes, numeros } = groupesSaisis();
+  const couverts = devisCouverts();
+  const comptes = horsBilan();
+  const dejaCompte = (d) => couverts.has(d.id) || comptes[d.id] === 'oui';
   const fiches = scope.rgd('rgd_clients');
   const demandes = scope.rgd('rgd_demandes');
   const devisParNumero = new Map(scope.rgd('rgd_devis').filter(d => d.numero).map(d => [d.numero, d]));
@@ -339,12 +416,32 @@ export function clientsSignes() {
   // dans la liste 2025 d'Élodie ET au planning depuis le 16/11 — le même
   // chantier. Ses devis signés depuis s'ajoutent à sa ligne ; un devis
   // seulement envoyé ne s'ajoute pas à un chiffre déjà signé.
-  for (const p of chantiersDuPlanning(fiches, demandes, numeros)) {
+  for (const p of chantiersDuPlanning(fiches, demandes, numeros, dejaCompte)) {
     const r = lignes.find(l => (p.fiche && l.fiches.some(f => f.id === p.fiche.id))
       || (p.demande && l.demande?.id === p.demande.id));
     if (!r) { lignes.push(p); continue; }
     if (!p.nonSigne) { r.montant += p.montant; r.nbDevis += p.nbDevis; }
     r.enCours = p.enCours;
+  }
+  // Les devis signés hors bilan qu'Élodie a dit de compter : sur la ligne de
+  // la personne si elle en a une, sinon une ligne à eux.
+  for (const d of scope.rgd('rgd_devis')) {
+    if (comptes[d.id] !== 'oui' || d.statut !== 'signe' || couverts.has(d.id)) continue;
+    const fs = fiches.filter(f => (f.contact_id && f.contact_id === d.contact_id)
+      || (f.organisation_id && f.organisation_id === d.organisation_id));
+    const montant = Number(d.montant_ht) || 0;
+    const signeLe = String(d.date_signature || d.date_creation || '').slice(0, 10);
+    const r = fs.length && lignes.find(l => l.fiches.some(f => fs.some(x => x.id === f.id)));
+    if (r) {
+      r.montant += montant; r.nbDevis += 1;
+      if (signeLe > String(r.signeLe)) r.signeLe = signeLe;
+      continue;
+    }
+    lignes.push({ cle: 'devis:' + d.id, client: nomDuDevis(d) || d.numero || '—', chantier: '', signeLe,
+      montant, nbDevis: 1, fiches: fs, fiche: fs[0] || null, demande: null,
+      source: fs.map(sourceDite).find(Boolean) || String(regl['devis:' + d.id] || '').trim(),
+      apporteurId: fs.map(f => f.apporteur_id).find(Boolean) || reglApp['devis:' + d.id] || '',
+      horsBilan: d.id });
   }
   // L'apporteur que la fiche ne nomme pas, lu dans le tableau des apports.
   for (const l of lignes) {

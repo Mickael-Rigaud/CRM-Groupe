@@ -30,7 +30,7 @@ import { esc, eur, fmtDate, toast } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadre, guard } from './rgd-espace.js';
 import { clientsSignes, enregistrerSource, sourcesAjoutees, ajouterSource, couleurSource,
-  apporteursRgd, enregistrerApporteur } from '../data/rgd-sources.js';
+  apporteursRgd, enregistrerApporteur, devisHorsBilan, trancherHorsBilan } from '../data/rgd-sources.js';
 import { CONNU, CONNU_APPORTEUR as APPORTEUR } from '../data/rgd-formulaire.js';
 import { ouvrirFicheDuClient } from './rgd-clients.js';
 
@@ -329,6 +329,7 @@ export const rgdSourcesPage = {
       const tous = clientsSignes();
       if (!state.aFaire) state.aFaire = new Set(tous.filter(l => !l.source).map(l => l.cle));
       const lignes = tous.filter(l => state.aFaire.has(l.cle));
+      const horsBilan = devisHorsBilan();
       const restants = tous.filter(l => !l.source);
       const recap = tous.filter(l => l.source);
       const total = tous.reduce((t, l) => t + l.montant, 0);
@@ -373,6 +374,7 @@ export const rgdSourcesPage = {
             <span>${esc([l.chantier, fmtDate(l.signeLe)].filter(Boolean).join(' · '))}${l.enCours ? ' <span class="src-etat">en cours</span>' : ''}${l.nonSigne ? ' <span class="src-etat gris">devis non signé</span>' : ''}${b.o === APPORTEUR && l.apporteurLu ? ' <span class="src-etat gris" title="Apporteur retrouvé dans le tableau des apports de l’écran Apporteurs d’affaires">repris des apports</span>' : ''}</span></div>
           ${b.o === APPORTEUR ? choixApporteur(l, liste + ':' + i) : ''}
           <span class="src-montant">${esc(eur(l.montant))}</span>
+          ${l.horsBilan ? `<button type="button" class="src-changer" data-hb="${esc(l.horsBilan)}" data-choix="" title="Retirer ce chantier des chiffres : il repart dans « Devis signés absents du bilan »">Ne plus compter</button>` : ''}
           ${b.o ? `<button type="button" class="src-changer" data-changer="${esc(l.cle)}">${state.edite === l.cle ? 'Fermer' : 'Changer'}</button>` : ''}
         </div>${edit ? `<div class="src-ligne-choix">${pastilles(l, liste + ':' + i)}</div>` : ''}`;
       };
@@ -485,6 +487,26 @@ export const rgdSourcesPage = {
                 colonnes = « trop chargé », colonne centrée = « je n'aime pas du
                 tout »). Client | Chantier | Signé le | Montant | Connu via : la
                 largeur est occupée par de l'information, pas par du blanc. */ ''}
+          ${/* ⚠ LES DEVIS SIGNÉS QUE RIEN NE COMPTE (03/12/2026, Élodie : « pourquoi
+                je ne retrouve pas le chantier Dejean de la Bâtie ? » — 229 470 €
+                signés, absents de ses listes, et rien dans le CRM ne dit que le
+                chantier a eu lieu : ni facture, ni dates). C'est elle qui sait :
+                « Compter ce chantier » le fait entrer dans les chiffres ci-dessus,
+                « Ne pas compter » le retire de cette liste. Un chantier compté se
+                retire par « Ne plus compter », sous sa barre ; un devis écarté se
+                rétablit en effaçant sa clé du réglage `chantiers_hors_bilan`. */ ''}
+          ${horsBilan.length ? `<section class="card tb-x12 src-calme src-hb">
+            <div class="card-head"><h2>Devis signés absents du bilan</h2>
+              <span class="muted small" style="margin-left:10px">ni dans vos listes, ni au planning chantier</span>
+              <span class="grow"></span><span class="muted small">${pluriel(horsBilan.length, 'devis')}</span></div>
+            <div class="src-hb-lignes">${horsBilan.map(d => `<div class="src-hb-ligne">
+              <div class="src-qui"><b>${esc(d.client)}</b>
+                <span>${esc([d.numero, d.signeLe ? 'signé le ' + fmtDate(d.signeLe) : '', d.debut ? 'travaux le ' + fmtDate(d.debut) : 'sans date de travaux'].filter(Boolean).join(' · '))}</span></div>
+              <span class="src-montant">${esc(eur(d.montant))}</span>
+              <button type="button" class="src-hb-oui" data-hb="${esc(d.id)}" data-choix="oui">Compter ce chantier</button>
+              <button type="button" class="src-hb-non" data-hb="${esc(d.id)}" data-choix="non">Ne pas compter</button>
+            </div>`).join('')}</div>
+          </section>` : ''}
           ${lignes.length ? `<section class="card tb-x12 src-calme">
             <div class="card-head"><h2>À compléter</h2>
               <span class="muted small" style="margin-left:10px">même champ « Connu via » que la fiche projet</span>
@@ -621,6 +643,17 @@ export const rgdSourcesPage = {
             font-weight: 650; color: var(--muted); cursor: pointer; transition: .2s; }
           .src-changer:hover, .src-ligne.ouvert .src-changer { color: #fff; background: var(--c); border-color: var(--c); }
           .src-ligne-choix { padding: 2px 16px 12px; animation: srcDeplie .3s ease; }
+          .src-hb-ligne { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-top: 1px solid var(--line); font-size: 13px; }
+          .src-hb-ligne:first-child { border-top: 0; }
+          .src-hb-ligne .src-qui { flex: 1; min-width: 0; } .src-hb-ligne .src-qui b { font-weight: 650; }
+          .src-hb-ligne .src-qui span { display: block; font-size: 11.5px; color: var(--muted); }
+          .src-hb-ligne .src-montant { font-weight: 700; margin-right: 6px; }
+          .src-hb-oui, .src-hb-non { border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 650; cursor: pointer; transition: .2s; }
+          .src-hb-oui { border: 1px solid #12805C; background: #12805C; color: #fff; }
+          .src-hb-oui:hover { background: #0E6B4C; }
+          .src-hb-non { border: 1px solid var(--line); background: #fff; color: var(--muted); }
+          .src-hb-non:hover { color: var(--ink, #15162A); border-color: var(--muted-2); }
+          @media (max-width: 720px) { .src-hb-ligne { flex-wrap: wrap; } .src-hb-ligne .src-qui { flex-basis: 100%; } }
           .src-app-tete { display: flex; align-items: baseline; gap: 10px; padding: 10px 16px 8px; border-top: 1px solid var(--line);
             background: color-mix(in srgb, var(--c) 6%, #fff); font-size: 12.5px; }
           .src-app-tete:first-child { border-top: 0; }
@@ -661,6 +694,17 @@ export const rgdSourcesPage = {
         const [liste, i] = b.dataset.fiche.split(':');
         const l = ({ r: recap, u: restants })[liste]?.[Number(i)];
         if (l?.fiche) ouvrirFicheDuClient(l.fiche, draw);
+      });
+      root.querySelectorAll('[data-hb]').forEach(b => b.onclick = async () => {
+        const choix = b.dataset.choix;
+        root.querySelectorAll('[data-hb]').forEach(x => { x.disabled = true; });
+        const r = await trancherHorsBilan(b.dataset.hb, choix);
+        if (!r.ok) { toast(`Non enregistré — ${r.motif}`, 'err'); draw(); return; }
+        // Un chantier compté sans source rejoint « À compléter ».
+        if (choix === 'oui') state.aFaire.add('devis:' + b.dataset.hb);
+        toast(choix === 'oui' ? 'Chantier compté dans les sources'
+          : choix === 'non' ? 'Devis retiré de la liste' : 'Chantier retiré des chiffres');
+        draw();
       });
       root.querySelectorAll('select[data-app]').forEach(b => b.onchange = async () => {
         const [liste, i] = b.dataset.app.split(':');
