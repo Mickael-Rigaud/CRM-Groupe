@@ -61,6 +61,7 @@ import { esc, openModal, closeModal, toast, toastGeste, fmtDate } from '../ui.js
 // trois colonnes, appelées par le tableau et par `ecrireStatut` : c'est le
 // FORMULAIRE qui ne les écrit plus, pas la règle qui disparaît.
 import { titresPrestationsCreees, chargerTitresPrestations } from '../data/rgd-prestations.js';
+import { sourcesAjoutees, ajouterSource } from '../data/rgd-sources.js';
 import { DEMANDEUR, BIEN, RESIDENCE, TRAVAUX, BUDGETS, CONNU, listeTravaux, CHANTIERS,
          CONNU_RECOMMANDATION, CONNU_APPORTEUR } from '../data/rgd-formulaire.js';
 import { valeursProjet, valeursSuivi, personneDe, enregistrerProjet, ditCreneau,
@@ -179,6 +180,8 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
   };
 
   const etatPas = { pas: 1 };
+  // Le champ « Autre… » de « Connu via » est-il ouvert ?
+  let autreConnu = false;
   const v = {
     prenom: pro ? '' : (l.first_name ?? f.prenom ?? ''),
     nom: pro ? '' : (l.last_name ?? f.nom ?? ''),
@@ -368,6 +371,24 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
   const puce = (cle, libelle, liste, classe = '') =>
     bloc(cle, libelle, liste, v[cle] ? [v[cle]] : [], false, classe);
 
+  // « Connu via » : la liste de l'écran Sources, plus les sources ajoutées par
+  // l'équipe, plus « Autre… » qui ouvre un champ (03/12/2026, Élodie : « ajoute-
+  // le aussi sur la fiche projet »). ⚠ PLUS SUR UNE SEULE LIGNE : la liste
+  // grandit à chaque source ajoutée, elle passe à la ligne.
+  // ⚠ « Ajouter » écrit la source dans la liste partagée TOUT DE SUITE (comme
+  // sur l'écran Sources) ; sur la fiche, elle ne s'écrit qu'à l'enregistrement.
+  const blocConnu = () => {
+    const liste = [...CONNU, ...sourcesAjoutees().filter(a => !CONNU.includes(a))];
+    return puce('comment_connu', 'Connu via', liste).replace(/<\/div>\s*<\/div>\s*$/, `
+        ${autreConnu ? `<span class="rgp-autre">
+          <input id="rgp-autre-connu" type="text" maxlength="60" placeholder="Préciser la source…" aria-label="Autre source">
+          <button type="button" class="fa-chip on" id="rgp-autre-ok">Ajouter</button>
+          <button type="button" class="fa-chip" id="rgp-autre-x" aria-label="Annuler">×</button></span>`
+        : '<button type="button" class="fa-chip rgp-autre-btn" id="rgp-autre-ouvrir">Autre…</button>'}
+      </div>
+    </div>`);
+  };
+
   // ------------------------------------------------------------- les écrans
   // ⚠ L'ORDRE DES CHAMPS EST CELUI QUE MICKAEL A ÉCRIT (01/10/2026), y compris
   // « Détails du projet » AVANT le budget : on décrit ce qu'il y a à faire,
@@ -537,9 +558,8 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
       <div class="rgp-second plein">
         <span>Provenance et suivi</span>
       </div>
-      <!-- ⚠ LES SIX SUR UNE SEULE LIGNE (01/10/2026, demande du jour) : la
-           provenance se lit d'un coup d'oeil, elle ne se parcourt pas. -->
-      ${aLeContexte ? puce('comment_connu', 'Connu via', CONNU, 'rgp-uneligne') : ''}
+      <!-- La provenance : la meme liste que l'ecran Sources (03/12/2026). -->
+      ${aLeContexte ? blocConnu() : ''}
       ${aLeContexte && v.comment_connu === CONNU_RECOMMANDATION
         ? champ('recommandation', 'Recommandé par',
             { plein: true, placeholder: 'Nom de la personne ou du partenaire' })
@@ -886,6 +906,32 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
         dessine();
       });
     });
+    // « Autre… » dans « Connu via ». ⚠ APRÈS la boucle `data-puce` : ces trois
+    // boutons portent `fa-chip` et elle leur a déjà posé son clic, qu'on
+    // remplace ici.
+    const ouvrirAutre = dans.querySelector('#rgp-autre-ouvrir');
+    if (ouvrirAutre) ouvrirAutre.onclick = () => { autreConnu = true; dessine(); };
+    const champAutre = dans.querySelector('#rgp-autre-connu');
+    if (champAutre) {
+      champAutre.focus();
+      const fermer = () => { autreConnu = false; dessine(); };
+      const ok = dans.querySelector('#rgp-autre-ok');
+      dans.querySelector('#rgp-autre-x').onclick = fermer;
+      ok.onclick = async () => {
+        if (!champAutre.value.trim()) { champAutre.focus(); return; }
+        ok.disabled = true;
+        const a = await ajouterSource(champAutre.value, CONNU);
+        if (!a.ok) { toast(`Source non ajoutée — ${a.motif}`, 'err'); ok.disabled = false; return; }
+        v.comment_connu = a.nom;
+        autreConnu = false;
+        dessine();
+      };
+      // Entrée ajoute, Échap referme le champ — sans enregistrer ni fermer la fiche.
+      champAutre.onkeydown = (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); ok.click(); }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermer(); }
+      };
+    }
 
     const ecran = nomEcran();
     if (ecran === 'prospect') {

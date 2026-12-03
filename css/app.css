@@ -879,6 +879,13 @@ button.esp-side-titre { background: none; border: 0; font-family: inherit; color
    « Connu via » débordait de 24 px sur un écran de 1024. */
 @media (max-width: 1100px) { .fa-chips.rgp-uneligne { flex-wrap: wrap; } }
 
+/* « Autre… » de « Connu via » (03/12/2026) : une puce en pointillés, qui
+   s'ouvre en champ + « Ajouter » dans la même rangée. */
+.fa-chip.rgp-autre-btn { border-style: dashed; }
+.rgp-autre { display: inline-flex; align-items: center; gap: 5px; }
+.rgp-autre input { width: 190px; font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 999px;
+  border: 1px solid var(--line); background: #fff; }
+
 /* ---- Le commentaire et le rappel cote a cote ---- */
 .rgp-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 13px 14px; align-items: start; }
 @media (max-width: 720px) { .rgp-duo { grid-template-columns: 1fr; } }

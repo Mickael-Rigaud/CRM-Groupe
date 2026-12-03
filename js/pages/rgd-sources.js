@@ -28,6 +28,7 @@ import { esc, eur, fmtDate, toast } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadre, guard } from './rgd-espace.js';
 import { clientsSignes, enregistrerSource, sourcesAjoutees, ajouterSource } from '../data/rgd-sources.js';
+import { CONNU } from '../data/rgd-formulaire.js';
 import { ouvrirFicheDuClient } from './rgd-clients.js';
 
 // Une couleur fixe par source : la même source garde sa couleur d'une visite à
@@ -35,7 +36,7 @@ import { ouvrirFicheDuClient } from './rgd-clients.js';
 const COULEURS = {
   'Meta Ads': '#2563EB', 'Recommandation': '#16A34A', 'Réseau personnel': '#0D9488',
   'Partenaire / apporteur': '#D97706', 'Recherche Google': '#7C3AED',
-  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Autre': '#64748B',
+  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Réseau professionnel': '#475569', 'Autre': '#64748B',
 };
 // Une source écrite à la main (« Autre », préciser) prend une couleur de cette
 // palette, tirée de son nom : toujours la même, d'un écran à l'autre.
@@ -112,14 +113,14 @@ export function carteSources({ lien = false } = {}) {
 // clients de l'autre), sur les seuls clients dont la source est connue : c'est
 // ce qui les rend superposables. L'échelle va jusqu'à la plus grande part, pas
 // à 100 % — à huit branches, une toile graduée à 100 % resterait au centre.
-const BRANCHES = [
-  ['Meta Ads', 'Meta'], ['Recherche Google', 'Google'], ['Réseaux sociaux', 'Réseaux sociaux'],
-  ['Publicité (flyer, affichage…)', 'Publicité'], ['Recommandation', 'Recommandation'],
-  ['Réseau personnel', 'Réseau perso'], ['Partenaire / apporteur', 'Apporteur'],
-  // « Projet locatif », ajouté puis retiré le 03/12/2026 (Élodie). « Autre »
-  // n'est plus une branche : on y écrit la vraie source, qui devient sa propre
-  // branche dès qu'un chantier la porte (voir `choixSources`).
-];
+// ⚠ LES BRANCHES SONT LA LISTE « Connu via » DE LA FICHE PROJET (`CONNU`,
+// js/data/rgd-formulaire.js), dans son ordre : une seule liste pour les deux
+// écrans. Ici on ne pose que les noms courts. « Autre » n'est plus une
+// branche : on y écrit la vraie source, qui devient sa propre branche dès
+// qu'un chantier la porte (voir `choixSources`).
+const COURT = { 'Meta Ads': 'Meta', 'Recherche Google': 'Google', 'Publicité (flyer, affichage…)': 'Publicité',
+  'Réseau personnel': 'Réseau perso', 'Réseau professionnel': 'Réseau pro', 'Partenaire / apporteur': 'Apporteur' };
+const BRANCHES = CONNU.map(k => [k, COURT[k] || k]);
 const C_CA = '#EA580C', C_CLI = '#2563EB';
 
 // Les choix « Connu via » de l'écran Sources : les branches de la toile,

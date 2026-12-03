@@ -94,8 +94,24 @@ export const CONNU_APPORTEUR = 'Partenaire / apporteur';
 // le contient en « Réseaux sociaux », SAUF « réseau perso… », testé avant.
 // « Projet locatif », ajouté le 03/12/2026 au matin, retiré l'après-midi
 // (Élodie : « enlève projet locatif finalement ») ; aucune fiche ne le portait.
-export const CONNU = [CONNU_RECOMMANDATION, 'Réseau personnel', CONNU_APPORTEUR, 'Recherche Google',
-  'Réseaux sociaux', 'Publicité (flyer, affichage…)', 'Autre'];
+//
+// ⚠ UNE SEULE LISTE POUR LA FICHE PROJET ET L'ÉCRAN SOURCES (03/12/2026,
+// Élodie : « dans la fiche projet dans provenance je veux les mêmes
+// provenances »). L'écran Sources et sa toile lisent CETTE constante, dans cet
+// ordre : ajouter ou retirer une provenance ici le fait partout. « Meta Ads »
+// y entre (la fiche ne le proposait pas, il se déduisait de la source
+// technique) ; « Autre » en sort : on y écrit la vraie source, qui rejoint la
+// liste partagée (`sourcesAjoutees`, js/data/rgd-sources.js).
+// Relevé le jour même : toutes les valeurs en base étaient déjà dans la liste.
+// ⚠ « Meta Ads » ET « Réseaux sociaux » SONT DEUX CHOSES (Élodie) : la pub
+// payante d'un côté, les publications de la page de l'autre.
+// ⚠ « Réseau professionnel » (même jour) : les relations PRO de Mickael, hors
+// famille et amis (qui sont « Réseau personnel »). Élodie l'appelait
+// « Direct » ; le nom a été changé parce que « Direct » est déjà l'étiquette
+// automatique de la liste Clients pour une fiche dont personne n'a dit d'où
+// elle venait. `VIA` (pages/rgd-clients.js) le range justement en « Direct ».
+export const CONNU = ['Meta Ads', 'Recherche Google', 'Réseaux sociaux', 'Publicité (flyer, affichage…)',
+  CONNU_RECOMMANDATION, 'Réseau personnel', 'Réseau professionnel', CONNU_APPORTEUR];
 
 /**
  * Les types de travaux d'une ligne, quelle que soit la forme où ils dorment.

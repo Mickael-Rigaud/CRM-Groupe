@@ -379,6 +379,11 @@ const VIA = (txt) => {
   // Mickael. ⚠ AVANT le test « réseau », qui le rangerait en réseaux sociaux.
   if (t.includes('recommand') || t.includes('bouche') || t.includes('entourage')
       || /r[ée]seau\s+perso/.test(t)) return 'reco';
+  // « Meta Ads » se choisit dans « Connu via » depuis le 03/12/2026.
+  if (/\bmeta\b/.test(t)) return 'meta';
+  // « Réseau professionnel » (03/12/2026) : les relations pro de Mickael, ce
+  // qu'Élodie appelle « Direct ». ⚠ AVANT le test « réseau » (réseaux sociaux).
+  if (/r[ée]seau\s+pro/.test(t)) return 'direct';
   if (t.includes('réseau') || t.includes('reseau') || t.includes('facebook')
       || t.includes('instagram') || t.includes('linkedin')) return 'reseaux';
   return null;   // « Recherche Google », « Publicité »… restent du site
