@@ -1005,24 +1005,18 @@ export const rgdPilotagePage = {
           ${frisePipeline(etapes)}
           <p class="small muted rgd-pipe-pied">${totalEtapes
             ? `${totalEtapes} affaire${totalEtapes > 1 ? 's' : ''} suivie${totalEtapes > 1 ? 's' : ''}, toutes étapes confondues.`
-            : 'Aucune affaire à suivre pour le moment.'}
-            Chaque étape compte ce qui s’y trouve <b>aujourd’hui</b> : ce n’est pas une
-            cohorte, les nombres ne décroissent donc pas forcément et il n’y a pas de
-            taux de passage à en tirer.
-            Chaque colonne mène à son onglet dans <a href="#/rgd/clients">Clients &amp; prospects</a>,
-            où l’on retrouve exactement les mêmes personnes — <b>et le même montant</b> :
-            c’est le total des devis de ces personnes à cette étape, le même calcul des
-            deux côtés — <b>sauf « Chantier terminé »</b>, qui porte les chiffres du
-            ${'' /* ⚠ PAS DE NOMBRE EN DUR DANS CETTE PHRASE : il dériverait du
-               chiffre de la carte sans que personne ne s'en aperçoive. Même
-               source que la carte, `histo`. */}
-            <b>bilan commercial</b> : ${histo.chantiers} chantiers signés depuis la
-            création, celui en cours compris, là où les autres colonnes comptent des
-            personnes à leur étape du jour. La liste, elle, ne montrera que les
-            dossiers que le CRM connaît. <b>Chiffré</b> compte les dossiers qui
-            portent déjà un devis ;
-            à « Devis en cours », tous n’en ont pas encore.
-</p>
+            : 'Aucune affaire à suivre pour le moment.'}</p>
+          ${/* ⚠ PAS DE PAVÉ D'EXPLICATION SOUS LE PIPELINE (03/12/2026, Élodie :
+                « fais pareil pour la pipeline », après celui des Objectifs).
+                Onze lignes sont parties : que les colonnes comptent l'ÉTAT DU
+                JOUR et non une cohorte, que le montant d'une colonne est le
+                total des devis de ces personnes, que « Chantier terminé » est
+                la seule à porter les chiffres du bilan commercial, et ce que
+                compte « Chiffré ».
+                Ce qui RESTE est le COMPTE ci-dessus : un chiffre, pas une
+                explication. Le lien « Clients & prospects » qui partait avec le
+                texte est doublé par « Ouvrir la base » dans l'en-tête du cadre,
+                et chaque colonne reste cliquable — aucun geste perdu. */ ''}
         </section>
 
         <section class="card rgd-jour">
