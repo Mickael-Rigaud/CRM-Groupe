@@ -34,7 +34,7 @@ import { ouvrirFicheDuClient } from './rgd-clients.js';
 const COULEURS = {
   'Meta Ads': '#2563EB', 'Recommandation': '#16A34A', 'Réseau personnel': '#0D9488',
   'Partenaire / apporteur': '#D97706', 'Recherche Google': '#7C3AED',
-  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Autre': '#64748B',
+  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Projet locatif': '#9F1239', 'Autre': '#64748B',
 };
 const couleurSource = (s) => !s ? '#CBD5E1' : COULEURS[s] || '#94A3B8';
 
@@ -105,7 +105,9 @@ export function carteSources({ lien = false } = {}) {
 const BRANCHES = [
   ['Meta Ads', 'Meta'], ['Recherche Google', 'Google'], ['Réseaux sociaux', 'Réseaux sociaux'],
   ['Publicité (flyer, affichage…)', 'Publicité'], ['Recommandation', 'Recommandation'],
-  ['Réseau personnel', 'Réseau perso'], ['Partenaire / apporteur', 'Apporteur'], ['Autre', 'Autre'],
+  ['Réseau personnel', 'Réseau perso'], ['Partenaire / apporteur', 'Apporteur'],
+  // « Projet locatif » (03/12/2026, demandé par Élodie) : une branche de plus.
+  ['Projet locatif', 'Projet locatif'], ['Autre', 'Autre'],
 ];
 const C_CA = '#EA580C', C_CLI = '#2563EB';
 
