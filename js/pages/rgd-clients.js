@@ -368,22 +368,27 @@ const PROVENANCES = [
   { key: 'reco',        label: 'Recommandation',  ton: 'prov-reco' },
   { key: 'reseaux',     label: 'Réseaux sociaux', ton: 'prov-reseaux' },
   { key: 'site',        label: 'Site',            ton: 'prov-site' },
+  { key: 'reseau_perso', label: 'Réseau perso',   ton: 'prov-perso' },
+  { key: 'reseau_pro',  label: 'Réseau pro',      ton: 'prov-pro' },
   { key: 'direct',      label: 'Direct',          ton: 'prov-direct' },
 ];
-const ditProvenance = (cle) => PROVENANCES.find(x => x.key === cle) || PROVENANCES[5];
+const ditProvenance = (cle) => PROVENANCES.find(x => x.key === cle) || PROVENANCES.find(x => x.key === 'direct');
 
 // Le « connu via » du formulaire, tel que la personne l'a coché.
 const VIA = (txt) => {
   const t = String(txt || '').toLowerCase();
   // « Réseau personnel » (03/12/2026) : le bouche-à-oreille du cercle de
   // Mickael. ⚠ AVANT le test « réseau », qui le rangerait en réseaux sociaux.
-  if (t.includes('recommand') || t.includes('bouche') || t.includes('entourage')
-      || /r[ée]seau\s+perso/.test(t)) return 'reco';
+  // ⚠ « RÉSEAU PERSO » ET « RÉSEAU PRO » ONT LEUR PROPRE PROVENANCE depuis le
+  // 03/12/2026 (Élodie, sur la fiche de Céline Cornette : « j'ai mis réseau
+  // professionnel mais ça me met la provenance direct »). ⚠ AVANT le test
+  // « réseau », qui les rangerait en réseaux sociaux.
+  if (/r[ée]seau\s+perso/.test(t) || t.includes('entourage')) return 'reseau_perso';
+  if (/r[ée]seau\s+pro/.test(t)) return 'reseau_pro';
+  if (t.includes('recommand') || t.includes('bouche')) return 'reco';
   // « Meta Ads » se choisit dans « Connu via » depuis le 03/12/2026.
   if (/\bmeta\b/.test(t)) return 'meta';
-  // « Réseau professionnel » (03/12/2026) : les relations pro de Mickael, ce
-  // qu'Élodie appelle « Direct ». ⚠ AVANT le test « réseau » (réseaux sociaux).
-  if (/r[ée]seau\s+pro/.test(t)) return 'direct';
+  if (t.includes('apporteur')) return 'partenaire';
   if (t.includes('réseau') || t.includes('reseau') || t.includes('facebook')
       || t.includes('instagram') || t.includes('linkedin')) return 'reseaux';
   return null;   // « Recherche Google », « Publicité »… restent du site
@@ -601,7 +606,11 @@ const nomIndexe = (p) => {
 // la négation « ni Costructor, ni Meta, ni le site » : cette négation ramasse
 // les 18 fiches marquées `Costructor` sans identifiant et celles venues de
 // Google Agenda, soit vingt lignes là où le tableau de bord n'en montre aucune.
+// ⚠ LE « CONNU VIA » DE LA FICHE PASSE AVANT L'ORIGINE TECHNIQUE (03/12/2026) :
+// il n'était pas lu du tout, et une fiche saisie à la main restait « Direct »
+// quoi qu'on y choisisse. Même ordre que `provenanceDemande`.
 const provenanceFiche = (f) => f.apporteur_id ? 'partenaire'
+  : VIA(f.comment_connu) ? VIA(f.comment_connu)
   : f.source === 'meta_ads' ? 'meta'
   : f.source === 'Formulaire site' ? 'site'
   : 'direct';
