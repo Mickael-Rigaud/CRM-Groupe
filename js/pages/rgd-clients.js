@@ -370,6 +370,13 @@ const PROVENANCES = [
   { key: 'site',        label: 'Site',            ton: 'prov-site' },
   { key: 'reseau_perso', label: 'Réseau perso',   ton: 'prov-perso' },
   { key: 'reseau_pro',  label: 'Réseau pro',      ton: 'prov-pro' },
+  // Les autres choix de « Connu via » (03/12/2026, Élodie : « je viens de
+  // changer la provenance d'une fiche mais j'ai encore le direct ») : Adeline
+  // Herlin, « Recherche Google », restait « Direct ». `autre` = une source
+  // ajoutée à la main ; la pastille en montre le nom.
+  { key: 'google',      label: 'Recherche Google', ton: 'prov-google' },
+  { key: 'publicite',   label: 'Publicité',       ton: 'prov-pub' },
+  { key: 'autre',       label: 'Autre source',    ton: 'prov-autre' },
   { key: 'direct',      label: 'Direct',          ton: 'prov-direct' },
 ];
 const ditProvenance = (cle) => PROVENANCES.find(x => x.key === cle) || PROVENANCES.find(x => x.key === 'direct');
@@ -391,8 +398,15 @@ const VIA = (txt) => {
   if (t.includes('apporteur')) return 'partenaire';
   if (t.includes('réseau') || t.includes('reseau') || t.includes('facebook')
       || t.includes('instagram') || t.includes('linkedin')) return 'reseaux';
-  return null;   // « Recherche Google », « Publicité »… restent du site
+  if (t.includes('google') || t.includes('recherche')) return 'google';
+  if (t.includes('publicit') || t.includes('flyer') || t.includes('affich')) return 'publicite';
+  // ⚠ TOUT AUTRE « CONNU VIA » RENSEIGNÉ EST UNE SOURCE DITE : « Autre source »
+  // (avec son nom sur la pastille), jamais l'étiquette automatique d'origine.
+  return t.trim() ? 'autre' : null;
 };
+// L'étiquette de la pastille : le nom de la source pour `autre`.
+const libelleProvenance = (cle, connu) =>
+  cle === 'autre' && String(connu || '').trim() ? String(connu).trim() : ditProvenance(cle).label;
 
 // Reculer une personne dans le cycle, sans ouvrir le menu.
 // ⚠ LE BOUTON ÉCRIT UN STATUT, il ne déplace pas une ligne : c'est le statut
@@ -537,9 +551,9 @@ const rafraichirRelance = (champ, ligne, jour) => {
   cell.querySelector('.rcl-relance').classList.toggle('est-vieux', !!(r && r.jours >= 14));
 };
 
-const pastilleProvenance = (cle) => {
+const pastilleProvenance = (cle, libelle) => {
   const p = ditProvenance(cle);
-  return `<span class="chip prov ${p.ton}">${esc(p.label)}</span>`;
+  return `<span class="chip prov ${p.ton}">${esc(libelle || p.label)}</span>`;
 };
 
 // ⚠ LA FICHE D'UNE PERSONNE SE FABRIQUE ICI, ET NULLE PART AILLEURS.
@@ -683,7 +697,7 @@ export function demandeDe(d, tables = {}) {
   return {
     genre: 'demande', ligne: d, cible: 'demande',
     provenance: provenanceDemande(d),
-    provenanceLabel: ditProvenance(provenanceDemande(d)).label,
+    provenanceLabel: libelleProvenance(provenanceDemande(d), d.comment_connu),
     etape,
     statutBrut: d.statut || 'nouveau_prospect',
     recu: d.date_demande || '', nom: `${d.prenom || ''} ${d.nom || ''}`.trim(), type: null,
@@ -710,7 +724,7 @@ export function ficheDe(f, etapeDe) {
   return {
     genre: 'fiche', ligne: f, cible: 'client',
     provenance: provenanceFiche(f),
-    provenanceLabel: ditProvenance(provenanceFiche(f)).label,
+    provenanceLabel: libelleProvenance(provenanceFiche(f), f.comment_connu),
     etape: etapeDe(f),
     recu: f.meta_received_at || q?.cree || '', nom: q?.nom || '(fiche sans contact)',
     type: q?.type || null, email: q?.email, tel: q?.tel,
@@ -1580,7 +1594,7 @@ export const rgdClientsPage = {
             ${peutAttribuer ? `<td class="rcl-coche"><input type="checkbox" data-coche="${esc(x.ligne.id)}"${
               state.selection.has(x.ligne.id) ? ' checked' : ''}></td>` : ''}
             <td class="small">${x.recu ? esc(fmtDate(x.recu)) : '<span class="muted">—</span>'}</td>
-            <td>${pastilleProvenance(x.provenance)}</td>
+            <td>${pastilleProvenance(x.provenance, x.provenanceLabel)}</td>
             <td class="tbl-titre"><b>${esc(x.nom || '—')}</b>
                 ${x.type ? `<div class="s muted">${esc(x.type)}</div>` : ''}</td>
             <td>${x.email ? `<a href="mailto:${esc(x.email)}">${esc(x.email)}</a>` : ''}
