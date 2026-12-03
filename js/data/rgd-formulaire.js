@@ -92,10 +92,9 @@ export const CONNU_APPORTEUR = 'Partenaire / apporteur';
 // client, ni un apporteur.
 // ⚠ LE MOT « réseau » Y EST : `VIA` (pages/rgd-clients.js) range tout ce qui
 // le contient en « Réseaux sociaux », SAUF « réseau perso… », testé avant.
-// ⚠ « Projet locatif » ENTRE LE 03/12/2026 (Élodie : « ajoute connu via
-// projet locatif »). Ni « locatif » ni « projet » ne déclenchent un classement
-// dans `VIA` : la provenance se déduit alors de la source technique.
-export const CONNU = [CONNU_RECOMMANDATION, 'Réseau personnel', CONNU_APPORTEUR, 'Projet locatif', 'Recherche Google',
+// « Projet locatif », ajouté le 03/12/2026 au matin, retiré l'après-midi
+// (Élodie : « enlève projet locatif finalement ») ; aucune fiche ne le portait.
+export const CONNU = [CONNU_RECOMMANDATION, 'Réseau personnel', CONNU_APPORTEUR, 'Recherche Google',
   'Réseaux sociaux', 'Publicité (flyer, affichage…)', 'Autre'];
 
 /**

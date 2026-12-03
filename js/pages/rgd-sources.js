@@ -14,7 +14,7 @@
 //
 // ⚠ UNE LISTE DÉROULANTE, MAIS EN COULEUR. Le 03/12/2026 Élodie trouvait la
 // liste « assez fade » : elle a été remplacée par des pastilles, une par
-// source. Avec « Projet locatif », neuf pastilles par ligne : « ça fait trop
+// source. Avec « Projet locatif » (retiré depuis), neuf pastilles par ligne : « ça fait trop
 // chargé », la liste revient le jour même. Elle garde ce que les pastilles
 // avaient apporté : la couleur de la source choisie (celle de la barre et de
 // la toile), en fond et en point devant le nom. Choisir « — Choisir — » efface.
@@ -27,7 +27,7 @@ import { scope } from '../data/scope.js';
 import { esc, eur, fmtDate, toast } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadre, guard } from './rgd-espace.js';
-import { clientsSignes, enregistrerSource } from '../data/rgd-sources.js';
+import { clientsSignes, enregistrerSource, sourcesAjoutees, ajouterSource } from '../data/rgd-sources.js';
 import { ouvrirFicheDuClient } from './rgd-clients.js';
 
 // Une couleur fixe par source : la même source garde sa couleur d'une visite à
@@ -35,9 +35,18 @@ import { ouvrirFicheDuClient } from './rgd-clients.js';
 const COULEURS = {
   'Meta Ads': '#2563EB', 'Recommandation': '#16A34A', 'Réseau personnel': '#0D9488',
   'Partenaire / apporteur': '#D97706', 'Recherche Google': '#7C3AED',
-  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Projet locatif': '#9F1239', 'Autre': '#64748B',
+  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Autre': '#64748B',
 };
-const couleurSource = (s) => !s ? '#CBD5E1' : COULEURS[s] || '#94A3B8';
+// Une source écrite à la main (« Autre », préciser) prend une couleur de cette
+// palette, tirée de son nom : toujours la même, d'un écran à l'autre.
+const PALETTE_AJOUTS = ['#9F1239', '#4F46E5', '#65A30D', '#C2410C', '#0369A1', '#A21CAF', '#B45309', '#0F766E'];
+const couleurSource = (s) => {
+  if (!s) return '#CBD5E1';
+  if (COULEURS[s]) return COULEURS[s];
+  let h = 0;
+  for (const c of s) h = (h * 31 + c.codePointAt(0)) >>> 0;
+  return PALETTE_AJOUTS[h % PALETTE_AJOUTS.length];
+};
 
 /**
  * La carte « Chiffre signé par source » : sur l'écran Sources, et sur la Vue
@@ -107,8 +116,9 @@ const BRANCHES = [
   ['Meta Ads', 'Meta'], ['Recherche Google', 'Google'], ['Réseaux sociaux', 'Réseaux sociaux'],
   ['Publicité (flyer, affichage…)', 'Publicité'], ['Recommandation', 'Recommandation'],
   ['Réseau personnel', 'Réseau perso'], ['Partenaire / apporteur', 'Apporteur'],
-  // « Projet locatif » (03/12/2026, demandé par Élodie) : une branche de plus.
-  ['Projet locatif', 'Projet locatif'], ['Autre', 'Autre'],
+  // « Projet locatif », ajouté puis retiré le 03/12/2026 (Élodie). « Autre »
+  // n'est plus une branche : on y écrit la vraie source, qui devient sa propre
+  // branche dès qu'un chantier la porte (voir `choixSources`).
 ];
 const C_CA = '#EA580C', C_CLI = '#2563EB';
 
@@ -118,7 +128,17 @@ const C_CA = '#EA580C', C_CLI = '#2563EB';
 // ⚠ « Meta Ads » Y EST, alors que la fiche projet ne le propose pas (Meta s'y
 // déduit de la source technique `meta_ads`) : un chantier de 2024 venu d'une
 // pub Meta n'a aucune autre façon de le dire.
-const choixSources = (val) => (val && !BRANCHES.some(([k]) => k === val) ? [...BRANCHES, [val, val]] : BRANCHES);
+// ⚠ « AUTRE » OUVRE UNE SAISIE (03/12/2026, Élodie : « quand on sélectionne
+// autre je voudrais avoir la possibilité d'écrire et d'ajouter une nouvelle
+// ligne à la liste déroulante »). Ce qui est écrit devient la source du
+// chantier ET une ligne de la liste pour tout le monde (réglage
+// `sources_ajoutees`, voir js/data/rgd-sources.js), après les sources de base.
+// Une ancienne valeur « Autre » reste visible et sélectionnée sur sa ligne.
+const AUTRE = '__autre';
+const choixSources = (val) => {
+  const l = [...BRANCHES, ...sourcesAjoutees().filter(a => !BRANCHES.some(([k]) => k === a)).map(a => [a, a])];
+  return val && !l.some(([k]) => k === val) ? [...l, [val, val]] : l;
+};
 
 // ⚠ UNE TOILE « MODERNE ET DYNAMIQUE » (03/12/2026, Élodie, sur la Vue
 // d'ensemble : « c'est bien la toile mais je voudrais qu'elle soit plus moderne
@@ -312,7 +332,8 @@ export const rgdSourcesPage = {
     root.classList.add('ecran-tb');
     // Les clés des chantiers sans source À L'OUVERTURE : ce sont elles qu'on
     // travaille, même une fois renseignées.
-    const state = { aFaire: null, edite: null, premier: true };
+    // `saisie` : la ligne dont la liste a laissé place au champ « Autre ».
+    const state = { aFaire: null, edite: null, premier: true, saisie: null };
 
     const draw = () => {
       const tous = clientsSignes();
@@ -327,10 +348,17 @@ export const rgdSourcesPage = {
 
       // Une ligne = `[liste, index]` : `data-src="a:3"` pour la liste à
       // compléter, `data-src="r:3"` pour le récapitulatif.
-      const pastilles = (l, ref) => `<select class="src-select${l.source ? ' on' : ''}" data-src="${ref}"
+      const pastilles = (l, ref) => state.saisie === ref.split(':')[0] + ':' + l.cle
+        ? `<form class="src-autre" data-autre="${ref}" style="--c:${couleurSource(l.source)}">
+            <input type="text" maxlength="60" placeholder="Préciser la source…" aria-label="Autre source — ${esc(l.client)}" required>
+            <button type="submit" class="src-ok">Ajouter</button>
+            <button type="button" class="src-annule" data-annule title="Annuler" aria-label="Annuler">×</button>
+          </form>`
+        : `<select class="src-select${l.source ? ' on' : ''}" data-src="${ref}"
           style="--c:${couleurSource(l.source)}" aria-label="Connu via — ${esc(l.client)}">
           <option value="">— Choisir —</option>
           ${choixSources(l.source).map(([o]) => `<option value="${esc(o)}"${o === l.source ? ' selected' : ''}>${esc(o)}</option>`).join('')}
+          <option value="${AUTRE}">Autre (préciser)…</option>
         </select>`;
       const groupesRecap = choixSources('').map(([o, court]) => ({ o, court }))
         .concat([...new Set(recap.map(l => l.source))].filter(v => !choixSources('').some(([o]) => o === v)).map(o => ({ o, court: o })))
@@ -526,6 +554,16 @@ export const rgdSourcesPage = {
             background-color: color-mix(in srgb, var(--c) 10%, #fff); box-shadow: 0 8px 18px -14px var(--c); }
           .src-select:disabled { opacity: .5; cursor: wait; }
           .src-carte .src-select { width: 200px; padding: 6px 30px 6px 28px; }
+          /* « Autre » : la liste laisse place à un champ et à « Ajouter ». */
+          .src-autre { justify-self: end; display: flex; align-items: center; gap: 4px; width: 240px; max-width: 100%;
+            border: 1px solid color-mix(in srgb, var(--c) 55%, #94A3B8); border-radius: 999px; background: #fff;
+            padding: 2px 3px 2px 12px; box-shadow: 0 8px 18px -14px var(--c); animation: srcDeplie .25s ease; }
+          .src-carte .src-autre { width: 200px; }
+          .src-autre input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; font-size: 12.5px; padding: 4px 0; }
+          .src-ok { border: 0; border-radius: 999px; background: var(--c); color: #fff; font-size: 11.5px; font-weight: 700;
+            padding: 4px 10px; cursor: pointer; }
+          .src-ok:disabled { opacity: .5; cursor: wait; }
+          .src-annule { border: 0; background: none; color: var(--muted); font-size: 16px; line-height: 1; padding: 2px 6px; cursor: pointer; }
 
           .src-recap { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; align-items: start; }
           .src-groupe { border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid var(--line);
@@ -553,7 +591,7 @@ export const rgdSourcesPage = {
             .src-carte { grid-template-columns: 26px minmax(0, 1fr) auto; row-gap: 4px; }
             .src-carte .src-ch { grid-column: 2 / 3; grid-row: 2; color: var(--muted); font-size: 12px; }
             .src-carte .src-date { grid-column: 3; grid-row: 2; font-size: 12px; text-align: right; }
-            .src-carte .src-select { grid-column: 2 / -1; justify-self: start; }
+            .src-carte .src-select, .src-carte .src-autre { grid-column: 2 / -1; justify-self: start; }
           }
           @media (prefers-reduced-motion: reduce) {
             .src-arc, .ecran-tb .rgd-toile .toile-forme { transition: none !important; }
@@ -575,6 +613,7 @@ export const rgdSourcesPage = {
         const [liste, i] = b.dataset.src.split(':');
         const l = (liste === 'a' ? lignes : recap)[Number(i)];
         if (!l) return;
+        if (b.value === AUTRE) { state.saisie = liste + ':' + l.cle; draw(); return; }
         // « — Choisir — » efface la source.
         const valeur = b.value;
         b.disabled = true;
@@ -583,6 +622,28 @@ export const rgdSourcesPage = {
         toast(valeur ? `${l.client} : « ${valeur} »` : `${l.client} : source effacée`);
         if (liste === 'r' && valeur) state.edite = null;
         draw();
+      });
+      root.querySelectorAll('form[data-autre]').forEach(fm => {
+        const champ = fm.querySelector('input');
+        champ.focus();
+        const fermer = () => { state.saisie = null; draw(); };
+        fm.querySelector('[data-annule]').onclick = fermer;
+        champ.onkeydown = (e) => { if (e.key === 'Escape') fermer(); };
+        fm.onsubmit = async (e) => {
+          e.preventDefault();
+          const [liste, i] = fm.dataset.autre.split(':');
+          const l = (liste === 'a' ? lignes : recap)[Number(i)];
+          if (!l || !champ.value.trim()) return;
+          fm.querySelectorAll('input, button').forEach(x => { x.disabled = true; });
+          const a = await ajouterSource(champ.value, BRANCHES.map(([k]) => k));
+          if (!a.ok) { toast(`Source non ajoutée — ${a.motif}`, 'err'); draw(); return; }
+          const r = await enregistrerSource(l, a.nom);
+          state.saisie = null;
+          if (!r.ok) { toast(`Source non enregistrée — ${r.motif}`, 'err'); draw(); return; }
+          toast(`${l.client} : « ${a.nom} » — ajouté à la liste`);
+          if (liste === 'r') state.edite = null;
+          draw();
+        };
       });
     };
 

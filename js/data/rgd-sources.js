@@ -39,6 +39,11 @@ import { scope } from './scope.js';
 import { justifier } from './rgd-bilan.js';
 
 const CLE_REGLAGE = 'sources_chantiers';
+// Les sources écrites à la main derrière « Autre » (03/12/2026, Élodie : « quand
+// on sélectionne autre je voudrais avoir la possibilité d'écrire et d'ajouter
+// une nouvelle ligne à la liste déroulante »). Une liste partagée : ce qu'une
+// personne ajoute, toutes la retrouvent dans la liste, dans l'ordre d'ajout.
+const CLE_AJOUTS = 'sources_ajoutees';
 
 const norm = (v) => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toUpperCase().replace(/^SCI\s+/, '').replace(/[^A-Z0-9-]+/g, ' ').trim();
@@ -49,10 +54,47 @@ export const sourceDite = (x) => String(x?.comment_connu || '').trim()
   || (x?.apporteur_id ? 'Partenaire / apporteur' : '')
   || (x?.source === 'meta_ads' ? 'Meta Ads' : '');
 
-function reglage() {
-  const brut = db.t('rgd_reglages').find(r => r.cle === CLE_REGLAGE)?.valeur;
-  if (!brut) return {};
-  try { return (typeof brut === 'string' ? JSON.parse(brut) : brut) || {}; } catch { return {}; }
+function lireReglage(cle, defaut) {
+  const brut = db.t('rgd_reglages').find(r => r.cle === cle)?.valeur;
+  if (!brut) return defaut;
+  try { return (typeof brut === 'string' ? JSON.parse(brut) : brut) || defaut; } catch { return defaut; }
+}
+const reglage = () => lireReglage(CLE_REGLAGE, {});
+
+async function ecrireReglage(cle, valeur) {
+  const valeurJson = JSON.stringify(valeur);
+  const existe = db.t('rgd_reglages').some(r => r.cle === cle);
+  if (existe) await db.update('rgd_reglages', cle, { valeur: valeurJson });
+  else await db.insert('rgd_reglages', { cle, valeur: valeurJson });
+  await db.recharger('rgd_reglages');
+}
+
+/** Les sources ajoutées à la main, dans l'ordre où elles l'ont été. */
+export function sourcesAjoutees() {
+  const l = lireReglage(CLE_AJOUTS, []);
+  return Array.isArray(l) ? l.filter(x => typeof x === 'string' && x.trim()) : [];
+}
+
+/**
+ * Ajoute une source à la liste partagée et rend le nom à enregistrer.
+ * ⚠ UNE SOURCE QUI EXISTE DÉJÀ N'EST PAS AJOUTÉE UNE SECONDE FOIS : « bouche à
+ * oreille » et « Bouche à oreille » feraient deux branches sur la toile. On
+ * compare sans casse ni accents à `existantes` (la liste de base) et aux
+ * ajouts, et on rend le nom déjà connu.
+ */
+export async function ajouterSource(nom, existantes = []) {
+  const v = String(nom || '').trim().replace(/\s+/g, ' ');
+  if (!v) return { ok: false, motif: 'nom vide' };
+  const cmp = (x) => norm(x).replace(/ /g, '');
+  try {
+    // ⚠ RELIRE AVANT D'ÉCRIRE : une seule ligne pour toute l'équipe.
+    await db.recharger('rgd_reglages');
+    const l = sourcesAjoutees();
+    const deja = [...existantes, ...l].find(x => cmp(x) === cmp(v));
+    if (deja) return { ok: true, nom: deja };
+    await ecrireReglage(CLE_AJOUTS, [...l, v]);
+    return { ok: true, nom: v };
+  } catch (e) { return { ok: false, motif: String(e?.message || e) }; }
 }
 
 /** Les fiches (et la demande) d'un chantier du bilan. */
@@ -150,11 +192,7 @@ export async function enregistrerSource(l, valeur) {
       await db.recharger('rgd_reglages');
       const m = reglage();
       if (v) m[l.cle] = v; else delete m[l.cle];
-      const valeurJson = JSON.stringify(m);
-      const existe = db.t('rgd_reglages').some(r => r.cle === CLE_REGLAGE);
-      if (existe) await db.update('rgd_reglages', CLE_REGLAGE, { valeur: valeurJson });
-      else await db.insert('rgd_reglages', { cle: CLE_REGLAGE, valeur: valeurJson });
-      await db.recharger('rgd_reglages');
+      await ecrireReglage(CLE_REGLAGE, m);
     }
     return { ok: true };
   } catch (e) { return { ok: false, motif: String(e?.message || e) }; }
