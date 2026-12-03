@@ -52,7 +52,8 @@
 import { db } from './db.js';
 import { scope } from './scope.js';
 import { justifier, bilanSaisi, bilanDetails } from './rgd-bilan.js';
-import { etapeDuPlanning } from './rgd-etapes.js';
+import { etapeDuPlanning, aujourdhui } from './rgd-etapes.js';
+import { creerApport, majApport } from './rgd-partenaires.js';
 
 const CLE_REGLAGE = 'sources_chantiers';
 // Les sources écrites à la main derrière « Autre » (03/12/2026, Élodie : « quand
@@ -60,6 +61,23 @@ const CLE_REGLAGE = 'sources_chantiers';
 // une nouvelle ligne à la liste déroulante »). Une liste partagée : ce qu'une
 // personne ajoute, toutes la retrouvent dans la liste, dans l'ordre d'ajout.
 const CLE_AJOUTS = 'sources_ajoutees';
+// L'apporteur d'un chantier SANS FICHE (03/12/2026, détail par apporteur) :
+// `{ CLE_DU_CHANTIER: id_apporteur }`. Avec une fiche, c'est son `apporteur_id`.
+const CLE_APPORTEURS = 'apporteurs_chantiers';
+
+/**
+ * Les apporteurs de RGD, pour la liste de choix : `[{ id, nom, actif }]`.
+ * ⚠ `rgd_apporteurs` PORTE AUSSI LES FOURNISSEURS (13 sur 19 au 03/12/2026).
+ * MÊME RÈGLE QUE L'ÉCRAN APPORTEURS D'AFFAIRES (`estApporteur`) : tout ce qui
+ * n'est pas fournisseur, fiches sans type comprises — sinon une fiche visible
+ * là-bas manquerait ici.
+ */
+export function apporteursRgd() {
+  return scope.rgd('rgd_apporteurs').filter(a => (a.type_partenaire || 'apporteur') !== 'fournisseur')
+    .map(a => ({ id: a.id, actif: a.actif !== false,
+      nom: a.societe || a.raison_sociale || [a.prenom, a.nom].filter(Boolean).join(' ') || '(sans nom)' }))
+    .sort((a, b) => (b.actif - a.actif) || a.nom.localeCompare(b.nom, 'fr'));
+}
 
 // Une couleur fixe par source : la même source garde sa couleur d'une visite à
 // l'autre, quel que soit son rang. Gris = inconnue, ce qui reste à remplir.
@@ -240,10 +258,60 @@ function chantiersDuPlanning(fiches, demandes, numerosSaisis) {
       signeLe: String(lignes[0].date_debut || '').slice(0, 10),
       montant: ds.reduce((t, d) => t + (Number(d.montant_ht) || 0), 0), nbDevis: ds.length,
       fiches: estDemande ? [] : [x], fiche: estDemande ? null : x, demande: estDemande ? x : null,
-      source: sourceDite(x), enCours: etape === 'chantier_encours', nonSigne, planning: true });
+      source: sourceDite(x), apporteurId: x.apporteur_id || '', enCours: etape === 'chantier_encours', nonSigne, planning: true });
   }
   return out;
 }
+
+// ⚠ L'ÉCRAN APPORTEURS D'AFFAIRES TIENT SON PROPRE REGISTRE (03/12/2026, Élodie :
+// « on peut retrouver quelques apporteurs dans l'écran apporteurs d'affaires,
+// j'aimerais que ce soit connecté ») : `rgd_apports`, une ligne par affaire
+// présentée, le client écrit en texte libre (« Mme Delong », « Meunier »). Une
+// fiche « Partenaire / apporteur » sans `apporteur_id` y prend son apporteur
+// quand un NOM de famille y correspond.
+// ⚠ PRUDENT, PAS DEVIN : un apport « perdu » est écarté (pas de chantier, donc
+// sans doute une autre personne) ; une seule lettre d'écart est tolérée à
+// partir de six lettres (« Valette » contre « VALLETTE ») ; deux apporteurs
+// différents pour un même nom = on ne choisit pas. Rien n'est écrit : c'est
+// une lecture, et le choix fait dans la liste l'emporte toujours.
+const CIVILITES = new Set(['M', 'MR', 'MME', 'MLLE', 'MONSIEUR', 'MADAME', 'MADEMOISELLE', 'ET', 'DE', 'DU', 'LA', 'LE', 'LES']);
+const motsNom = (v) => norm(v).split(/[\s-]+/).filter(m => m.length >= 3 && !CIVILITES.has(m));
+const unEcart = (a, b) => {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 6 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, ecarts = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++ecarts > 1) return false;
+    if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+  }
+  return ecarts + (a.length - i) + (b.length - j) <= 1;
+};
+const apportsDuNom = (noms) => {
+  const mots = new Set(noms.flatMap(motsNom));
+  if (!mots.size) return [];
+  return scope.rgd('rgd_apports')
+    .filter(a => a.issue !== 'perdu' && a.apporteur_id)
+    .filter(a => motsNom(a.client).some(m => [...mots].some(n => unEcart(m, n))));
+};
+function apporteurDesApports(noms) {
+  const ids = new Set(apportsDuNom(noms).map(a => a.apporteur_id));
+  return ids.size === 1 ? [...ids][0] : '';
+}
+// Les noms d'un chantier pour le rapprochement : ceux de ses fiches, sinon
+// le nom écrit dans la liste.
+const nomsDe = (l) => {
+  const n = (l.fiches || []).map(f => {
+    const c = f.contact_id && db.byId('contacts', f.contact_id);
+    const o = f.organisation_id && db.byId('organisations', f.organisation_id);
+    return c?.last_name || o?.name || o?.raison_sociale || '';
+  }).filter(Boolean);
+  return n.length ? n : [l.client];
+};
+// La marque des lignes d'apport posées par l'écran Sources : c'est elle qui
+// permet de DÉPLACER la ligne quand on change d'apporteur, sans jamais toucher
+// une ligne saisie à la main sur l'écran Apporteurs d'affaires.
+const MARQUE_SOURCES = 'Ajouté depuis l’écran Sources';
 
 export function clientsSignes() {
   if (!scope.canRgd) return [];
@@ -259,11 +327,13 @@ export function clientsSignes() {
     return [f.id, { nom, prenom, complet: `${nom}|${prenom}` }];
   }));
   const regl = reglage();
+  const reglApp = lireReglage(CLE_APPORTEURS, {});
   const lignes = groupes.map(g => {
     const { fiches: fs, demande } = rattacher(g, fiches, demandes, devisParNumero, identite);
     const source = fs.map(sourceDite).find(Boolean) || sourceDite(demande) || String(regl[g.cle] || '').trim();
+    const apporteurId = fs.map(f => f.apporteur_id).find(Boolean) || demande?.apporteur_id || reglApp[g.cle] || '';
     return { cle: g.cle, client: g.client || g.cle, chantier: g.chantier || '', signeLe: g.derniere || '',
-      montant: g.montant, nbDevis: g.devis.length, fiches: fs, fiche: fs[0] || null, demande, source };
+      montant: g.montant, nbDevis: g.devis.length, fiches: fs, fiche: fs[0] || null, demande, source, apporteurId };
   });
   // ⚠ UNE PERSONNE DÉJÀ LISTÉE N'A PAS UNE SECONDE LIGNE : Prié (Gouvieux) est
   // dans la liste 2025 d'Élodie ET au planning depuis le 16/11 — le même
@@ -276,7 +346,74 @@ export function clientsSignes() {
     if (!p.nonSigne) { r.montant += p.montant; r.nbDevis += p.nbDevis; }
     r.enCours = p.enCours;
   }
+  // L'apporteur que la fiche ne nomme pas, lu dans le tableau des apports.
+  for (const l of lignes) {
+    if (l.apporteurId || l.source !== 'Partenaire / apporteur') continue;
+    const noms = l.fiches.map(f => identite.get(f.id)?.nom).filter(Boolean);
+    const id = apporteurDesApports(noms.length ? noms : [norm(l.client)]);
+    if (id) { l.apporteurId = id; l.apporteurLu = true; }
+  }
   return lignes.sort((a, b) => String(b.signeLe).localeCompare(String(a.signeLe)));
+}
+
+/**
+ * Écrit l'apporteur d'un chantier, au même endroit que sa source : ses fiches,
+ * sinon sa demande, sinon le réglage `apporteurs_chantiers`. Rend `{ ok, motif? }`.
+ * ⚠ C'EST LE MÊME `apporteur_id` QUE LA FICHE PROJET : la fiche, la colonne
+ * Provenance et l'écran Apporteurs le liront aussi.
+ */
+export async function enregistrerApporteur(l, id) {
+  const v = String(id || '').trim() || null;
+  try {
+    if (l.fiches?.length) {
+      for (const f of l.fiches) await db.update('rgd_clients', f.id, { apporteur_id: v });
+    } else if (l.demande) {
+      await db.update('rgd_demandes', l.demande.id, { apporteur_id: v });
+    } else {
+      await db.recharger('rgd_reglages');
+      const m = lireReglage(CLE_APPORTEURS, {});
+      if (v) m[l.cle] = v; else delete m[l.cle];
+      await ecrireReglage(CLE_APPORTEURS, m);
+    }
+    const apport = await poserApport(l, v);
+    return { ok: true, apport };
+  } catch (e) { return { ok: false, motif: String(e?.message || e) }; }
+}
+
+/**
+ * ⚠ LA LIGNE DU TABLEAU DES APPORTS (03/12/2026, Élodie : « oui ajoute aussi
+ * la ligne ») : choisir un apporteur dans Sources l'inscrit aussi dans
+ * `rgd_apports`, pour que l'écran Apporteurs d'affaires le compte.
+ *  - une ligne existe déjà pour ce nom chez CET apporteur → rien (pas de doublon) ;
+ *  - une ligne posée par Sources existe chez un AUTRE apporteur → elle est
+ *    déplacée (on corrige un choix, on n'en ajoute pas un second) ;
+ *  - sinon une ligne neuve : date du chantier, « Gagné » si le devis est
+ *    signé (vide sinon), montant du devis ; la commission reste à saisir.
+ * Effacer l'apporteur NE SUPPRIME PAS la ligne : elle peut avoir reçu une
+ * commission entre-temps ; on la retire à la main sur l'écran Apporteurs.
+ * Rend 'cree', 'deplace', 'existe' ou '' (rien à faire).
+ */
+async function poserApport(l, id) {
+  if (!id) return '';
+  const lies = apportsDuNom(nomsDe(l));
+  if (lies.some(a => a.apporteur_id === id)) return 'existe';
+  const notreLigne = lies.find(a => String(a.notes || '').includes(MARQUE_SOURCES));
+  if (notreLigne) {
+    const r = await majApport(notreLigne.id, { apporteur_id: id });
+    if (!r.ok) throw new Error(r.motif || 'ligne d’apport non déplacée');
+    return 'deplace';
+  }
+  const montant = l.nonSigne ? null : (Number(l.montant) || null);
+  const r = await creerApport({
+    apporteur_id: id,
+    date_apport: String(l.signeLe || '').slice(0, 10) || aujourdhui(),
+    client: l.client,
+    issue: l.nonSigne ? null : 'gagne',
+    montant_devis: montant,
+    notes: MARQUE_SOURCES + (l.chantier ? ` — ${l.chantier}` : ''),
+  });
+  if (!r.ok) throw new Error(r.motif || 'ligne d’apport non créée');
+  return 'cree';
 }
 
 /**

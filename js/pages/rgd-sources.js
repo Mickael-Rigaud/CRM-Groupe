@@ -29,8 +29,9 @@ import { scope } from '../data/scope.js';
 import { esc, eur, fmtDate, toast } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadre, guard } from './rgd-espace.js';
-import { clientsSignes, enregistrerSource, sourcesAjoutees, ajouterSource, couleurSource } from '../data/rgd-sources.js';
-import { CONNU } from '../data/rgd-formulaire.js';
+import { clientsSignes, enregistrerSource, sourcesAjoutees, ajouterSource, couleurSource,
+  apporteursRgd, enregistrerApporteur } from '../data/rgd-sources.js';
+import { CONNU, CONNU_APPORTEUR as APPORTEUR } from '../data/rgd-formulaire.js';
 import { ouvrirFicheDuClient } from './rgd-clients.js';
 
 // Les couleurs des sources vivent dans js/data/rgd-sources.js (`couleurSource`).
@@ -362,6 +363,42 @@ export const rgdSourcesPage = {
       const p = state.premier && !SANS_MOUVEMENT();
       // Au premier passage les barres partent de zéro ; ensuite elles sont posées.
       const larg = (v) => `data-large="${v.toFixed(1)}" style="width:${v.toFixed(1)}%`;
+      // Une ligne de chantier sous une barre dépliée.
+      const ligneDetail = (l, b) => {
+        const liste = b.o ? 'r' : 'u';
+        const i = (b.o ? recap : restants).indexOf(l);
+        const edit = state.edite === l.cle || !b.o;
+        return `<div class="src-ligne${state.edite === l.cle ? ' ouvert' : ''}">
+          <div class="src-qui">${l.fiche ? `<button type="button" class="lien" data-fiche="${liste}:${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>` : `<b>${esc(l.client)}</b>`}
+            <span>${esc([l.chantier, fmtDate(l.signeLe)].filter(Boolean).join(' · '))}${l.enCours ? ' <span class="src-etat">en cours</span>' : ''}${l.nonSigne ? ' <span class="src-etat gris">devis non signé</span>' : ''}${b.o === APPORTEUR && l.apporteurLu ? ' <span class="src-etat gris" title="Apporteur retrouvé dans le tableau des apports de l’écran Apporteurs d’affaires">repris des apports</span>' : ''}</span></div>
+          ${b.o === APPORTEUR ? choixApporteur(l, liste + ':' + i) : ''}
+          <span class="src-montant">${esc(eur(l.montant))}</span>
+          ${b.o ? `<button type="button" class="src-changer" data-changer="${esc(l.cle)}">${state.edite === l.cle ? 'Fermer' : 'Changer'}</button>` : ''}
+        </div>${edit ? `<div class="src-ligne-choix">${pastilles(l, liste + ':' + i)}</div>` : ''}`;
+      };
+      const apporteurs = apporteursRgd();
+      const nomApporteur = (id) => apporteurs.find(a => a.id === id)?.nom || '';
+      const choixApporteur = (l, ref) => `<select class="src-app-select" data-app="${ref}" aria-label="Apporteur de ${esc(l.client)}">
+          <option value="">— Quel apporteur ? —</option>
+          ${apporteurs.map(a => `<option value="${esc(a.id)}"${a.id === l.apporteurId ? ' selected' : ''}>${esc(a.nom)}${a.actif ? '' : ' (inactif)'}</option>`).join('')}
+          ${l.apporteurId && !nomApporteur(l.apporteurId) ? `<option value="${esc(l.apporteurId)}" selected>(apporteur retiré)</option>` : ''}
+        </select>`;
+      // Les chantiers de « Partenaire / apporteur », rangés par apporteur :
+      // le plus gros chiffre en haut, « non précisé » toujours en dernier.
+      const detailApporteurs = (lignesB) => {
+        const g = new Map();
+        for (const l of lignesB) {
+          const k = l.apporteurId && nomApporteur(l.apporteurId) ? l.apporteurId : '';
+          if (!g.has(k)) g.set(k, []);
+          g.get(k).push(l);
+        }
+        const somme = (ls) => ls.reduce((t, l) => t + (l.montant || 0), 0);
+        return [...g.entries()]
+          .sort(([ka, a], [kb, b]) => (!ka - !kb) || (somme(b) - somme(a)) || (b.length - a.length))
+          .map(([k, ls]) => `<div class="src-app-tete"><b${k ? '' : ' class="gris"'}>${esc(k ? nomApporteur(k) : 'Apporteur non précisé')}</b>
+              <span>${pluriel(ls.length, 'chantier')}</span><em>${esc(eur(somme(ls)))}</em></div>
+            ${[...ls].sort((p, q) => q.montant - p.montant).map(l => ligneDetail(l, { o: APPORTEUR })).join('')}`).join('');
+      };
       const CIRC = 326.7;
       const arc = (CIRC * (1 - pctFait / 100)).toFixed(1);
 
@@ -416,6 +453,11 @@ export const rgdSourcesPage = {
                 chaque chantier et donc supprimer le récapitulatif par source »).
                 Le récapitulatif est parti ; son « Changer » vit ici, sous la barre.
                 Une seule barre ouverte à la fois. */ ''}
+          ${/* ⚠ « PARTENAIRE / APPORTEUR » SE DÉPLIE PAR APPORTEUR (03/12/2026,
+                option 2 choisie par Élodie) : qui apporte combien de chantiers et
+                de chiffre. Chaque ligne porte une liste pour nommer son apporteur ;
+                le choix écrit `apporteur_id` sur la fiche (le même que la fiche
+                projet), sinon la demande, sinon le réglage `apporteurs_chantiers`. */ ''}
           <section class="card tb-x7 src-calme">
             <div class="card-head"><h2>Chiffre signé par source</h2>
               <span class="grow"></span><span class="muted small">Cliquer une source pour voir ses chantiers</span></div>
@@ -428,17 +470,7 @@ export const rgdSourcesPage = {
                 <span>${pluriel(b.lignes.length, 'chantier')}</span><em>${esc(eur(b.montant))}</em><i class="src-chevron"></i></div>
               <div class="tb-piste"><i ${larg(b.montant / maxBarre * 100)};background:${b.o ? `linear-gradient(90deg, ${couleurSource(b.o)}, color-mix(in srgb, ${couleurSource(b.o)} 55%, #fff))` : 'repeating-linear-gradient(135deg,#CBD5E1 0 6px,#E2E8F0 6px 12px)'}"></i></div>
               </button>
-              ${ouvert ? `<div class="src-detail">${[...b.lignes].sort((p, q) => q.montant - p.montant).map(l => {
-                const liste = b.o ? 'r' : 'u';
-                const i = (b.o ? recap : restants).indexOf(l);
-                const edit = state.edite === l.cle || !b.o;
-                return `<div class="src-ligne${state.edite === l.cle ? ' ouvert' : ''}">
-                  <div class="src-qui">${l.fiche ? `<button type="button" class="lien" data-fiche="${liste}:${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>` : `<b>${esc(l.client)}</b>`}
-                    <span>${esc([l.chantier, fmtDate(l.signeLe)].filter(Boolean).join(' · '))}${l.enCours ? ' <span class="src-etat">en cours</span>' : ''}${l.nonSigne ? ' <span class="src-etat gris">devis non signé</span>' : ''}</span></div>
-                  <span class="src-montant">${esc(eur(l.montant))}</span>
-                  ${b.o ? `<button type="button" class="src-changer" data-changer="${esc(l.cle)}">${state.edite === l.cle ? 'Fermer' : 'Changer'}</button>` : ''}
-                </div>${edit ? `<div class="src-ligne-choix">${pastilles(l, liste + ':' + i)}</div>` : ''}`;
-              }).join('')}</div>` : ''}
+              ${ouvert ? `<div class="src-detail">${b.o === APPORTEUR ? detailApporteurs(b.lignes) : [...b.lignes].sort((p, q) => q.montant - p.montant).map(l => ligneDetail(l, b)).join('')}</div>` : ''}
             </div>`;
             }).join('')}</div>
           </section>
@@ -589,6 +621,15 @@ export const rgdSourcesPage = {
             font-weight: 650; color: var(--muted); cursor: pointer; transition: .2s; }
           .src-changer:hover, .src-ligne.ouvert .src-changer { color: #fff; background: var(--c); border-color: var(--c); }
           .src-ligne-choix { padding: 2px 16px 12px; animation: srcDeplie .3s ease; }
+          .src-app-tete { display: flex; align-items: baseline; gap: 10px; padding: 10px 16px 8px; border-top: 1px solid var(--line);
+            background: color-mix(in srgb, var(--c) 6%, #fff); font-size: 12.5px; }
+          .src-app-tete:first-child { border-top: 0; }
+          .src-app-tete b { flex: 1; font-weight: 750; color: var(--c); }
+          .src-app-tete b.gris { color: var(--muted); font-weight: 650; }
+          .src-app-tete span { color: var(--muted); font-size: 11.5px; } .src-app-tete em { font-style: normal; font-weight: 750; }
+          .src-app-select { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font-size: 11.5px; background: #fff;
+            color: var(--ink, #15162A); max-width: 190px; cursor: pointer; }
+          .src-app-select:focus-visible { outline: 2px solid var(--c); outline-offset: 1px; }
           @keyframes srcDeplie { from { opacity: 0; transform: translateY(-4px) } }
 
           @media (max-width: 1100px) {
@@ -620,6 +661,19 @@ export const rgdSourcesPage = {
         const [liste, i] = b.dataset.fiche.split(':');
         const l = ({ r: recap, u: restants })[liste]?.[Number(i)];
         if (l?.fiche) ouvrirFicheDuClient(l.fiche, draw);
+      });
+      root.querySelectorAll('select[data-app]').forEach(b => b.onchange = async () => {
+        const [liste, i] = b.dataset.app.split(':');
+        const l = ({ r: recap, u: restants })[liste]?.[Number(i)];
+        if (!l) return;
+        const id = b.value;
+        b.disabled = true;
+        const r = await enregistrerApporteur(l, id);
+        if (!r.ok) { toast(`Apporteur non enregistré — ${r.motif}`, 'err'); draw(); return; }
+        const nom = apporteursRgd().find(a => a.id === id)?.nom;
+        const suite = { cree: ' — ligne ajoutée aux apports', deplace: ' — ligne des apports déplacée' }[r.apport] || '';
+        toast(nom ? `${l.client} : apporté par ${nom}${suite}` : `${l.client} : apporteur effacé (la ligne des apports reste, à retirer sur l’écran Apporteurs si besoin)`);
+        draw();
       });
       root.querySelectorAll('[data-changer]').forEach(b => b.onclick = () => {
         state.edite = state.edite === b.dataset.changer ? null : b.dataset.changer;
