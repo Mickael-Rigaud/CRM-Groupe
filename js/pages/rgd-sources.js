@@ -40,6 +40,10 @@ export const rgdSourcesPage = {
           `<option value="${esc(o)}"${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
       };
       const corps = `
+        ${/* Le chemin du retour (03/12/2026, Élodie) : l'écran n'est pas dans le
+              menu, on y arrive depuis Clients & prospects et il faut pouvoir y
+              revenir sans la flèche du navigateur. */ ''}
+        <p style="margin:0 0 12px"><a href="#/rgd/clients" class="btn ghost sm">‹ Retour à Clients &amp; prospects</a></p>
         <section class="card">
           <div class="card-head"><h2>Clients signés sans source</h2>
             <span class="muted small">${restants.length

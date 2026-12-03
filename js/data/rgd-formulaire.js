@@ -85,7 +85,14 @@ export const CONNU_APPORTEUR = 'Partenaire / apporteur';
 // toujours, donc une demande du site peut encore les porter. Elle s'affichera
 // alors en bout de liste, cochée, en trait discontinu — la règle de
 // `avecLesPresentes`. On ne perd rien, on ne les propose plus à la saisie.
-export const CONNU = [CONNU_RECOMMANDATION, CONNU_APPORTEUR, 'Recherche Google',
+//
+// ⚠ « Réseau personnel » ENTRE LE 03/12/2026 (Élodie : « qui pourrait résumer
+// le perso, l'entourage perso ou le réseau perso » ; « Entourage perso »
+// refusé). Famille, amis, relations de Mickael : ni une recommandation d'un
+// client, ni un apporteur.
+// ⚠ LE MOT « réseau » Y EST : `VIA` (pages/rgd-clients.js) range tout ce qui
+// le contient en « Réseaux sociaux », SAUF « réseau perso… », testé avant.
+export const CONNU = [CONNU_RECOMMANDATION, 'Réseau personnel', CONNU_APPORTEUR, 'Recherche Google',
   'Réseaux sociaux', 'Publicité (flyer, affichage…)', 'Autre'];
 
 /**

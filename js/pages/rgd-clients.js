@@ -375,7 +375,10 @@ const ditProvenance = (cle) => PROVENANCES.find(x => x.key === cle) || PROVENANC
 // Le « connu via » du formulaire, tel que la personne l'a coché.
 const VIA = (txt) => {
   const t = String(txt || '').toLowerCase();
-  if (t.includes('recommand') || t.includes('bouche')) return 'reco';
+  // « Réseau personnel » (03/12/2026) : le bouche-à-oreille du cercle de
+  // Mickael. ⚠ AVANT le test « réseau », qui le rangerait en réseaux sociaux.
+  if (t.includes('recommand') || t.includes('bouche') || t.includes('entourage')
+      || /r[ée]seau\s+perso/.test(t)) return 'reco';
   if (t.includes('réseau') || t.includes('reseau') || t.includes('facebook')
       || t.includes('instagram') || t.includes('linkedin')) return 'reseaux';
   return null;   // « Recherche Google », « Publicité »… restent du site

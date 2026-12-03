@@ -873,7 +873,9 @@ button.esp-side-titre { background: none; border: 0; font-family: inherit; color
    `nowrap` sortirait les dernieres de l'ecran — on laisse donc s'enrouler. */
 .fa-chips.rgp-uneligne { flex-wrap: nowrap; }
 .fa-chips.rgp-uneligne .fa-chip { white-space: nowrap; padding: 6px 10px; font-size: 12px; }
-@media (max-width: 820px) { .fa-chips.rgp-uneligne { flex-wrap: wrap; } }
+/* 1100 et non 820 depuis le 03/12/2026 : avec « Réseau personnel », la rangée
+   « Connu via » débordait de 24 px sur un écran de 1024. */
+@media (max-width: 1100px) { .fa-chips.rgp-uneligne { flex-wrap: wrap; } }
 
 /* ---- Le commentaire et le rappel cote a cote ---- */
 .rgp-duo { display: grid; grid-template-columns: 1fr 1fr; gap: 13px 14px; align-items: start; }
