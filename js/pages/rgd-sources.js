@@ -339,25 +339,27 @@ export const rgdSourcesPage = {
           </section>
           ${carteToileSources({ lien: false }).replace('class="card rgd-toile"', 'class="card rgd-toile tb-x5"')}
 
-          <section class="card tb-x12 src-calme">
-            <div class="card-head"><h2>${restants.length ? 'À compléter' : 'Complétés à l’ouverture'}</h2>
+          ${/* ⚠ UNE LIGNE PAR CHANTIER, PAS UNE CARTE (03/12/2026, Élodie : « la liste
+                à compléter prend beaucoup de place pour rien »). Nom, chantier et
+                date sur une seule ligne ; et la carte disparaît quand il n'y a
+                rien à compléter. */ ''}
+          ${lignes.length ? `<section class="card tb-x12 src-calme">
+            <div class="card-head"><h2>À compléter</h2>
+              <span class="muted small" style="margin-left:10px">même champ « Connu via » que la fiche projet</span>
               <span class="grow"></span>
-              <span class="muted small">${lignes.length ? `${lignes.length - lignes.filter(l => !l.source).length} sur ${lignes.length} faits` : ''}</span></div>
-            <p class="small muted" style="margin:4px 0 12px">Comment chaque client vous a-t-il connus ? C’est le même champ « Connu via » que dans la fiche projet.
-              Un chantier sans fiche dans le CRM garde sa source ici.</p>
-            ${lignes.length ? `<div class="src-lignes">${lignes.map((l, i) => `
+              <span class="muted small">${lignes.length - lignes.filter(l => !l.source).length} sur ${lignes.length} faits</span></div>
+            <div class="src-lignes">${lignes.map((l, i) => `
               <div class="src-carte${l.source ? ' fait' : ''}" style="--c:${couleurSource(l.source)}">
                 <span class="src-avatar">${l.source ? '✓' : esc(initiales(l.client))}</span>
                 <div class="src-qui">
                   ${l.fiche ? `<button type="button" class="lien" data-ouvrir="${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>`
-                    : `<div><b>${esc(l.client)}</b> <span class="src-badge">sans fiche</span></div>`}
+                    : `<b>${esc(l.client)}</b><span class="src-badge">sans fiche</span>`}
                   <span>${l.chantier ? esc(l.chantier) + ' · ' : ''}signé le ${esc(fmtDate(l.signeLe))}${l.nbDevis > 1 ? ` · ${l.nbDevis} devis` : ''}</span>
                 </div>
                 <b class="src-montant">${esc(eur(l.montant))}</b>
                 ${pastilles(l, 'a:' + i)}
-              </div>`).join('')}</div>`
-              : '<div class="empty">Tous les chantiers avaient déjà leur source à l’ouverture de l’écran.</div>'}
-          </section>
+              </div>`).join('')}</div>
+          </section>` : ''}
 
           ${groupesRecap.length ? `<section class="card tb-x12 src-calme">
             <div class="card-head"><h2>Récapitulatif par source</h2>
@@ -405,21 +407,25 @@ export const rgdSourcesPage = {
             transition: transform 1.2s cubic-bezier(.2,.8,.2,1) .25s, opacity .6s ease .25s; }
           .tb-bento.anime > .rgd-toile:not(.tb-vu) .toile-forme { transform: scale(.05); opacity: 0; }
 
-          .src-lignes { display: grid; gap: 8px; }
-          .src-carte { display: grid; grid-template-columns: 40px minmax(180px, 1.1fr) auto minmax(0, 2fr); align-items: center; gap: 12px;
-            padding: 10px 12px; border-radius: 16px; background: #F7F7FC; border: 1px solid transparent;
-            transition: background .35s, border-color .35s, transform .25s cubic-bezier(.2,.8,.2,1); }
-          .src-carte:hover { background: #fff; border-color: var(--line); transform: translateX(3px); }
-          .src-carte.fait { background: color-mix(in srgb, var(--c) 8%, #fff); border-color: color-mix(in srgb, var(--c) 30%, transparent); }
-          .src-avatar { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 13px;
+          .src-lignes { display: grid; }
+          .src-carte { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 220px; align-items: center; gap: 12px;
+            padding: 6px 10px; border-radius: 12px; border-bottom: 1px solid var(--line);
+            transition: background .35s; }
+          .src-carte:last-child { border-bottom: 0; }
+          .src-carte:hover { background: #F7F7FC; }
+          .src-carte.fait { background: color-mix(in srgb, var(--c) 7%, #fff); }
+          .src-avatar { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 10px;
             color: #fff; background: linear-gradient(135deg, #8B7BFF, #5B52F0); letter-spacing: .02em; }
-          .src-carte.fait .src-avatar { background: var(--c); font-size: 17px; animation: srcPop .45s cubic-bezier(.2,.8,.2,1); }
+          .src-carte.fait .src-avatar { background: var(--c); font-size: 13px; animation: srcPop .45s cubic-bezier(.2,.8,.2,1); }
           @keyframes srcPop { 0% { transform: scale(.6) } 60% { transform: scale(1.15) } 100% { transform: scale(1) } }
           .src-qui { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
           .src-qui b { font-size: 13.5px; } .src-qui .lien { text-align: left; padding: 0; }
           .src-qui > span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-          .src-badge { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--muted); background: #EBEBF5;
-            border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+          /* Dans la liste à compléter : tout sur une ligne. */
+          .src-carte .src-qui { flex-direction: row; align-items: baseline; gap: 8px; white-space: nowrap; }
+          .src-carte .src-qui > span:last-child { min-width: 0; }
+          .src-badge { display: inline-block; flex: none; font-size: 10.5px; font-weight: 700; color: var(--muted); background: #EBEBF5;
+            border-radius: 999px; padding: 1px 7px; }
           .src-montant { font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: -.03em; white-space: nowrap;
             font-variant-numeric: tabular-nums; }
 
@@ -439,6 +445,7 @@ export const rgdSourcesPage = {
           .src-select.on { color: var(--text); border-style: solid; border-color: color-mix(in srgb, var(--c) 45%, transparent);
             background-color: color-mix(in srgb, var(--c) 10%, #fff); box-shadow: 0 8px 18px -14px var(--c); }
           .src-select:disabled { opacity: .5; cursor: wait; }
+          .src-carte .src-select { width: 220px; padding: 6px 30px 6px 28px; }
 
           .src-recap { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; align-items: start; }
           .src-groupe { border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid var(--line);
@@ -461,7 +468,7 @@ export const rgdSourcesPage = {
           @keyframes srcDeplie { from { opacity: 0; transform: translateY(-4px) } }
 
           @media (max-width: 1100px) {
-            .src-carte { grid-template-columns: 40px minmax(0, 1fr) auto; }
+            .src-carte { grid-template-columns: 26px minmax(0, 1fr) auto; row-gap: 6px; }
             .src-carte .src-select { grid-column: 2 / -1; justify-self: start; }
           }
           @media (prefers-reduced-motion: reduce) {
