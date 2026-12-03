@@ -448,7 +448,7 @@ export const rgdSourcesPage = {
               <span class="grow"></span>
               <span class="muted small">${lignes.length - lignes.filter(l => !l.source).length} sur ${lignes.length} faits</span></div>
             <div class="src-lignes">
-              <div class="src-tete"><span></span><span>Client</span><span>Chantier</span><span>Signé le</span>
+              <div class="src-tete"><span></span><span>Client</span><span>Chantier</span><span>Date</span>
                 <span style="text-align:right">Montant HT</span><span>Connu via</span></div>
               ${lignes.map((l, i) => `
               <div class="src-carte${l.source ? ' fait' : ''}" style="--c:${couleurSource(l.source)}">
@@ -457,7 +457,7 @@ export const rgdSourcesPage = {
                   ${l.fiche ? `<button type="button" class="lien" data-ouvrir="${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>`
                     : `<b>${esc(l.client)}</b><span class="src-badge">sans fiche</span>`}
                 </div>
-                <span class="src-ch" title="${esc(l.chantier || '')}">${l.chantier ? esc(l.chantier) : '<span class="muted">—</span>'}${l.nbDevis > 1 ? `<span class="muted"> · ${l.nbDevis} devis</span>` : ''}</span>
+                <span class="src-ch" title="${esc(l.chantier || '')}">${l.chantier ? esc(l.chantier) : '<span class="muted">—</span>'}${l.nbDevis > 1 ? `<span class="muted"> · ${l.nbDevis} devis</span>` : ''}${l.enCours ? '<span class="src-etat">en cours</span>' : ''}${l.nonSigne ? '<span class="src-etat gris">devis non signé</span>' : ''}</span>
                 <span class="src-date">${esc(fmtDate(l.signeLe))}</span>
                 <b class="src-montant">${esc(eur(l.montant))}</b>
                 ${pastilles(l, 'a:' + i)}
@@ -535,6 +535,10 @@ export const rgdSourcesPage = {
           .src-carte .src-qui { flex-direction: row; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
           .src-badge { display: inline-block; flex: none; font-size: 10.5px; font-weight: 700; color: var(--muted); background: #EBEBF5;
             border-radius: 999px; padding: 1px 7px; }
+          /* Un chantier entré par le planning (03/12/2026) le dit. */
+          .src-etat { display: inline-block; margin-left: 6px; font-size: 10.5px; font-weight: 700; color: #C2410C;
+            background: #FFEDD5; border-radius: 999px; padding: 1px 7px; }
+          .src-etat.gris { color: var(--muted); background: #EBEBF5; }
           .src-montant { font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: -.03em; white-space: nowrap;
             font-variant-numeric: tabular-nums; }
 

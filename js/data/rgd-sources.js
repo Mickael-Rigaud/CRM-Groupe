@@ -34,9 +34,25 @@
 //      (« SBARDELLA Pierre » ≠ « SBARDELLA Bernard »). Plusieurs fiches au même
 //      nom complet = la même personne en double : on écrit sur toutes.
 //   Ambigu après ça → aucune fiche, la source va dans le réglage.
+//
+// ⚠ DEPUIS LE 03/12/2026 (soir), UN CHANTIER D'AUJOURD'HUI ENTRE PAR LE
+// PLANNING, PAS PAR LA SIGNATURE (Élodie : « pas quand un devis est signé mais
+// plutôt quand il passe dans chantier en cours grâce au planning chantier »).
+// La liste est donc faite de deux morceaux :
+//   1. les exercices SAISIS du bilan (`bilan_details`, 2023 à 2025) : des
+//      chantiers faits, tels qu'Élodie les a listés — inchangé ;
+//   2. les chantiers du planning COMMENCÉS (« Chantier en cours » ou
+//      « Chantier terminé », `etapeDuPlanning`), rattachés à une fiche ou à
+//      une demande. Montant : ses devis signés absents des listes saisies ; à
+//      défaut, son devis envoyé, et la ligne le dit (`nonSigne`).
+// ⚠ UN DEVIS SIGNÉ DE L'EXERCICE EN COURS SANS CHANTIER COMMENCÉ N'Y EST PLUS :
+// il y entrera le jour où son chantier démarre au planning. L'écran ne compte
+// donc plus forcément les mêmes chantiers que le bilan pour l'exercice en
+// cours — c'est la demande, pas une dérive.
 import { db } from './db.js';
 import { scope } from './scope.js';
-import { justifier } from './rgd-bilan.js';
+import { justifier, bilanSaisi, bilanDetails } from './rgd-bilan.js';
+import { etapeDuPlanning } from './rgd-etapes.js';
 
 const CLE_REGLAGE = 'sources_chantiers';
 // Les sources écrites à la main derrière « Autre » (03/12/2026, Élodie : « quand
@@ -151,10 +167,63 @@ function rattacher(g, fiches, demandes, devisParNumero, identite) {
  * demande, source }]`, du plus récent au plus ancien. `source` vaut '' quand
  * rien ne la dit.
  */
+// Les chantiers des exercices SAISIS du bilan, regroupés par chantier comme
+// « Depuis la création » (un client sur deux exercices = une ligne).
+function groupesSaisis() {
+  const saisi = bilanSaisi(), details = bilanDetails();
+  const m = new Map();
+  for (const an of Object.keys(saisi)) {
+    if (!details[an]?.signes?.length) continue;
+    for (const g of justifier(an, 'chantiers')?.groupes || []) {
+      const x = m.get(g.cle);
+      if (!x) { m.set(g.cle, { ...g, devis: [...g.devis] }); continue; }
+      x.devis.push(...g.devis); x.montant += g.montant;
+      if (g.derniere > x.derniere) x.derniere = g.derniere;
+      if (!x.chantier && g.chantier) x.chantier = g.chantier;
+    }
+  }
+  const numeros = new Set(Object.keys(saisi).flatMap(an => (details[an]?.signes || []).map(x => x.numero).filter(Boolean)));
+  return { groupes: [...m.values()], numeros };
+}
+
+// Les chantiers COMMENCÉS du planning, un par fiche (ou demande).
+function chantiersDuPlanning(fiches, demandes, numerosSaisis) {
+  const planning = db.t('rgd_planning').filter(p => p.genre !== 'formation');
+  const devis = scope.rgd('rgd_devis');
+  const devisCrm = scope.rgd('rgd_devis_crm').filter(d => d.genre === 'devis' && d.numero);
+  const sien = (d, x) => (!!d.contact_id && d.contact_id === x.contact_id)
+    || (!!d.organisation_id && d.organisation_id === x.organisation_id);
+  const out = [];
+  const vus = new Set();
+  for (const [x, estDemande] of [...fiches.map(f => [f, false]), ...demandes.map(d => [d, true])]) {
+    const lignes = planning.filter(p => (estDemande ? p.demande_id : p.fiche_id) === x.id)
+      .sort((a, b) => String(a.date_debut).localeCompare(String(b.date_debut)));
+    if (!lignes.length) continue;
+    const etape = etapeDuPlanning(x, planning);
+    if (etape !== 'chantier_encours' && etape !== 'chantier_termine') continue;
+    // Une demande et la fiche de la même personne : une seule ligne.
+    const qui = x.contact_id ? 'c:' + x.contact_id : x.organisation_id ? 'o:' + x.organisation_id : x.id;
+    if (vus.has(qui)) continue;
+    vus.add(qui);
+    const neufs = (l) => l.filter(d => sien(d, x) && !numerosSaisis.has(d.numero));
+    let ds = [...neufs(devis).filter(d => d.statut === 'signe'), ...neufs(devisCrm).filter(d => d.statut === 'signe')];
+    const nonSigne = !ds.length;
+    if (nonSigne) ds = neufs(devis).filter(d => d.statut === 'envoye');
+    const c = x.contact_id && db.byId('contacts', x.contact_id);
+    const o = x.organisation_id && db.byId('organisations', x.organisation_id);
+    const client = (c ? [c.first_name, c.last_name].filter(Boolean).join(' ') : o?.name || o?.raison_sociale) || lignes[0].titre || '—';
+    out.push({ cle: 'planning:' + lignes[0].id, client, chantier: lignes[0].adresse || lignes[0].titre || '',
+      signeLe: String(lignes[0].date_debut || '').slice(0, 10),
+      montant: ds.reduce((t, d) => t + (Number(d.montant_ht) || 0), 0), nbDevis: ds.length,
+      fiches: estDemande ? [] : [x], fiche: estDemande ? null : x, demande: estDemande ? x : null,
+      source: sourceDite(x), enCours: etape === 'chantier_encours', nonSigne, planning: true });
+  }
+  return out;
+}
+
 export function clientsSignes() {
   if (!scope.canRgd) return [];
-  const j = justifier('total', 'chantiers');
-  const groupes = j?.groupes || [];
+  const { groupes, numeros } = groupesSaisis();
   const fiches = scope.rgd('rgd_clients');
   const demandes = scope.rgd('rgd_demandes');
   const devisParNumero = new Map(scope.rgd('rgd_devis').filter(d => d.numero).map(d => [d.numero, d]));
@@ -166,12 +235,24 @@ export function clientsSignes() {
     return [f.id, { nom, prenom, complet: `${nom}|${prenom}` }];
   }));
   const regl = reglage();
-  return groupes.map(g => {
+  const lignes = groupes.map(g => {
     const { fiches: fs, demande } = rattacher(g, fiches, demandes, devisParNumero, identite);
     const source = fs.map(sourceDite).find(Boolean) || sourceDite(demande) || String(regl[g.cle] || '').trim();
     return { cle: g.cle, client: g.client || g.cle, chantier: g.chantier || '', signeLe: g.derniere || '',
       montant: g.montant, nbDevis: g.devis.length, fiches: fs, fiche: fs[0] || null, demande, source };
-  }).sort((a, b) => String(b.signeLe).localeCompare(String(a.signeLe)));
+  });
+  // ⚠ UNE PERSONNE DÉJÀ LISTÉE N'A PAS UNE SECONDE LIGNE : Prié (Gouvieux) est
+  // dans la liste 2025 d'Élodie ET au planning depuis le 16/11 — le même
+  // chantier. Ses devis signés depuis s'ajoutent à sa ligne ; un devis
+  // seulement envoyé ne s'ajoute pas à un chiffre déjà signé.
+  for (const p of chantiersDuPlanning(fiches, demandes, numeros)) {
+    const r = lignes.find(l => (p.fiche && l.fiches.some(f => f.id === p.fiche.id))
+      || (p.demande && l.demande?.id === p.demande.id));
+    if (!r) { lignes.push(p); continue; }
+    if (!p.nonSigne) { r.montant += p.montant; r.nbDevis += p.nbDevis; }
+    r.enCours = p.enCours;
+  }
+  return lignes.sort((a, b) => String(b.signeLe).localeCompare(String(a.signeLe)));
 }
 
 /**
