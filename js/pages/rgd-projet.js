@@ -62,6 +62,7 @@ import { esc, openModal, closeModal, toast, toastGeste, fmtDate } from '../ui.js
 // FORMULAIRE qui ne les écrit plus, pas la règle qui disparaît.
 import { titresPrestationsCreees, chargerTitresPrestations } from '../data/rgd-prestations.js';
 import { sourcesAjoutees, ajouterSource } from '../data/rgd-sources.js';
+import { creerPartenaire } from '../data/rgd-partenaires.js';
 import { DEMANDEUR, BIEN, RESIDENCE, TRAVAUX, BUDGETS, CONNU, listeTravaux, CHANTIERS,
          CONNU_RECOMMANDATION, CONNU_APPORTEUR } from '../data/rgd-formulaire.js';
 import { valeursProjet, valeursSuivi, personneDe, enregistrerProjet, ditCreneau,
@@ -146,10 +147,19 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
 
   // On montre la société quand elle existe, sinon la personne : c'est sous ce
   // nom-là qu'un partenaire se désigne au téléphone.
-  const choixApporteurs = (apporteurs || scope.rgd('rgd_apporteurs') || [])
-    .map(a => [a.id, a.societe || a.raison_sociale
-      || [a.prenom, a.nom].filter(Boolean).join(' ') || '(sans nom)'])
-    .sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+  // ⚠ RELUE À CHAQUE DESSIN (03/12/2026) : un partenaire créé depuis la fiche
+  // (« + Nouveau partenaire… ») doit apparaître tout de suite dans la liste.
+  // ⚠ SANS LES FOURNISSEURS, même règle que l'écran Apporteurs d'affaires
+  // (`estApporteur`) — sauf celui déjà posé sur la fiche, qu'on ne cache pas.
+  const choixApporteurs = () => {
+    const base = scope.rgd('rgd_apporteurs');
+    return ((base && base.length ? base : apporteurs) || [])
+      .filter(a => (a.type_partenaire || 'apporteur') !== 'fournisseur' || a.id === v.apporteur_id)
+      .map(a => [a.id, a.societe || a.raison_sociale
+        || [a.prenom, a.nom].filter(Boolean).join(' ') || '(sans nom)'])
+      .sort((a, b) => a[1].localeCompare(b[1], 'fr'));
+  };
+  const NOUVEAU_PARTENAIRE = '__nouveau';
 
   // ⚠ DÉCLARÉ AVANT `v`, ET CE N'EST PAS UN DÉTAIL DE RANGEMENT : `v` s'en sert
   // deux lignes plus bas pour poser les travaux de l'ouvrier. Plus bas dans le
@@ -182,6 +192,8 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
   const etatPas = { pas: 1 };
   // Le champ « Autre… » de « Connu via » est-il ouvert ?
   let autreConnu = false;
+  // « + Nouveau partenaire… » d'« Apporté par » ouvert (03/12/2026).
+  let nouvelApporteur = false;
   const v = {
     prenom: pro ? '' : (l.first_name ?? f.prenom ?? ''),
     nom: pro ? '' : (l.last_name ?? f.nom ?? ''),
@@ -575,9 +587,14 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
         <span>Apporté par</span>
         <select id="rgp-apporteur_id" name="apporteur_id">
           <option value="">—</option>
-          ${choixApporteurs.map(([id, nom]) => `
+          ${choixApporteurs().map(([id, nom]) => `
             <option value="${esc(id)}"${id === v.apporteur_id ? ' selected' : ''}>${esc(nom)}</option>`).join('')}
-        </select></label>`}
+          <option value="${NOUVEAU_PARTENAIRE}">+ Nouveau partenaire…</option>
+        </select>
+        ${nouvelApporteur ? `<span class="rgp-autre rgp-nouvel-app">
+          <input id="rgp-app-nom" type="text" maxlength="80" placeholder="Société ou nom du partenaire" aria-label="Nouveau partenaire">
+          <button type="button" class="fa-chip on" id="rgp-app-ok">Ajouter</button>
+          <button type="button" class="fa-chip" id="rgp-app-x" aria-label="Annuler">×</button></span>` : ''}</label>`}
       <!-- ⚠ LE COMMENTAIRE ET LE RAPPEL SONT COTE A COTE (demande du jour) :
            on note ce qu'on retient de la personne et le moment ou on la
            rappelle dans le meme geste, a la fin de l'appel.
@@ -940,7 +957,45 @@ export function ficheProjetRgd({ dans, cible = null, apporteurs = null,
       ['raison_sociale', 'prenom', 'nom', 'telephone', 'email', 'adresse',
         'code_postal', 'ville', 'recommandation', 'commentaire'].forEach(poser);
       const ap = dans.querySelector('#rgp-apporteur_id');
-      if (ap) ap.onchange = () => { v.apporteur_id = ap.value; };
+      if (ap) ap.onchange = () => {
+        if (ap.value === NOUVEAU_PARTENAIRE) { nouvelApporteur = true; dessine(); return; }
+        v.apporteur_id = ap.value;
+      };
+      // ⚠ « + Nouveau partenaire… » (03/12/2026, Élodie : « je voudrais pouvoir
+      // ajouter un partenaire ici ») crée la fiche TOUT DE SUITE dans
+      // l'annuaire, en apporteur actif — la même que le bouton de l'écran
+      // Apporteurs d'affaires, qui la complétera (téléphone, secteur…).
+      // L'attacher à la fiche projet, lui, attend « Enregistrer », comme le
+      // reste du formulaire.
+      const champApp = dans.querySelector('#rgp-app-nom');
+      if (champApp) {
+        champApp.focus();
+        const fermerApp = () => { nouvelApporteur = false; dessine(); };
+        const okApp = dans.querySelector('#rgp-app-ok');
+        dans.querySelector('#rgp-app-x').onclick = fermerApp;
+        okApp.onclick = async () => {
+          const nom = champApp.value.trim();
+          if (!nom) { champApp.focus(); return; }
+          const cle = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().trim();
+          const deja = choixApporteurs().find(([, n]) => cle(n) === cle(nom));
+          if (deja) {
+            v.apporteur_id = deja[0]; nouvelApporteur = false;
+            toast(`« ${deja[1]} » existait déjà : choisi`);
+            dessine(); return;
+          }
+          okApp.disabled = true;
+          const r = await creerPartenaire({ societe: nom, type_partenaire: 'apporteur' });
+          if (!r.ok) { toast(`Partenaire non créé — ${r.motif}`, 'err'); okApp.disabled = false; return; }
+          v.apporteur_id = r.ligne?.id || '';
+          nouvelApporteur = false;
+          toast(`« ${nom} » ajouté aux apporteurs d’affaires`);
+          dessine();
+        };
+        champApp.onkeydown = (e) => {
+          if (e.key === 'Enter') { e.preventDefault(); okApp.click(); }
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); fermerApp(); }
+        };
+      }
 
       // Le rappel. ⚠ Les raccourcis POSENT une date dans le champ, ils ne le
       // remplacent pas : on clique « Dans 3 j » puis on ajuste si besoin.
