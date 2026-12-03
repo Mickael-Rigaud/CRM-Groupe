@@ -62,6 +62,8 @@ export const pages = {
   rgd_soustraitants: ecran('./rgd-soustraitants.js', 'rgdSousTraitantsPage'),
   rgd_prospection: ecran('./rgd-prospection.js', 'rgdProspectionPage'),
   rgd_sav: ecran('./rgd-sav-page.js', 'rgdSavPage'),
+  // Les clients signés sans source, à compléter (03/12/2026).
+  rgd_sources: ecran('./rgd-sources.js', 'rgdSourcesPage'),
   rgd_inspirations: ecran('./rgd-inspirations.js', 'rgdInspirationsPage'),
   rgd_communication: ecran('./communication.js', 'rgdCommunicationPage'),
   rgd_analyse: ecran('./communication.js', 'rgdAnalysePage'),

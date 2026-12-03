@@ -110,6 +110,7 @@ import { nouvelleDemandeRgd } from './rgd-projet.js';
 import { attribuerEnLotRgd } from './rgd-attribuer-lot.js';
 import { ouvrirFicheRgd } from './rgd-fiche.js';
 import { devisSansReponse } from '../data/chiffres.js';
+import { clientsSignes } from '../data/rgd-sources.js';
 
 const s_ = (n) => (n > 1 ? 's' : '');
 
@@ -1633,6 +1634,13 @@ export const rgdClientsPage = {
               return e ? `<button type="button" data-vue="indesirable"
               class="rcl-onglet-annuaire ${state.vue === 'indesirable' ? 'on' : ''}"
               title="${esc(e.titre)}">⛔ ${esc(e.label)}<span>${e.n}</span></button>` : '';
+            })()}
+            ${(() => {
+              // ⚠ LES CLIENTS SIGNÉS SANS SOURCE (03/12/2026) : un lien vers leur
+              // écran, et seulement tant qu'il en reste. Voir js/data/rgd-sources.js.
+              const n = scope.canRgd ? clientsSignes().filter(l => !l.source).length : 0;
+              return n ? `<a href="#/rgd/sources" class="rcl-onglet-annuaire" style="text-decoration:none"
+              title="Les clients qui ont signé sans qu’on sache comment ils nous ont connus">🧭 Sources à compléter<span>${n}</span></a>` : '';
             })()}
           </div>
         </div>
