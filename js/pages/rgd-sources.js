@@ -10,12 +10,22 @@
 //
 // ⚠ UNE LIGNE RENSEIGNÉE RESTE À L'ÉCRAN JUSQU'AU PROCHAIN PASSAGE, en vert :
 // la faire disparaître sous le doigt ferait perdre la trace d'un mauvais
-// choix, qu'on corrige dans le même menu.
+// choix, qu'on corrige d'un clic sur une autre pastille.
+//
+// ⚠ DES PASTILLES DE COULEUR, PLUS UNE LISTE DÉROULANTE (03/12/2026, Élodie :
+// « la liste déroulante de connu via je la trouve assez fade »). Chaque source
+// a la couleur qu'elle porte dans la barre et dans la toile : on choisit d'un
+// clic, et on retrouve la même couleur dans les graphiques. Recliquer la
+// pastille choisie efface la source.
+//
+// ⚠ ET UN RÉCAPITULATIF PAR SOURCE sous la liste (même jour : « si jamais on
+// s'est trompé et que l'on veut changer la source d'un chantier ») : tous les
+// chantiers qui ont une source, rangés par source, chacun avec « Changer »
+// qui déplie les mêmes pastilles.
 import { scope } from '../data/scope.js';
 import { esc, eur, fmtDate, toast } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadre, guard } from './rgd-espace.js';
-import { CONNU } from '../data/rgd-formulaire.js';
 import { clientsSignes, enregistrerSource } from '../data/rgd-sources.js';
 import { ouvrirFicheDuClient } from './rgd-clients.js';
 
@@ -99,7 +109,15 @@ const BRANCHES = [
 ];
 const C_CA = '#EA580C', C_CLI = '#2563EB';
 
-export function carteToileSources() {
+// Les pastilles « Connu via » de l'écran Sources : les branches de la toile,
+// dans le même ordre, plus une valeur ancienne hors liste si la ligne en porte
+// une (elle reste visible et sélectionnée, rien ne l'efface en silence).
+// ⚠ « Meta Ads » Y EST, alors que la fiche projet ne le propose pas (Meta s'y
+// déduit de la source technique `meta_ads`) : un chantier de 2024 venu d'une
+// pub Meta n'a aucune autre façon de le dire.
+const choixSources = (val) => (val && !BRANCHES.some(([k]) => k === val) ? [...BRANCHES, [val, val]] : BRANCHES);
+
+export function carteToileSources({ lien = true } = {}) {
   const tous = clientsSignes();
   if (!tous.length) return '';
   const connus = tous.filter(l => l.source);
@@ -120,10 +138,10 @@ export function carteToileSources() {
   const f = (n) => n.toFixed(1);
   const anneau = (fr) => branches.map((_, i) => pt(i, max * fr).map(f).join(',')).join(' ');
   const forme = (cle, coul, nom) => connus.length ? `
-    <polygon points="${parB.map((b, i) => pt(i, b[cle]).map(f).join(',')).join(' ')}"
+    <g class="toile-forme"><polygon points="${parB.map((b, i) => pt(i, b[cle]).map(f).join(',')).join(' ')}"
       fill="${coul}" fill-opacity=".16" stroke="${coul}" stroke-width="2" stroke-linejoin="round"/>
     ${parB.map((b, i) => b[cle] > 0 ? `<circle cx="${f(pt(i, b[cle])[0])}" cy="${f(pt(i, b[cle])[1])}" r="3.5" fill="${coul}">
-      <title>${esc(b.court)} · ${nom} : ${Math.round(b[cle])} %${cle === 'pCa' ? ` (${esc(eur(b.ca))})` : ` (${b.n} chantier${b.n > 1 ? 's' : ''})`}</title></circle>` : '').join('')}` : '';
+      <title>${esc(b.court)} · ${nom} : ${Math.round(b[cle])} %${cle === 'pCa' ? ` (${esc(eur(b.ca))})` : ` (${b.n} chantier${b.n > 1 ? 's' : ''})`}</title></circle>` : '').join('')}</g>` : '';
   const etiquette = (b, i) => {
     const [x, y] = pt(i, max * 1.16);
     const c = Math.cos(ang(i));
@@ -135,7 +153,7 @@ export function carteToileSources() {
     <section class="card rgd-toile">
       <div class="card-head"><h2>D’où viennent les chantiers</h2>
         <span class="grow"></span>
-        <a class="btn ghost sm" href="#/rgd/sources">${inconnus.length ? 'Compléter' : 'Détail'} →</a></div>
+        ${lien ? `<a class="btn ghost sm" href="#/rgd/sources">${inconnus.length ? 'Compléter' : 'Détail'} →</a>` : ''}</div>
       <svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;max-width:440px;height:auto;display:block;margin:0 auto;overflow:visible"
         aria-label="Part du chiffre signé et des chantiers par source">
         ${[.25, .5, .75, 1].map(fr => `<polygon points="${anneau(fr)}" fill="none" stroke="var(--line)" stroke-width="1"/>`).join('')}
@@ -157,75 +175,318 @@ export function carteToileSources() {
     </section>`;
 }
 
+// ⚠ LA PRÉSENTATION EST CELLE DU TABLEAU DE BORD (03/12/2026, Élodie : « je
+// voudrais une présentation moderne et dynamique »). Le tableau de bord en
+// bento animé est le seul écran qu'elle ait validé sur ce critère (12/11/2026,
+// après dix propositions figées refusées : « on dirait un vieux CRM ») : on en
+// reprend la langue — `.ecran-tb`, halos qui dérivent, tuiles de tailles
+// inégales, grands chiffres qui comptent, barres qui poussent, entrée en
+// cascade — plutôt que d'en inventer une seconde.
+// ⚠ L'ENTRÉE NE SE JOUE QU'À L'OUVERTURE : chaque pastille cliquée redessine
+// l'écran, et rejouer la cascade à chaque clic sur trente chantiers serait un
+// spectacle imposé. Les redessins posent directement l'état final.
+const SANS_MOUVEMENT = () => {
+  try { return window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+};
+
+function compter(el) {
+  const fin = Number(el.dataset.n);
+  if (!isFinite(fin)) return;
+  const ecrire = (v) => { el.textContent = el.dataset.eur ? eur(v) : Math.round(v).toLocaleString('fr-FR') + (el.dataset.suffixe || ''); };
+  let i = 0; const total = 34;
+  const pas = () => { i++; ecrire(fin * (1 - Math.pow(1 - i / total, 3))); if (i < total) setTimeout(pas, 28); else ecrire(fin); };
+  pas();
+}
+
+// ⚠ VISIBLE PAR DÉFAUT : c'est ce script qui cache les cartes (`.anime`) avant
+// de les révéler. S'il ne part pas, tout est simplement là.
+function animerEntree(root) {
+  const bento = root.querySelector('.tb-bento');
+  if (!bento) return;
+  const cartes = [...bento.children];
+  const poserFinal = (c) => {
+    c.classList.add('tb-vu');
+    c.querySelectorAll('[data-large]').forEach(b => { b.style.width = b.dataset.large + '%'; });
+    c.querySelectorAll('[data-arc]').forEach(a => { a.style.strokeDashoffset = a.dataset.arc; });
+  };
+  if (SANS_MOUVEMENT()) return;
+  cartes.forEach(c => {
+    c.querySelectorAll('[data-large]').forEach(b => { b.style.width = '0%'; });
+    c.querySelectorAll('[data-arc]').forEach(a => { a.style.strokeDashoffset = a.dataset.circ; });
+  });
+  bento.classList.add('anime');
+  const animer = (c) => {
+    if (c.dataset.vu) return;
+    c.dataset.vu = '1';
+    c.classList.add('tb-vu');
+    setTimeout(() => poserFinal(c), 200);
+    c.querySelectorAll('.tb-nb').forEach(compter);
+  };
+  const obs = new IntersectionObserver((lot) => lot.forEach(e => {
+    if (!e.isIntersecting) return;
+    setTimeout(() => animer(e.target), (cartes.indexOf(e.target) % 4) * 90);
+    obs.unobserve(e.target);
+  }), { threshold: 0.08 });
+  cartes.forEach(c => obs.observe(c));
+  // Filet : une carte jamais vue par l'observateur ne doit pas rester cachée.
+  setTimeout(() => cartes.forEach(animer), 1600);
+}
+
+const initiales = (s) => String(s || '').replace(/^SCI\s+/i, '').split(/[\s-]+/).filter(Boolean)
+  .slice(0, 2).map(m => m[0]).join('').toUpperCase() || '?';
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
 export const rgdSourcesPage = {
   title: () => 'RGD Renova — Sources',
   render(root) {
     if (guard(root)) return {};
     const coquille = poserEspace(root);
-    // Les clés des clients sans source À L'OUVERTURE : ce sont elles qu'on
+    root.classList.add('ecran-tb');
+    // Les clés des chantiers sans source À L'OUVERTURE : ce sont elles qu'on
     // travaille, même une fois renseignées.
-    const state = { aFaire: null };
+    const state = { aFaire: null, edite: null, premier: true };
 
     const draw = () => {
       const tous = clientsSignes();
       if (!state.aFaire) state.aFaire = new Set(tous.filter(l => !l.source).map(l => l.cle));
       const lignes = tous.filter(l => state.aFaire.has(l.cle));
-      const restants = lignes.filter(l => !l.source);
-      const connus = tous.filter(l => l.source && !state.aFaire.has(l.cle));
-      const options = (val) => {
-        const liste = val && !CONNU.includes(val) ? [...CONNU, val] : CONNU;
-        return `<option value="">— Choisir —</option>${liste.map(o =>
-          `<option value="${esc(o)}"${o === val ? ' selected' : ''}>${esc(o)}</option>`).join('')}`;
-      };
+      const restants = tous.filter(l => !l.source);
+      const recap = tous.filter(l => l.source);
+      const total = tous.reduce((t, l) => t + l.montant, 0);
+      const caConnu = recap.reduce((t, l) => t + l.montant, 0);
+      const caRestant = restants.reduce((t, l) => t + l.montant, 0);
+      const pctFait = tous.length ? Math.round(recap.length / tous.length * 100) : 0;
+
+      // Une ligne = `[liste, index]` : `data-src="a:3"` pour la liste à
+      // compléter, `data-src="r:3"` pour le récapitulatif.
+      const pastilles = (l, ref) => `<div class="src-puces">${choixSources(l.source).map(([o, court]) =>
+        `<button type="button" class="src-puce${o === l.source ? ' on' : ''}" data-src="${ref}" data-val="${esc(o)}"
+          style="--c:${couleurSource(o)}" title="${esc(o === l.source ? 'Cliquer pour effacer' : o)}">${esc(court)}</button>`).join('')}</div>`;
+      const groupesRecap = choixSources('').map(([o, court]) => ({ o, court }))
+        .concat([...new Set(recap.map(l => l.source))].filter(v => !choixSources('').some(([o]) => o === v)).map(o => ({ o, court: o })))
+        .map(g => ({ ...g, lignes: recap.filter(l => l.source === g.o) }))
+        .map(g => ({ ...g, montant: g.lignes.reduce((t, l) => t + l.montant, 0) }))
+        .filter(g => g.lignes.length)
+        .sort((a, b) => b.montant - a.montant);
+      // Les barres : toutes les sources connues, puis la part grise inconnue.
+      const barres = [...groupesRecap, ...(restants.length ? [{ o: '', court: 'Source inconnue', lignes: restants, montant: caRestant }] : [])];
+      const maxBarre = Math.max(1, ...barres.map(b => b.montant));
+      const top = groupesRecap.slice(0, 3);
+      const p = state.premier && !SANS_MOUVEMENT();
+      // Au premier passage les barres partent de zéro ; ensuite elles sont posées.
+      const larg = (v) => `data-large="${v.toFixed(1)}" style="width:${v.toFixed(1)}%`;
+      const CIRC = 326.7;
+      const arc = (CIRC * (1 - pctFait / 100)).toFixed(1);
+
       const corps = `
-        ${/* Le chemin du retour (03/12/2026, Élodie) : l'écran n'est pas dans le
-              menu, on y arrive depuis Clients & prospects et il faut pouvoir y
-              revenir sans la flèche du navigateur. */ ''}
-        <p style="margin:0 0 12px"><a href="#/rgd/clients" class="btn ghost sm">‹ Retour à Clients &amp; prospects</a></p>
-        ${carteSources()}
-        <section class="card">
-          <div class="card-head"><h2>Chantiers sans source</h2>
-            <span class="muted small">${restants.length
-              ? `${restants.length} à compléter sur ${tous.length} chantier${tous.length > 1 ? 's' : ''}`
-              : `tout est complété · ${tous.length} chantier${tous.length > 1 ? 's' : ''}`}</span></div>
-          <p class="small muted" style="margin:0 0 10px">Les chantiers du bilan commercial, depuis la création.
-            Choisissez comment chaque client vous a connus : c’est le même champ « Connu via » que dans
-            la fiche projet. Un chantier sans fiche dans le CRM (« sans fiche ») garde sa source ici. Une fois les sources complétées,
-            on pourra mesurer ce que rapporte chaque source : Meta, le site, les apporteurs, les recommandations.</p>
-          ${lignes.length ? `<table class="tbl-fiches" style="width:100%">
-            <thead><tr><th>Client · chantier</th><th>Dernière signature</th><th>Devis signés</th>
-              <th style="text-align:right">Montant HT</th><th>Connu via</th></tr></thead>
-            <tbody>${lignes.map((l, i) => `<tr${l.source ? ' style="background:rgba(34,197,94,.08)"' : ''}>
-              <td class="tbl-titre">${l.fiche ? `<button type="button" class="lien" data-ouvrir="${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>`
-                : `<b>${esc(l.client)}</b> <span class="small muted">· sans fiche</span>`}
-                ${l.chantier ? `<div class="small muted">${esc(l.chantier)}</div>` : ''}</td>
-              <td><span>${esc(fmtDate(l.signeLe))}</span></td>
-              <td><span>${l.nbDevis}</span></td>
-              <td style="text-align:right;white-space:nowrap"><b>${esc(eur(l.montant))}</b></td>
-              <td><select data-source="${i}" aria-label="Connu via" style="max-width:240px">${options(l.source)}</select>
-                ${l.source ? '<span class="small" style="color:#16A34A;margin-left:6px">✓ enregistré</span>' : ''}</td>
-            </tr>`).join('')}</tbody>
-          </table>` : '<div class="empty">Tous les chantiers ont une source.</div>'}
-          ${connus.length ? `<p class="small muted" style="margin:10px 0 0">${connus.length} autre${connus.length > 1 ? 's' : ''}
-            chantier${connus.length > 1 ? 's' : ''} avai${connus.length > 1 ? 'ent' : 't'} déjà sa source.</p>` : ''}
-        </section>`;
+        <div class="tb-fond" aria-hidden="true"><span class="tb-tache t1"></span><span class="tb-tache t2"></span><span class="tb-tache t3"></span></div>
+        <div class="tb-hero src-hero">
+          <div>
+            ${/* Le chemin du retour (03/12/2026) : l'écran n'est pas dans le
+                  menu, on y arrive depuis Clients & prospects. */ ''}
+            <a href="#/rgd/clients" class="src-retour">‹ Clients &amp; prospects</a>
+            <h1>D’où viennent vos <span>chantiers</span></h1>
+            <p><span class="tb-vivant"></span>${pluriel(tous.length, 'chantier')} du bilan commercial depuis la création
+              · ${esc(eur(total))} HT signés</p>
+          </div>
+        </div>
+        <div class="tb-bento src-bento">
+          <section class="card tb-x5 tb-argent">
+            <h2>Chiffre signé dont on connaît la source</h2>
+            <div class="tb-gros"><span class="tb-nb" data-n="${caConnu}" data-eur="1">${esc(eur(caConnu))}</span></div>
+            <span class="tb-sous">sur ${esc(eur(total))} HT · ${recap.length} chantier${recap.length > 1 ? 's' : ''} sur ${tous.length}</span>
+            ${top.length ? `<div class="tb-flux">${top.map(g => `<div class="tb-fx">
+              <span class="lb">${esc(g.court)}</span><b>${esc(eur(g.montant))}</b>
+              <span class="ss">${pluriel(g.lignes.length, 'chantier')} · ${caConnu ? Math.round(g.montant / caConnu * 100) : 0} %</span>
+              <div class="tb-piste"><i ${larg(caConnu ? g.montant / caConnu * 100 : 0)}"></i></div></div>`).join('')}</div>`
+              : '<p class="tb-sous" style="margin-top:16px">Aucune source renseignée pour l’instant.</p>'}
+          </section>
+          <section class="card tb-x3 ${restants.length ? 'tb-chaud' : 'src-fini'}">
+            <h2>${restants.length ? 'Reste à compléter' : 'Tout est complété'}</h2>
+            <div class="tb-gros"><span class="tb-nb" data-n="${restants.length}">${restants.length}</span></div>
+            <span class="tb-sous">${restants.length ? `chantier${restants.length > 1 ? 's' : ''} sans source · ${esc(eur(caRestant))}` : 'chaque chantier a sa source'}</span>
+            <p>${restants.length ? 'Un clic sur une pastille, plus bas, suffit : la toile et les barres se redessinent aussitôt.'
+              : 'Les chiffres ci-contre sont définitifs. Une erreur se corrige dans le récapitulatif.'}</p>
+          </section>
+          <section class="card tb-x4 src-jauge">
+            <h2>Avancement</h2>
+            <div class="src-anneau">
+              <svg viewBox="0 0 128 128" aria-hidden="true">
+                <defs><linearGradient id="srcDeg" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stop-color="#5B52F0"/><stop offset=".6" stop-color="#FF4D8D"/><stop offset="1" stop-color="#FF7A2D"/></linearGradient></defs>
+                <circle cx="64" cy="64" r="52" fill="none" stroke="#F0F0F8" stroke-width="12"/>
+                <circle cx="64" cy="64" r="52" fill="none" stroke="url(#srcDeg)" stroke-width="12" stroke-linecap="round"
+                  stroke-dasharray="${CIRC}" data-circ="${CIRC}" data-arc="${arc}" style="stroke-dashoffset:${arc}"
+                  transform="rotate(-90 64 64)" class="src-arc"/>
+              </svg>
+              <div><b><span class="tb-nb" data-n="${pctFait}" data-suffixe=" %">${pctFait} %</span></b><span>sourcés</span></div>
+            </div>
+            <span class="tb-sous" style="text-align:center">${recap.length} sur ${pluriel(tous.length, 'chantier')}</span>
+          </section>
+
+          <section class="card tb-x7">
+            <div class="card-head"><h2>Chiffre signé par source</h2></div>
+            <div class="tb-etapes">${barres.map(b => `<div class="tb-et">
+              <div class="h"><b><i class="src-point" style="--c:${couleurSource(b.o)}"></i>${esc(b.o ? b.o : b.court)}</b>
+                <span>${pluriel(b.lignes.length, 'chantier')}</span><em>${esc(eur(b.montant))}</em></div>
+              <div class="tb-piste"><i ${larg(b.montant / maxBarre * 100)};background:${b.o ? `linear-gradient(90deg, ${couleurSource(b.o)}, color-mix(in srgb, ${couleurSource(b.o)} 55%, #fff))` : 'repeating-linear-gradient(135deg,#CBD5E1 0 6px,#E2E8F0 6px 12px)'}"></i></div>
+            </div>`).join('')}</div>
+          </section>
+          ${carteToileSources({ lien: false }).replace('class="card rgd-toile"', 'class="card rgd-toile tb-x5"')}
+
+          <section class="card tb-x12 src-calme">
+            <div class="card-head"><h2>${restants.length ? 'À compléter' : 'Complétés à l’ouverture'}</h2>
+              <span class="grow"></span>
+              <span class="muted small">${lignes.length ? `${lignes.length - lignes.filter(l => !l.source).length} sur ${lignes.length} faits` : ''}</span></div>
+            <p class="small muted" style="margin:4px 0 12px">Comment chaque client vous a-t-il connus ? C’est le même champ « Connu via » que dans la fiche projet.
+              Un chantier sans fiche dans le CRM garde sa source ici.</p>
+            ${lignes.length ? `<div class="src-lignes">${lignes.map((l, i) => `
+              <div class="src-carte${l.source ? ' fait' : ''}" style="--c:${couleurSource(l.source)}">
+                <span class="src-avatar">${l.source ? '✓' : esc(initiales(l.client))}</span>
+                <div class="src-qui">
+                  ${l.fiche ? `<button type="button" class="lien" data-ouvrir="${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>`
+                    : `<b>${esc(l.client)}</b> <span class="src-badge">sans fiche</span>`}
+                  <span>${l.chantier ? esc(l.chantier) + ' · ' : ''}signé le ${esc(fmtDate(l.signeLe))}${l.nbDevis > 1 ? ` · ${l.nbDevis} devis` : ''}</span>
+                </div>
+                <b class="src-montant">${esc(eur(l.montant))}</b>
+                ${pastilles(l, 'a:' + i)}
+              </div>`).join('')}</div>`
+              : '<div class="empty">Tous les chantiers avaient déjà leur source à l’ouverture de l’écran.</div>'}
+          </section>
+
+          ${groupesRecap.length ? `<section class="card tb-x12 src-calme">
+            <div class="card-head"><h2>Récapitulatif par source</h2>
+              <span class="grow"></span>
+              <span class="muted small">« Changer » pour corriger une source</span></div>
+            <div class="src-recap">${groupesRecap.map(g => `<div class="src-groupe" style="--c:${couleurSource(g.o)}">
+              <div class="src-groupe-tete">
+                <span class="lb">${esc(g.o)}</span>
+                <b>${esc(eur(g.montant))}</b>
+                <span>${pluriel(g.lignes.length, 'chantier')} · ${caConnu ? Math.round(g.montant / caConnu * 100) : 0} % du chiffre sourcé</span>
+              </div>
+              ${g.lignes.map(l => {
+                const i = recap.indexOf(l);
+                const ouvert = state.edite === l.cle;
+                return `<div class="src-ligne${ouvert ? ' ouvert' : ''}">
+                  <div class="src-qui"><b>${esc(l.client)}</b>${l.chantier ? `<span>${esc(l.chantier)}</span>` : ''}</div>
+                  <span class="src-montant">${esc(eur(l.montant))}</span>
+                  <button type="button" class="src-changer" data-changer="${esc(l.cle)}">${ouvert ? 'Fermer' : 'Changer'}</button>
+                </div>${ouvert ? `<div class="src-ligne-choix">${pastilles(l, 'r:' + i)}</div>` : ''}`;
+              }).join('')}
+            </div>`).join('')}</div>
+          </section>` : ''}
+        </div>
+        <style>
+          .src-hero { margin-bottom: 18px; }
+          .src-retour { display: inline-block; font-size: 12.5px; font-weight: 650; color: var(--muted); text-decoration: none;
+            padding: 4px 11px; border-radius: 999px; background: rgba(255,255,255,.7); border: 1px solid var(--line); margin-bottom: 12px; }
+          .src-retour:hover { color: var(--text); background: #fff; }
+          .tb-bento > .src-calme:hover { transform: none; }
+          /* Les cartes d'une même rangée ont la même hauteur : la toile, plus haute,
+             laissait un vide sous les barres. */
+          .src-bento { align-items: stretch; }
+          .src-fini { color: #fff; border: 0 !important; background: linear-gradient(130deg, #12805C, #3CC48F) !important; }
+          .src-fini h2 { color: rgba(255,255,255,.76) !important; } .src-fini .tb-sous { color: rgba(255,255,255,.86); }
+          .src-fini p { font-size: 12.5px; line-height: 1.55; margin-top: 11px; }
+          .src-jauge { display: flex; flex-direction: column; }
+          .src-anneau { position: relative; width: 150px; height: 150px; margin: 6px auto 8px; }
+          .src-anneau svg { width: 100%; height: 100%; display: block; }
+          .src-arc { transition: stroke-dashoffset 1.5s cubic-bezier(.2,.8,.2,1); }
+          .src-anneau > div { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+          .src-anneau b { font-family: var(--font-display); font-size: 32px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+          .src-anneau span:last-child { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+          .src-point { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 8px; vertical-align: 1px; }
+          .ecran-tb .rgd-toile .toile-forme { transform-box: view-box; transform-origin: 210px 154px;
+            transition: transform 1.2s cubic-bezier(.2,.8,.2,1) .25s, opacity .6s ease .25s; }
+          .tb-bento.anime > .rgd-toile:not(.tb-vu) .toile-forme { transform: scale(.05); opacity: 0; }
+
+          .src-lignes { display: grid; gap: 8px; }
+          .src-carte { display: grid; grid-template-columns: 40px minmax(180px, 1.1fr) auto minmax(0, 2fr); align-items: center; gap: 12px;
+            padding: 10px 12px; border-radius: 16px; background: #F7F7FC; border: 1px solid transparent;
+            transition: background .35s, border-color .35s, transform .25s cubic-bezier(.2,.8,.2,1); }
+          .src-carte:hover { background: #fff; border-color: var(--line); transform: translateX(3px); }
+          .src-carte.fait { background: color-mix(in srgb, var(--c) 8%, #fff); border-color: color-mix(in srgb, var(--c) 30%, transparent); }
+          .src-avatar { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-weight: 800; font-size: 13px;
+            color: #fff; background: linear-gradient(135deg, #8B7BFF, #5B52F0); letter-spacing: .02em; }
+          .src-carte.fait .src-avatar { background: var(--c); font-size: 17px; animation: srcPop .45s cubic-bezier(.2,.8,.2,1); }
+          @keyframes srcPop { 0% { transform: scale(.6) } 60% { transform: scale(1.15) } 100% { transform: scale(1) } }
+          .src-qui { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+          .src-qui b { font-size: 13.5px; } .src-qui .lien { text-align: left; padding: 0; }
+          .src-qui > span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .src-badge { display: inline-block; font-size: 10.5px; font-weight: 700; color: var(--muted); background: #EBEBF5;
+            border-radius: 999px; padding: 1px 7px; margin-left: 4px; }
+          .src-montant { font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: -.03em; white-space: nowrap;
+            font-variant-numeric: tabular-nums; }
+
+          .src-puces { display: flex; flex-wrap: wrap; gap: 5px; }
+          .src-puce { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 5px 11px 5px 8px;
+            font-size: 12px; font-weight: 650; cursor: pointer; color: var(--text);
+            border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
+            background: color-mix(in srgb, var(--c) 8%, #fff);
+            transition: background .15s, color .15s, transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
+          .src-puce::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; transition: background .15s; }
+          .src-puce:hover { background: color-mix(in srgb, var(--c) 18%, #fff); transform: translateY(-2px);
+            box-shadow: 0 8px 16px -10px var(--c); }
+          .src-puce.on { background: var(--c); color: #fff; border-color: var(--c); box-shadow: 0 10px 20px -12px var(--c); }
+          .src-puce.on::before { background: #fff; }
+          .src-puce:disabled { opacity: .5; cursor: wait; }
+
+          .src-recap { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; align-items: start; }
+          .src-groupe { border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid var(--line);
+            box-shadow: 0 16px 34px -30px rgba(21,22,42,.6); }
+          .src-groupe-tete { position: relative; overflow: hidden; color: #fff; padding: 14px 16px 13px;
+            background: linear-gradient(130deg, var(--c), color-mix(in srgb, var(--c) 60%, #FF7A2D)); }
+          .src-groupe-tete::after { content: ''; position: absolute; width: 180px; height: 180px; border-radius: 50%; right: -60px; top: -90px;
+            background: radial-gradient(circle, rgba(255,255,255,.32), transparent 66%); }
+          .src-groupe-tete .lb { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; opacity: .85; }
+          .src-groupe-tete b { display: block; font-family: var(--font-display); font-size: 24px; font-weight: 800; letter-spacing: -.045em; margin: 3px 0 1px; }
+          .src-groupe-tete span:last-child { font-size: 11.5px; opacity: .88; }
+          .src-ligne { display: flex; align-items: center; gap: 10px; padding: 9px 16px; border-top: 1px solid var(--line); font-size: 13px; }
+          .src-ligne:first-of-type { border-top: 0; }
+          .src-ligne .src-qui { flex: 1; } .src-ligne .src-qui b { font-size: 13px; font-weight: 650; }
+          .src-ligne .src-montant { font-size: 13.5px; }
+          .src-changer { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 11px; font-size: 11.5px;
+            font-weight: 650; color: var(--muted); cursor: pointer; transition: .2s; }
+          .src-changer:hover, .src-ligne.ouvert .src-changer { color: #fff; background: var(--c); border-color: var(--c); }
+          .src-ligne-choix { padding: 2px 16px 12px; animation: srcDeplie .3s ease; }
+          @keyframes srcDeplie { from { opacity: 0; transform: translateY(-4px) } }
+
+          @media (max-width: 1100px) {
+            .src-carte { grid-template-columns: 40px minmax(0, 1fr) auto; }
+            .src-carte .src-puces { grid-column: 1 / -1; }
+          }
+          @media (prefers-reduced-motion: reduce) {
+            .src-arc, .ecran-tb .rgd-toile .toile-forme { transition: none !important; }
+            .src-carte.fait .src-avatar, .src-ligne-choix { animation: none !important; }
+          }
+        </style>`;
       root.innerHTML = cadre('#/rgd/clients', 'Sources', corps);
+      if (p) animerEntree(root);
+      state.premier = false;
       root.querySelectorAll('[data-ouvrir]').forEach(b => b.onclick = () => {
         const l = lignes[Number(b.dataset.ouvrir)];
         if (l?.fiche) ouvrirFicheDuClient(l.fiche, draw);
       });
-      root.querySelectorAll('[data-source]').forEach(sel => sel.onchange = async () => {
-        const l = lignes[Number(sel.dataset.source)];
+      root.querySelectorAll('[data-changer]').forEach(b => b.onclick = () => {
+        state.edite = state.edite === b.dataset.changer ? null : b.dataset.changer;
+        draw();
+      });
+      root.querySelectorAll('[data-src]').forEach(b => b.onclick = async () => {
+        const [liste, i] = b.dataset.src.split(':');
+        const l = (liste === 'a' ? lignes : recap)[Number(i)];
         if (!l) return;
-        sel.disabled = true;
-        const r = await enregistrerSource(l, sel.value);
-        if (!r.ok) { sel.disabled = false; toast(`Source non enregistrée — ${r.motif}`, 'err'); return; }
-        toast(sel.value ? `${l.client} : « ${sel.value} »` : `${l.client} : source effacée`);
+        // Recliquer la pastille déjà choisie efface la source.
+        const valeur = b.dataset.val === l.source ? '' : b.dataset.val;
+        b.closest('.src-puces').querySelectorAll('button').forEach(x => { x.disabled = true; });
+        const r = await enregistrerSource(l, valeur);
+        if (!r.ok) { toast(`Source non enregistrée — ${r.motif}`, 'err'); draw(); return; }
+        toast(valeur ? `${l.client} : « ${valeur} »` : `${l.client} : source effacée`);
+        if (liste === 'r' && valeur) state.edite = null;
         draw();
       });
     };
 
     draw();
-    return { refresh: draw, destroy() { coquille.retirer(); } };
+    return { refresh: draw, destroy() { root.classList.remove('ecran-tb'); coquille.retirer(); } };
   },
 };
