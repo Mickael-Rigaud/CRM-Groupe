@@ -407,12 +407,11 @@ export const rgdSourcesPage = {
             transition: transform 1.2s cubic-bezier(.2,.8,.2,1) .25s, opacity .6s ease .25s; }
           .tb-bento.anime > .rgd-toile:not(.tb-vu) .toile-forme { transform: scale(.05); opacity: 0; }
 
-          /* ⚠ DEUX COLONNES DÈS QU'IL Y A LA PLACE (03/12/2026, Élodie : « j'ai encore
-             ce grand espace, ça crée un grand vide pour rien »). Sur 1600 px, une
-             ligne pleine largeur laissait 700 px de blanc entre le nom et le
-             montant. Une colonne fait au moins 600 px : nom, montant et liste y
-             tiennent, et la liste est deux fois moins haute. */
-          .src-lignes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(600px, 100%), 1fr)); column-gap: 22px; }
+          /* ⚠ UNE COLONNE RESSERRÉE, CENTRÉE (03/12/2026). Pleine largeur, la ligne
+             laissait 700 px de blanc entre le nom et le montant (« un grand vide
+             pour rien ») ; en deux colonnes, « trop chargé ». Choix d'Élodie :
+             une seule colonne limitée à 920 px. */
+          .src-lignes { display: grid; max-width: 920px; margin: 0 auto; }
           .src-carte { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 200px; align-items: center; gap: 12px;
             padding: 6px 10px; border-radius: 12px; border-bottom: 1px solid var(--line);
             transition: background .35s; }
