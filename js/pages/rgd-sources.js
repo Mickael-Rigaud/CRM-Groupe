@@ -34,8 +34,8 @@ import { ouvrirFicheDuClient } from './rgd-clients.js';
 // Une couleur fixe par source : la même source garde sa couleur d'une visite à
 // l'autre, quel que soit son rang. Gris = inconnue, ce qui reste à remplir.
 const COULEURS = {
-  'Meta Ads': '#2563EB', 'Recommandation': '#16A34A', 'Réseau personnel': '#E11D48',
-  'Partenaire / apporteur': '#D97706', 'Recherche Google': '#0F766E',
+  'Meta Ads': '#2563EB', 'Recommandation': '#D97706', 'Réseau personnel': '#E11D48',
+  'Partenaire / apporteur': '#16A34A', 'Recherche Google': '#1E3A8A',
   'Réseaux sociaux': '#6D38D6', 'Publicité (flyer, affichage…)': '#0891B2', 'Réseau professionnel': '#9F1239', 'Autre': '#64748B',
 };
 // Une source écrite à la main (« Autre », préciser) prend une couleur de cette
