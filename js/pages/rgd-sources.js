@@ -36,11 +36,11 @@ import { ouvrirFicheDuClient } from './rgd-clients.js';
 const COULEURS = {
   'Meta Ads': '#2563EB', 'Recommandation': '#16A34A', 'Réseau personnel': '#0D9488',
   'Partenaire / apporteur': '#D97706', 'Recherche Google': '#7C3AED',
-  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Réseau professionnel': '#4338CA', 'Autre': '#64748B',
+  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Réseau professionnel': '#9F1239', 'Autre': '#64748B',
 };
 // Une source écrite à la main (« Autre », préciser) prend une couleur de cette
 // palette, tirée de son nom : toujours la même, d'un écran à l'autre.
-const PALETTE_AJOUTS = ['#9F1239', '#4F46E5', '#65A30D', '#C2410C', '#0369A1', '#A21CAF', '#B45309', '#0F766E'];
+const PALETTE_AJOUTS = ['#7C2D12', '#4F46E5', '#65A30D', '#C2410C', '#0369A1', '#A21CAF', '#B45309', '#0F766E'];
 const couleurSource = (s) => {
   if (!s) return '#CBD5E1';
   if (COULEURS[s]) return COULEURS[s];
