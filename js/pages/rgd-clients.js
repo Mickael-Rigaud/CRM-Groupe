@@ -702,7 +702,16 @@ export function ficheDe(f, etapeDe) {
     // déjà `meta_type_projet`, rempli par le site, et le remplacer par
     // `types_travaux` aurait changé la colonne de deux cents lignes pour une
     // demande qui n'en visait qu'une.
-    projet: estDepannage(f) ? projetDit(f) : f.meta_type_projet, budget: f.meta_budget,
+    //
+    // ⚠ ET LES TRAVAUX EN DERNIER RECOURS (03/12/2026) : la fiche de Thibaud
+    // Prié porte quatre corps de métier et AUCUN `meta_type_projet` — une fois
+    // le faux « Dépannage électricité » corrigé, sa colonne serait retombée sur
+    // un tiret, c'est-à-dire moins qu'avant la correction. Mesuré : sur
+    // 202 fiches, 22 portent un `meta_type_projet` et 6 des travaux ; le repli
+    // ne change donc que TROIS lignes, toutes vides aujourd'hui. L'ordre
+    // compte — le site d'abord, pour ne rien déplacer des 22 autres.
+    projet: estDepannage(f) ? projetDit(f) : (f.meta_type_projet || travauxDe(f)),
+    budget: f.meta_budget,
     // ⚠ LE STATUT AFFICHÉ EST CELUI DE L'ÉTAPE, pas la valeur brute.
     // Quand les faits ont pris de l'avance — un chantier tourne, le suivi est
     // resté à « nouveau prospect » — c'est l'étape qui dit vrai. Afficher la

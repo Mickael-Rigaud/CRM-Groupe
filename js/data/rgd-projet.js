@@ -53,7 +53,7 @@ import { aiguillagePour } from './rgd-metiers.js';
 // ⚠ `CHANTIERS` SERT À ÉCARTER LES RÉNOVATIONS, pas à les décrire : voir
 // `estDepannageElectrique`. C'est la même liste que celle des puces du
 // formulaire, et elle doit le rester.
-import { texteTravaux, listeTravaux, CHANTIERS } from './rgd-formulaire.js';
+import { texteTravaux, listeTravaux, CHANTIERS, CORPS_METIER } from './rgd-formulaire.js';
 import { COLONNE_NOTE } from './rgd-clients.js';
 import { creerEvenement, finApres } from './evenements.js';
 import { DUREES } from './rgd-creneaux.js';
@@ -756,6 +756,26 @@ export function metierDepannage(v) {
 export function estDepannage(v) {
   const t = listeTravaux(v?.types_travaux);
   if (t.some(x => CHANTIERS.includes(x))) return false;
+  // ⚠ UN DÉPANNAGE NE PORTE QU'UN SEUL CORPS DE MÉTIER (03/12/2026, Élodie :
+  // « dans clients > chantiers en cours > Thibault Prié le projet n'est pas un
+  // dépannage électrique »). Sa fiche porte Électricité + Isolation + Peinture
+  // + Plomberie et aucun chantier coché : quatre métiers sur un chantier en
+  // cours, lus comme un dépannage électrique parce que l'électricité a une
+  // grille. Quatre corps de métier, c'est une rénovation, quoi qu'en dise la
+  // case « chantier » que personne n'a cochée.
+  //
+  // ⚠ ET C'EST LA RÈGLE QU'ELLE A POSÉE ELLE-MÊME pour le formulaire le
+  // 01/12 : « dans dépannage je devrais pouvoir sélectionner qu'un seul métier
+  // mais plusieurs types de panne ». Ce qu'on interdit à la saisie, on doit le
+  // lire pareil à la relecture — sinon le formulaire et la liste des prospects
+  // ne disent pas la même chose de la même fiche.
+  //
+  // ⚠ MESURÉ AVANT : sur les quinze lignes qui portent des travaux, UNE SEULE
+  // est un vrai dépannage (Électricité + « Prises et interrupteurs », faite au
+  // formulaire). Cinq autres étaient attrapées à tort, toutes à deux métiers
+  // ou plus. Les métiers sans grille (Maçonnerie, Isolation seuls) tombaient
+  // déjà juste, par `metierDepannage`.
+  if (t.filter(x => CORPS_METIER.includes(x)).length > 1) return false;
   return !!metierDepannage(v);
 }
 
