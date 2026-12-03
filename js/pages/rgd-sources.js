@@ -36,7 +36,7 @@ import { ouvrirFicheDuClient } from './rgd-clients.js';
 const COULEURS = {
   'Meta Ads': '#2563EB', 'Recommandation': '#16A34A', 'Réseau personnel': '#0D9488',
   'Partenaire / apporteur': '#D97706', 'Recherche Google': '#7C3AED',
-  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Réseau professionnel': '#475569', 'Autre': '#64748B',
+  'Réseaux sociaux': '#DB2777', 'Publicité (flyer, affichage…)': '#0891B2', 'Réseau professionnel': '#4338CA', 'Autre': '#64748B',
 };
 // Une source écrite à la main (« Autre », préciser) prend une couleur de cette
 // palette, tirée de son nom : toujours la même, d'un écran à l'autre.
