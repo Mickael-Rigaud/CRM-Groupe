@@ -207,9 +207,8 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
         ${[1, .75, .5, .25].map((fr, k) => `<polygon points="${anneau(fr)}" fill="${k % 2 ? '#fff' : '#F4F3FE'}" fill-opacity="${k % 2 ? .55 : .9}"
           stroke="#E3E1F7" stroke-width="1"/>`).join('')}
         ${branches.map((_, i) => { const [x, y] = pt(i, max); return `<line x1="${cx}" y1="${cy}" x2="${f(x)}" y2="${f(y)}" stroke="#E3E1F7" stroke-width="1" stroke-dasharray="2 3"/>`; }).join('')}
-        ${/* L'échelle à l'intérieur de l'anneau extérieur : au-dessus, elle
-              chevauchait le nom de la branche du haut et sa part. */ ''}
-        <text x="${cx + 4}" y="${f(cy - R + 11)}" style="font-size:9px;fill:var(--muted)">${max} %</text>
+        ${/* Plus d'étiquette d'échelle (« 90 % ») : retirée le 03/12/2026 à la
+              demande d'Élodie. La part de chaque branche est écrite sous son nom. */ ''}
         ${forme('pCli', 'tlCli', '#5B52F0', 'chantiers')}
         ${forme('pCa', 'tlCa', C_CA, 'chiffre signé')}
         ${pouls}
