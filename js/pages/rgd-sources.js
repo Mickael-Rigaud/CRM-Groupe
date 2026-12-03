@@ -407,11 +407,15 @@ export const rgdSourcesPage = {
             transition: transform 1.2s cubic-bezier(.2,.8,.2,1) .25s, opacity .6s ease .25s; }
           .tb-bento.anime > .rgd-toile:not(.tb-vu) .toile-forme { transform: scale(.05); opacity: 0; }
 
-          .src-lignes { display: grid; }
-          .src-carte { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 220px; align-items: center; gap: 12px;
+          /* ⚠ DEUX COLONNES DÈS QU'IL Y A LA PLACE (03/12/2026, Élodie : « j'ai encore
+             ce grand espace, ça crée un grand vide pour rien »). Sur 1600 px, une
+             ligne pleine largeur laissait 700 px de blanc entre le nom et le
+             montant. Une colonne fait au moins 600 px : nom, montant et liste y
+             tiennent, et la liste est deux fois moins haute. */
+          .src-lignes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(600px, 100%), 1fr)); column-gap: 22px; }
+          .src-carte { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 200px; align-items: center; gap: 12px;
             padding: 6px 10px; border-radius: 12px; border-bottom: 1px solid var(--line);
             transition: background .35s; }
-          .src-carte:last-child { border-bottom: 0; }
           .src-carte:hover { background: #F7F7FC; }
           .src-carte.fait { background: color-mix(in srgb, var(--c) 7%, #fff); }
           .src-avatar { width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-weight: 800; font-size: 10px;
@@ -445,7 +449,7 @@ export const rgdSourcesPage = {
           .src-select.on { color: var(--text); border-style: solid; border-color: color-mix(in srgb, var(--c) 45%, transparent);
             background-color: color-mix(in srgb, var(--c) 10%, #fff); box-shadow: 0 8px 18px -14px var(--c); }
           .src-select:disabled { opacity: .5; cursor: wait; }
-          .src-carte .src-select { width: 220px; padding: 6px 30px 6px 28px; }
+          .src-carte .src-select { width: 200px; padding: 6px 30px 6px 28px; }
 
           .src-recap { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; align-items: start; }
           .src-groupe { border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid var(--line);
