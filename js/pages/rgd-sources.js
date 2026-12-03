@@ -10,18 +10,19 @@
 //
 // ⚠ UNE LIGNE RENSEIGNÉE RESTE À L'ÉCRAN JUSQU'AU PROCHAIN PASSAGE, en vert :
 // la faire disparaître sous le doigt ferait perdre la trace d'un mauvais
-// choix, qu'on corrige d'un clic sur une autre pastille.
+// choix, qu'on corrige en choisissant une autre source.
 //
-// ⚠ DES PASTILLES DE COULEUR, PLUS UNE LISTE DÉROULANTE (03/12/2026, Élodie :
-// « la liste déroulante de connu via je la trouve assez fade »). Chaque source
-// a la couleur qu'elle porte dans la barre et dans la toile : on choisit d'un
-// clic, et on retrouve la même couleur dans les graphiques. Recliquer la
-// pastille choisie efface la source.
+// ⚠ UNE LISTE DÉROULANTE, MAIS EN COULEUR. Le 03/12/2026 Élodie trouvait la
+// liste « assez fade » : elle a été remplacée par des pastilles, une par
+// source. Avec « Projet locatif », neuf pastilles par ligne : « ça fait trop
+// chargé », la liste revient le jour même. Elle garde ce que les pastilles
+// avaient apporté : la couleur de la source choisie (celle de la barre et de
+// la toile), en fond et en point devant le nom. Choisir « — Choisir — » efface.
 //
 // ⚠ ET UN RÉCAPITULATIF PAR SOURCE sous la liste (même jour : « si jamais on
 // s'est trompé et que l'on veut changer la source d'un chantier ») : tous les
 // chantiers qui ont une source, rangés par source, chacun avec « Changer »
-// qui déplie les mêmes pastilles.
+// qui déplie la même liste.
 import { scope } from '../data/scope.js';
 import { esc, eur, fmtDate, toast } from '../ui.js';
 import { poserEspace } from './espace.js';
@@ -111,7 +112,7 @@ const BRANCHES = [
 ];
 const C_CA = '#EA580C', C_CLI = '#2563EB';
 
-// Les pastilles « Connu via » de l'écran Sources : les branches de la toile,
+// Les choix « Connu via » de l'écran Sources : les branches de la toile,
 // dans le même ordre, plus une valeur ancienne hors liste si la ligne en porte
 // une (elle reste visible et sélectionnée, rien ne l'efface en silence).
 // ⚠ « Meta Ads » Y EST, alors que la fiche projet ne le propose pas (Meta s'y
@@ -184,7 +185,7 @@ export function carteToileSources({ lien = true } = {}) {
 // reprend la langue — `.ecran-tb`, halos qui dérivent, tuiles de tailles
 // inégales, grands chiffres qui comptent, barres qui poussent, entrée en
 // cascade — plutôt que d'en inventer une seconde.
-// ⚠ L'ENTRÉE NE SE JOUE QU'À L'OUVERTURE : chaque pastille cliquée redessine
+// ⚠ L'ENTRÉE NE SE JOUE QU'À L'OUVERTURE : chaque source choisie redessine
 // l'écran, et rejouer la cascade à chaque clic sur trente chantiers serait un
 // spectacle imposé. Les redessins posent directement l'état final.
 const SANS_MOUVEMENT = () => {
@@ -261,9 +262,11 @@ export const rgdSourcesPage = {
 
       // Une ligne = `[liste, index]` : `data-src="a:3"` pour la liste à
       // compléter, `data-src="r:3"` pour le récapitulatif.
-      const pastilles = (l, ref) => `<div class="src-puces">${choixSources(l.source).map(([o, court]) =>
-        `<button type="button" class="src-puce${o === l.source ? ' on' : ''}" data-src="${ref}" data-val="${esc(o)}"
-          style="--c:${couleurSource(o)}" title="${esc(o === l.source ? 'Cliquer pour effacer' : o)}">${esc(court)}</button>`).join('')}</div>`;
+      const pastilles = (l, ref) => `<select class="src-select${l.source ? ' on' : ''}" data-src="${ref}"
+          style="--c:${couleurSource(l.source)}" aria-label="Connu via — ${esc(l.client)}">
+          <option value="">— Choisir —</option>
+          ${choixSources(l.source).map(([o]) => `<option value="${esc(o)}"${o === l.source ? ' selected' : ''}>${esc(o)}</option>`).join('')}
+        </select>`;
       const groupesRecap = choixSources('').map(([o, court]) => ({ o, court }))
         .concat([...new Set(recap.map(l => l.source))].filter(v => !choixSources('').some(([o]) => o === v)).map(o => ({ o, court: o })))
         .map(g => ({ ...g, lignes: recap.filter(l => l.source === g.o) }))
@@ -307,7 +310,7 @@ export const rgdSourcesPage = {
             <h2>${restants.length ? 'Reste à compléter' : 'Tout est complété'}</h2>
             <div class="tb-gros"><span class="tb-nb" data-n="${restants.length}">${restants.length}</span></div>
             <span class="tb-sous">${restants.length ? `chantier${restants.length > 1 ? 's' : ''} sans source · ${esc(eur(caRestant))}` : 'chaque chantier a sa source'}</span>
-            <p>${restants.length ? 'Un clic sur une pastille, plus bas, suffit : la toile et les barres se redessinent aussitôt.'
+            <p>${restants.length ? 'Choisissez la source sur chaque ligne, plus bas : la toile et les barres se redessinent aussitôt.'
               : 'Les chiffres ci-contre sont définitifs. Une erreur se corrige dans le récapitulatif.'}</p>
           </section>
           <section class="card tb-x4 src-jauge">
@@ -347,7 +350,7 @@ export const rgdSourcesPage = {
                 <span class="src-avatar">${l.source ? '✓' : esc(initiales(l.client))}</span>
                 <div class="src-qui">
                   ${l.fiche ? `<button type="button" class="lien" data-ouvrir="${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>`
-                    : `<b>${esc(l.client)}</b> <span class="src-badge">sans fiche</span>`}
+                    : `<div><b>${esc(l.client)}</b> <span class="src-badge">sans fiche</span></div>`}
                   <span>${l.chantier ? esc(l.chantier) + ' · ' : ''}signé le ${esc(fmtDate(l.signeLe))}${l.nbDevis > 1 ? ` · ${l.nbDevis} devis` : ''}</span>
                 </div>
                 <b class="src-montant">${esc(eur(l.montant))}</b>
@@ -420,18 +423,22 @@ export const rgdSourcesPage = {
           .src-montant { font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: -.03em; white-space: nowrap;
             font-variant-numeric: tabular-nums; }
 
-          .src-puces { display: flex; flex-wrap: wrap; gap: 5px; }
-          .src-puce { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 5px 11px 5px 8px;
-            font-size: 12px; font-weight: 650; cursor: pointer; color: var(--text);
-            border: 1px solid color-mix(in srgb, var(--c) 35%, transparent);
-            background: color-mix(in srgb, var(--c) 8%, #fff);
-            transition: background .15s, color .15s, transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s; }
-          .src-puce::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; transition: background .15s; }
-          .src-puce:hover { background: color-mix(in srgb, var(--c) 18%, #fff); transform: translateY(-2px);
-            box-shadow: 0 8px 16px -10px var(--c); }
-          .src-puce.on { background: var(--c); color: #fff; border-color: var(--c); box-shadow: 0 10px 20px -12px var(--c); }
-          .src-puce.on::before { background: #fff; }
-          .src-puce:disabled { opacity: .5; cursor: wait; }
+          /* La liste : une pilule, point de couleur à gauche, chevron à droite.
+             Vide, elle reste discrète ; choisie, elle prend la couleur de la source. */
+          .src-select { -webkit-appearance: none; appearance: none; justify-self: end; width: 240px; max-width: 100%;
+            font: inherit; font-size: 12.5px; font-weight: 650; color: var(--muted); cursor: pointer;
+            border-radius: 999px; padding: 8px 32px 8px 30px;
+            border: 1px dashed color-mix(in srgb, var(--c) 80%, #94A3B8);
+            background:
+              radial-gradient(circle, var(--c) 0 4px, transparent 4.5px) 12px 50% / 10px 10px no-repeat,
+              url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2364748B' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E") right 13px center / 10px 6px no-repeat,
+              #fff;
+            transition: border-color .2s, box-shadow .2s, transform .2s cubic-bezier(.2,.8,.2,1); }
+          .src-select:hover { transform: translateY(-1px); box-shadow: 0 8px 18px -12px rgba(21,22,42,.5); }
+          .src-select:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+          .src-select.on { color: var(--text); border-style: solid; border-color: color-mix(in srgb, var(--c) 45%, transparent);
+            background-color: color-mix(in srgb, var(--c) 10%, #fff); box-shadow: 0 8px 18px -14px var(--c); }
+          .src-select:disabled { opacity: .5; cursor: wait; }
 
           .src-recap { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 14px; align-items: start; }
           .src-groupe { border-radius: 20px; overflow: hidden; background: #fff; border: 1px solid var(--line);
@@ -455,7 +462,7 @@ export const rgdSourcesPage = {
 
           @media (max-width: 1100px) {
             .src-carte { grid-template-columns: 40px minmax(0, 1fr) auto; }
-            .src-carte .src-puces { grid-column: 1 / -1; }
+            .src-carte .src-select { grid-column: 2 / -1; justify-self: start; }
           }
           @media (prefers-reduced-motion: reduce) {
             .src-arc, .ecran-tb .rgd-toile .toile-forme { transition: none !important; }
@@ -473,13 +480,13 @@ export const rgdSourcesPage = {
         state.edite = state.edite === b.dataset.changer ? null : b.dataset.changer;
         draw();
       });
-      root.querySelectorAll('[data-src]').forEach(b => b.onclick = async () => {
+      root.querySelectorAll('select[data-src]').forEach(b => b.onchange = async () => {
         const [liste, i] = b.dataset.src.split(':');
         const l = (liste === 'a' ? lignes : recap)[Number(i)];
         if (!l) return;
-        // Recliquer la pastille déjà choisie efface la source.
-        const valeur = b.dataset.val === l.source ? '' : b.dataset.val;
-        b.closest('.src-puces').querySelectorAll('button').forEach(x => { x.disabled = true; });
+        // « — Choisir — » efface la source.
+        const valeur = b.value;
+        b.disabled = true;
         const r = await enregistrerSource(l, valeur);
         if (!r.ok) { toast(`Source non enregistrée — ${r.motif}`, 'err'); draw(); return; }
         toast(valeur ? `${l.client} : « ${valeur} »` : `${l.client} : source effacée`);
