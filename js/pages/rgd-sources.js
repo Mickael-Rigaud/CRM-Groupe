@@ -342,20 +342,29 @@ export const rgdSourcesPage = {
           ${/* ⚠ UNE LIGNE PAR CHANTIER, PAS UNE CARTE (03/12/2026, Élodie : « la liste
                 à compléter prend beaucoup de place pour rien »). Nom, chantier et
                 date sur une seule ligne ; et la carte disparaît quand il n'y a
-                rien à compléter. */ ''}
+                rien à compléter.
+                ⚠ EN TABLEAU À COLONNES ALIGNÉES (même jour, choix d'Élodie après
+                trois essais refusés : pleine largeur = « un grand vide », deux
+                colonnes = « trop chargé », colonne centrée = « je n'aime pas du
+                tout »). Client | Chantier | Signé le | Montant | Connu via : la
+                largeur est occupée par de l'information, pas par du blanc. */ ''}
           ${lignes.length ? `<section class="card tb-x12 src-calme">
             <div class="card-head"><h2>À compléter</h2>
               <span class="muted small" style="margin-left:10px">même champ « Connu via » que la fiche projet</span>
               <span class="grow"></span>
               <span class="muted small">${lignes.length - lignes.filter(l => !l.source).length} sur ${lignes.length} faits</span></div>
-            <div class="src-lignes">${lignes.map((l, i) => `
+            <div class="src-lignes">
+              <div class="src-tete"><span></span><span>Client</span><span>Chantier</span><span>Signé le</span>
+                <span style="text-align:right">Montant HT</span><span>Connu via</span></div>
+              ${lignes.map((l, i) => `
               <div class="src-carte${l.source ? ' fait' : ''}" style="--c:${couleurSource(l.source)}">
                 <span class="src-avatar">${l.source ? '✓' : esc(initiales(l.client))}</span>
                 <div class="src-qui">
                   ${l.fiche ? `<button type="button" class="lien" data-ouvrir="${i}" title="Ouvrir la fiche"><b>${esc(l.client)}</b></button>`
                     : `<b>${esc(l.client)}</b><span class="src-badge">sans fiche</span>`}
-                  <span>${l.chantier ? esc(l.chantier) + ' · ' : ''}signé le ${esc(fmtDate(l.signeLe))}${l.nbDevis > 1 ? ` · ${l.nbDevis} devis` : ''}</span>
                 </div>
+                <span class="src-ch" title="${esc(l.chantier || '')}">${l.chantier ? esc(l.chantier) : '<span class="muted">—</span>'}${l.nbDevis > 1 ? `<span class="muted"> · ${l.nbDevis} devis</span>` : ''}</span>
+                <span class="src-date">${esc(fmtDate(l.signeLe))}</span>
                 <b class="src-montant">${esc(eur(l.montant))}</b>
                 ${pastilles(l, 'a:' + i)}
               </div>`).join('')}</div>
@@ -407,12 +416,16 @@ export const rgdSourcesPage = {
             transition: transform 1.2s cubic-bezier(.2,.8,.2,1) .25s, opacity .6s ease .25s; }
           .tb-bento.anime > .rgd-toile:not(.tb-vu) .toile-forme { transform: scale(.05); opacity: 0; }
 
-          /* ⚠ UNE COLONNE RESSERRÉE, CENTRÉE (03/12/2026). Pleine largeur, la ligne
-             laissait 700 px de blanc entre le nom et le montant (« un grand vide
-             pour rien ») ; en deux colonnes, « trop chargé ». Choix d'Élodie :
-             une seule colonne limitée à 920 px. */
-          .src-lignes { display: grid; max-width: 920px; margin: 0 auto; }
-          .src-carte { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto 200px; align-items: center; gap: 12px;
+          /* Le tableau : mêmes colonnes pour l'en-tête et chaque ligne. */
+          .src-lignes { display: grid; }
+          .src-tete, .src-carte { display: grid; align-items: center; gap: 14px;
+            grid-template-columns: 26px minmax(150px, 1.1fr) minmax(0, 1.6fr) 110px 100px 200px; }
+          .src-tete { padding: 0 10px 8px; border-bottom: 1px solid var(--line); font-size: 10.5px; font-weight: 800;
+            letter-spacing: .09em; text-transform: uppercase; color: var(--muted-2); }
+          .src-ch { min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+          .src-date { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+          .src-carte .src-montant { text-align: right; }
+          .src-carte {
             padding: 6px 10px; border-radius: 12px; border-bottom: 1px solid var(--line);
             transition: background .35s; }
           .src-carte:hover { background: #F7F7FC; }
@@ -424,9 +437,8 @@ export const rgdSourcesPage = {
           .src-qui { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
           .src-qui b { font-size: 13.5px; } .src-qui .lien { text-align: left; padding: 0; }
           .src-qui > span { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-          /* Dans la liste à compléter : tout sur une ligne. */
-          .src-carte .src-qui { flex-direction: row; align-items: baseline; gap: 8px; white-space: nowrap; }
-          .src-carte .src-qui > span:last-child { min-width: 0; }
+          /* Dans le tableau : le nom et « sans fiche » sur une ligne. */
+          .src-carte .src-qui { flex-direction: row; align-items: baseline; gap: 8px; white-space: nowrap; overflow: hidden; }
           .src-badge { display: inline-block; flex: none; font-size: 10.5px; font-weight: 700; color: var(--muted); background: #EBEBF5;
             border-radius: 999px; padding: 1px 7px; }
           .src-montant { font-family: var(--font-display); font-weight: 800; font-size: 15px; letter-spacing: -.03em; white-space: nowrap;
@@ -471,7 +483,11 @@ export const rgdSourcesPage = {
           @keyframes srcDeplie { from { opacity: 0; transform: translateY(-4px) } }
 
           @media (max-width: 1100px) {
-            .src-carte { grid-template-columns: 26px minmax(0, 1fr) auto; row-gap: 6px; }
+            /* Trop étroit pour cinq colonnes : la ligne se replie, sans en-tête. */
+            .src-tete { display: none; }
+            .src-carte { grid-template-columns: 26px minmax(0, 1fr) auto; row-gap: 4px; }
+            .src-carte .src-ch { grid-column: 2 / 3; grid-row: 2; color: var(--muted); font-size: 12px; }
+            .src-carte .src-date { grid-column: 3; grid-row: 2; font-size: 12px; text-align: right; }
             .src-carte .src-select { grid-column: 2 / -1; justify-self: start; }
           }
           @media (prefers-reduced-motion: reduce) {
