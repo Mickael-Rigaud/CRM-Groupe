@@ -703,22 +703,14 @@ function carteObjectifs(mois, obj) {
           ${grapheObjectifs(vue === 'exercice' ? moisExercice() : mois, formats,
             vue === 'exercice' ? [] : periode.cles, dernier.cle)}
 
-          <p class="small muted rgd-ob-pied">Chaque mois compte ce qui s’y est <b>passé</b> :
-          demandes reçues, rendez-vous tenus, devis partis, devis signés, factures émises,
-          paiements reçus. Un <b>rendez-vous</b> est une visite technique, la même que la
-          colonne « RDV » du pipeline. <b>« Devis signés » compte des devis, « Chantiers »
-          des clients</b> : deux devis d’un même client font deux devis et un chantier.
-          Le <b>CA facturé</b> se date de l’émission de la facture, le <b>CA encaissé</b> du
-          jour où l’argent est arrivé : les deux courbes ne se suivent pas, et c’est normal.
-          Sur le graphique, les <b>comptages se lisent à gauche</b> et les <b>deux montants
-          à droite</b>, en euros. Survolez un mois pour avoir les sept chiffres, ou une
-          tuile pour isoler sa courbe.
-          ${vue === 'exercice'
-            ? 'Le graphique couvre l’exercice, du 1<sup>er</sup> octobre au 30 septembre : les mois à venir restent vides, ils ne valent pas zéro.'
-            : 'Le graphique couvre les douze derniers mois.'}
-          Un mois sans point veut dire que le CRM n’a pas la donnée, pas qu’elle vaut zéro ; le mois
-          en cours est le dernier point, d’où son pointillé.
-          Objectifs modifiables dans les <a href="#/rgd/reglages">réglages</a>.</p>
+          ${/* ⚠ PAS DE PAVÉ D'EXPLICATION ICI (03/12/2026, Élodie :
+                « enlève cette partie, ça prend beaucoup de place pour rien »).
+                Les onze lignes qui disaient ce que compte chaque mois, la
+                différence entre CA facturé et CA encaissé et la lecture des deux
+                axes sont parties. Ce qui RESTE est la ligne ci-dessous : elle
+                porte le seul chemin, depuis cet écran, vers la modification des
+                objectifs. La retirer avec le texte aurait enlevé un geste. */ ''}
+          <p class="small muted rgd-ob-pied">Objectifs modifiables dans les <a href="#/rgd/reglages">réglages</a>.</p>
         </section>
 `;
 }
