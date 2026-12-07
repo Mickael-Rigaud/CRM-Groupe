@@ -4579,6 +4579,22 @@ button.tb-pp:hover { color: var(--text); text-decoration: underline; text-underl
 .rgd-ob-tuile .rgd-bil-ligne { gap: 6px; margin-top: 6px; }
 .rgd-ob-tuile .rgd-bil-anneau { width: 44px; height: 44px; }
 .rgd-ob-tuile .rgd-bil-bas { font-size: 11.5px; margin-top: 9px; padding-top: 7px; }
+/* ⚠ DANS LES TUILES, L'ANNEAU NE PORTE QUE LE POURCENTAGE (07/12/2026, Élodie :
+   « ce qui se trouve dans les ronds […] on ne voit pas ce qu'il y a écrit »).
+   L'anneau du bilan fait 76 px ; ici 30 à 44 px, et sa légende (« de
+   l'objectif », « signés ») tombait à 3 px. Elle répète ce que dit déjà la
+   ligne d'à côté (« sur 20 », « 60 % des devis envoyés ») : on la retire et
+   le pourcentage prend sa place, centré et plus gros, avec un « % » réduit :
+   c'est le nombre qu'on lit. À 11 unités, « 100 » et son « % » tiennent
+   encore dans le trou de l'anneau (26 unités). */
+.rgd-ob-tuile .rgd-bil-anneau .leg { display: none; }
+.rgd-ob-tuile .rgd-bil-anneau .pct { font-size: 11px; letter-spacing: -.04em; dominant-baseline: central; }
+.rgd-ob-tuile .rgd-bil-anneau .pct .u { font-size: .6em; }
+/* Le TAUX peut passer à la ligne : « 60 % des devis envoyés » d'un seul
+   tenant poussait l'anneau hors de la tuile à sept de front. Les montants,
+   eux, restent insécables (« 13 227 / € »). */
+.rgd-duo-ob .rgd-ob-tuile .rgd-bil-sur.rgd-bil-taux { white-space: normal; }
+.rgd-ob-tuile .rgd-bil-ligne > div:first-child { min-width: 0; }
 
 /* ⚠ SURVOLER UNE TUILE ÉTEINT LES AUTRES COURBES, et c'est la réponse à sept
    courbes dans un seul cadre. La bulle du survol donne les sept valeurs d'un

@@ -488,7 +488,7 @@ function anneau(part, legende) {
       <circle cx="18" cy="18" r="15" class="fond"></circle>
       ${trace > 0 ? `<circle cx="18" cy="18" r="15" class="plein" pathLength="100"
         stroke-dasharray="${trace.toFixed(1)} ${(100 - trace).toFixed(1)}" transform="rotate(-90 18 18)"></circle>` : ''}
-      <text x="18" y="18.5" text-anchor="middle" class="pct">${lirePct(p)} %</text>
+      <text x="18" y="18.5" text-anchor="middle" class="pct">${lirePct(p)}<tspan class="u"> %</tspan></text>
       <text x="18" y="25" text-anchor="middle" class="leg">${esc(legende)}</text>
     </svg>`;
 }
@@ -643,7 +643,7 @@ function carteObjectifs(mois, obj) {
       <div class="rgd-bil-lib">${esc(se.label)}</div>
       <div class="rgd-bil-ligne">
         <div><div class="rgd-bil-gros">${connu ? esc(formate(v)) : '—'}</div>
-          ${sous ? `<div class="rgd-bil-sur">${sous}</div>` : ''}</div>
+          ${sous ? `<div class="rgd-bil-sur${se.cible ? '' : ' rgd-bil-taux'}">${sous}</div>` : ''}</div>
         ${rond}
       </div>
       <div class="rgd-bil-bas">${bas || '&nbsp;'}</div>
