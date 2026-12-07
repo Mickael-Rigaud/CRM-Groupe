@@ -86,19 +86,17 @@ const ONGLETS = [
   // RÉPARTIR, pas pour travailler un dossier, et c'est ce qui le met à côté
   // du tableau de bord plutôt que dans la pile des deux métiers.
   { hash: '#/btp/charges', label: "Chargés d'affaires" },
-  // Deux métiers, deux déroulés, et qui les porte : c'est le travail du jour.
-  // ⚠ CHAQUE MÉTIER PORTE SES TROIS ÉCRANS — pipeline, check-list, rapport —
-  // au lieu de six entrées à plat dont rien ne dirait laquelle est à qui.
-  { label: 'Missions', sous: [
-    { hash: '#/btp/expertise', label: 'Expertise', sous: [
-      { hash: '#/btp/expertise-checklist', label: 'Check-list' },
-      { hash: '#/btp/expertise-rapport', label: 'Rapport' },
-    ] },
-    { hash: '#/btp/amo', label: 'AMO', sous: [
-      { hash: '#/btp/amo-checklist', label: 'Check-list' },
-      { hash: '#/btp/amo-rapport', label: 'Rapport' },
-    ] },
-  ] },
+  // ⚠ UNE SEULE ENTRÉE DEPUIS LE 07/12/2026 (Élodie : « je voudrais une page
+  // missions avec deux onglets "expertise" et "AMO" pour alléger le menu »).
+  // Elle en remplaçait SIX : les deux métiers et leurs quatre outils.
+  // ⚠ LES QUATRE OUTILS NE SONT PAS PERDUS : la check-list et le rapport sont
+  // deux boutons dans la page, qui suivent le métier affiché (choix d'Élodie le
+  // même jour : « dans la page, à côté des onglets »). Un clic au lieu de deux.
+  // ⚠ LEURS ADRESSES VIVENT TOUJOURS, `#/btp/expertise` et `#/btp/amo`
+  // comprises : des liens déjà partis les portent, et elles ouvrent la page
+  // Missions sur le bon onglet.
+  { hash: '#/btp/missions', label: 'Missions',
+    ici: (h) => HASHS_MISSIONS.some(x => h === x) },
   // Ce qui alimente le cabinet : les clients à venir, et les gens à recruter.
   { label: 'Prospection', sous: [
     { hash: '#/btp/base', label: 'Base de données' },
@@ -581,6 +579,42 @@ const MISSIONS = {
   expertise: { titre: 'Expertise', hash: '#/btp/expertise' },
   amo: { titre: 'AMO', hash: '#/btp/amo' },
 };
+
+// ⚠ LES DEUX MÉTIERS TIENNENT DANS UNE SEULE PAGE DEPUIS LE 07/12/2026, et
+// `MISSIONS[x].hash` reste ce qu'il était : les anciennes adresses ouvrent la
+// page sur leur onglet, donc aucun lien déjà parti ne meurt.
+export const HASH_MISSIONS = '#/btp/missions';
+// Ce que le menu doit allumer : la page, les deux anciennes adresses et les
+// quatre outils, qui n'ont plus d'entrée à eux.
+const HASHS_MISSIONS = [HASH_MISSIONS, '#/btp/expertise', '#/btp/amo',
+  '#/btp/expertise-checklist', '#/btp/expertise-rapport',
+  '#/btp/amo-checklist', '#/btp/amo-rapport'];
+
+// Les deux outils d'un métier, ceux que le menu portait avant le 07/12/2026.
+const OUTILS = {
+  expertise: [
+    { hash: '#/btp/expertise-checklist', label: 'Check-list' },
+    { hash: '#/btp/expertise-rapport', label: 'Rapport' },
+  ],
+  amo: [
+    { hash: '#/btp/amo-checklist', label: 'Check-list' },
+    { hash: '#/btp/amo-rapport', label: 'Rapport' },
+  ],
+};
+
+// L'onglet ouvert est une préférence d'écran, comme la période des objectifs
+// juste en dessous : localStorage, propre à ce navigateur. On ne veut pas
+// repasser sur Expertise chaque fois qu'on revient d'un autre écran.
+const CLE_METIER = 'crm_btp_missions_metier';
+const lireMetier = () => {
+  const v = localStorage.getItem(CLE_METIER);
+  return MISSIONS[v] ? v : 'expertise';
+};
+const garderMetier = (m) => localStorage.setItem(CLE_METIER, m);
+// L'adresse commande quand elle désigne un métier ; sinon c'est le dernier
+// onglet ouvert.
+const metierDuHash = () => Object.keys(MISSIONS)
+  .find(m => location.hash === MISSIONS[m].hash) || null;
 
 // ---- Facturation : ce qui est réellement rentré ----------------------------
 // Le suivi de facturation vit sur l'affaire elle-même (`fields.facture_num`,
@@ -1412,8 +1446,12 @@ function modaleObjectifs(apres) {
   };
 }
 
-const pageMission = (mission) => ({
-  title: () => `BTP Expertise — ${MISSIONS[mission].titre}`,
+// ⚠ UNE SEULE PAGE POUR LES DEUX MÉTIERS (07/12/2026). Elle était déjà
+// fabriquée deux fois par la même fonction, le métier étant la seule
+// différence : il passe donc de la fermeture à l'état, et `draw()` le relit à
+// chaque dessin. Rien d'autre n'a bougé dans le corps de l'écran.
+const pageMissions = () => ({
+  title: () => `BTP Expertise — ${MISSIONS[metierDuHash() || lireMetier()].titre}`,
   render(root) {
     if (guard(root)) return {};
     const coquille = poser(root);
@@ -1422,14 +1460,18 @@ const pageMission = (mission) => ({
     const state = { q: '', focus: null, scores: MATRICE_AMO.criteres.map(() => null), travaux: '', taux: null, cotesExp: {},
       // La période choisie survit au changement d'écran et au rechargement : on
       // ne veut pas repasser au mois chaque fois qu'on ouvre l'autre métier.
+      // L'onglet : l'adresse d'abord, le dernier ouvert ensuite. Y arriver par
+      // `#/btp/amo` pose donc AUSSI l'onglet pour la prochaine fois.
+      metier: metierDuHash() || lireMetier(),
       ...lireObjectifsPeriode() };
+    garderMetier(state.metier);
 
     const draw = () => {
-      const { siennes, colonnes, potentiel, egarees } = pipelineDe(mission);
+      const mission = state.metier;
+      const { siennes, colonnes, egarees } = pipelineDe(mission);
       const ts = terms(state.q);
       const liste = siennes.filter(d => hit([d.title, dealParty(d), d.notes], ts))
         .sort((x, y) => (y.amount || 0) - (x.amount || 0));
-      const points = siennes.reduce((t, d) => t + pointsDe(d), 0);
 
       /* ⚠ LE PIPELINE EST EN TÊTE, AVANT LES TUILES ET LES OBJECTIFS
          (05/10/2026, demandé par Élodie : « je voudrais que dans les écrans
@@ -1443,9 +1485,41 @@ const pageMission = (mission) => ({
          pas. ⚠ LES TUILES NE SONT PAS RETIRÉES : la consigne « pas de chiffres
          clés en tête » vaut pour l'espace RGD, pas pour BTP, et personne ne l'a
          demandé ici. */
-      root.innerHTML = cadre(MISSIONS[mission].hash, `Missions — ${MISSIONS[mission].titre}`, `
+      // ⚠ LE TITRE NE RÉPÈTE PAS LE MÉTIER (07/12/2026, Élodie : « enlève
+      // missions - expertise alors »). Il disait « Missions — Expertise » au-dessus
+      // d'un onglet « Expertise » actif, d'un bandeau « Expertise » et d'un
+      // « Pipeline Expertise » : quatre fois le même mot sur une demi-hauteur
+      // d'écran. L'onglet dit lequel est ouvert, le titre dit où l'on est.
+      // ⚠ L'ONGLET DU NAVIGATEUR GARDE LE MÉTIER, lui : c'est tout ce qu'on y lit
+      // quand plusieurs onglets sont ouverts (voir `title` plus haut).
+      root.innerHTML = cadre(HASH_MISSIONS, 'Missions', `
         <div class="btp-page-mission" style="${teinteMission(mission)}">
-        <div class="btp-bandeau">${marqueMission(mission)}<b>${esc(couleurMission(mission).label)}</b><span>${esc(mission === 'amo' ? HONORAIRES_AMO.taux + ', minimum ' + eur(HONORAIRES_AMO.minimum) + ' HT' : 'Constat, analyse et rapport')}</span></div>
+        ${/* ⚠ DEUX CARTES CHIFFRÉES, PAS UN SEGMENT (07/12/2026). Élodie a refusé
+              le segment — « je n'aime pas comment tu présentes les onglets » — et
+              choisi celle-ci devant quatre propositions dessinées et cliquables.
+              Chaque métier porte SON compte de missions et SON CA potentiel : le
+              métier qu'on ne regarde pas dit quand même ce qu'il devient, ce
+              qu'aucun onglet ne faisait.
+              ⚠ LE BANDEAU DU MÉTIER A DISPARU AVEC ELLES, et c'était dans la
+              proposition : il ne portait qu'une description (« Constat, analyse et
+              rapport ») et, pour l'AMO, un taux d'honoraires écrit DEUX FOIS plus
+              bas dans la même page — cadre de référence AMO et calculateur
+              d'honoraires. Rien ne s'est donc perdu.
+              ⚠ `pipelineDe` EST APPELÉ POUR LES DEUX MÉTIERS, forcément : la carte
+              de celui qui dort porte ses chiffres à lui. */ ''}
+        <div class="btp-metiers">${Object.keys(MISSIONS).map(m => {
+          const p = pipelineDe(m);
+          const c = couleurMission(m);
+          const ouvert = m === mission;
+          return `<button type="button" class="btp-metier${ouvert ? ' on' : ''}" data-metier="${m}"
+            aria-pressed="${ouvert}" style="--mc:${c.couleur};--mi:${c.encre}">
+            <span class="btp-metier-nom"><i class="btp-metier-puce"></i>${esc(MISSIONS[m].titre)}</span>
+            <span class="btp-metier-chif">${p.siennes.length} mission${p.siennes.length > 1 ? 's' : ''}
+              · ${esc(eur(p.potentiel))} potentiels</span>
+          </button>`;
+        }).join('')}</div>
+        <div class="btp-metier-outils">${OUTILS[mission].map(o =>
+          `<a class="btn ghost sm" href="${o.hash}">${esc(o.label)}</a>`).join('')}</div>
         <div class="card">
           <div class="card-head"><h2>Pipeline ${esc(MISSIONS[mission].titre)}</h2>
             <span class="grow"></span>
@@ -1460,9 +1534,20 @@ const pageMission = (mission) => ({
           </div>` : ''}
         </div>
 
-        <div class="esp-kpis">
-          ${kpi({ label: 'Missions en cours', valeur: siennes.length, sous: `${points} point${points > 1 ? 's' : ''} de charge`, icone: '🏗', ton: 'accent', href: MISSIONS[mission].hash })}
-          ${kpi({ label: 'CA potentiel HT', valeur: eur(potentiel), sous: 'sur les missions ouvertes', icone: '📈', ton: 'green', href: MISSIONS[mission].hash })}
+        ${/* ⚠ DEUX TUILES SUR TROIS SONT PARTIES (07/12/2026, Élodie, devant la
+              capture : les cartes de métier disent déjà « 4 missions · 2 640 €
+              potentiels », et les tuiles répétaient les deux mêmes chiffres à dix
+              centimètres). Celle qui RESTE n'est écrite nulle part ailleurs sur
+              cet écran : c'est une alerte, des missions qui ne pèsent aucun point
+              faussent la charge de tout le monde.
+              ⚠ CE QUI EST PERDU, ET C'ÉTAIT SU : le sous-titre « N points de
+              charge » de la tuile Missions. Le total par personne se lit à
+              #/btp/charges, et le détail mission par mission dans la colonne
+              Points de la liste, plus bas sur cette page.
+              ⚠ `btp-kpi-seule` : `esp-kpis` est une grille `auto-fit`, donc une
+              tuile restee seule s'etalait sur TOUTE la largeur de l'ecran — vu a
+              la capture, pas devine. Elle garde la largeur d'une tuile. */ ''}
+        <div class="esp-kpis btp-kpi-seule">
           ${kpi({ label: 'Sans niveau', valeur: siennes.filter(d => !niveauDe(d)).length, sous: 'ne pèsent aucun point', icone: '⚠', ton: 'amber', href: MISSIONS[mission].hash })}
         </div>
 
@@ -1514,6 +1599,18 @@ const pageMission = (mission) => ({
           `<div class="btp-duo">${graviteExpertise()}${specialistesExpertise()}</div>`,
         ].join('')}
         </div>`);
+
+      // ⚠ CHANGER D'ONGLET CHANGE AUSSI L'ADRESSE quand on vient d'une ancienne
+      // (`#/btp/expertise`) : sans ça, l'URL dirait Expertise devant un écran
+      // AMO. Sur `#/btp/missions` il n'y a rien à changer, on redessine.
+      root.querySelectorAll('[data-metier]').forEach(b => b.onclick = () => {
+        const m = b.dataset.metier;
+        if (m === state.metier) return;
+        state.metier = m;
+        garderMetier(m);
+        if (location.hash === HASH_MISSIONS) draw();
+        else location.hash = HASH_MISSIONS;
+      });
 
       bindSearch(root, 'm-q', state, draw); restoreFocus(root, state);
       root.querySelector('#m-corbeille')?.addEventListener('click', () => ouvrirCorbeilleBtp(draw));
@@ -1623,8 +1720,12 @@ const pageMission = (mission) => ({
   },
 });
 
-export const btpExpertisePage = pageMission('expertise');
-export const btpAmoPage = pageMission('amo');
+// ⚠ TROIS CLÉS, UNE SEULE PAGE : `btp_missions`, et les deux anciennes, que le
+// routeur lit toujours. Chacune construit la page ; c'est `metierDuHash()` qui
+// dit l'onglet à ouvrir.
+export const btpMissionsPage = pageMissions();
+export const btpExpertisePage = btpMissionsPage;
+export const btpAmoPage = btpMissionsPage;
 
 // ---------------------------------------------------------------- Chargés d'affaires
 // Le réseau se déclare à la main : une fiche peut exister avant que la personne ait un

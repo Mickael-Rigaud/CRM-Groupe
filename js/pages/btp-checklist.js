@@ -22,7 +22,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { esc, toast, confirm as confirmer, openModal, closeModal } from '../ui.js';
 import { poserEspace } from './espace.js';
-import { cadreBtp as cadre } from './btp.js';
+import { cadreBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
 // ⚠ EMPRUNTÉS À L'ATLAS, PAS RECOPIÉS : la teinte d'un niveau d'alerte et la
 // façon de demander une image signée n'ont pas à exister en deux exemplaires
 // — deux copies finissent par ne plus dire la même chose, et l'écart ne se
@@ -173,7 +173,7 @@ export const btpChecklistPage = {
       // droit de voir. Un écran vide ne dirait pas pourquoi.
       if (etat.ouvert && !r) etat.ouvert = null;
       ecrireAdresse(etat);
-      root.innerHTML = cadre('#/btp/expertise-checklist', 'Check-list de visite',
+      root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Check-list de visite',
         r ? vueReleve(r, etat) : vueListe());
       lier(root, etat, dessine);
     };

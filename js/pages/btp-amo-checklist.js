@@ -26,7 +26,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { esc, toast, confirm as confirmer } from '../ui.js';
 import { poserEspace } from './espace.js';
-import { cadreBtp as cadre } from './btp.js';
+import { cadreBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
 import { ETATS_AMO, FRONTIERE_AMO } from '../data/btp-amo-checklist.js';
 import {
   missionsAmo, suiviDe, noterPoint, effacerPoint,
@@ -291,7 +291,7 @@ export const btpAmoChecklistPage = {
         return dessine();
       }
 
-      root.innerHTML = cadre('#/btp/amo-checklist', 'Check-list AMO',
+      root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Check-list AMO',
         deal ? vueMission(deal) : vueListe());
 
       if (!deal) {

@@ -85,6 +85,11 @@ export const pages = {
   rgd_prospects: ecran('./rgd-clients.js', 'rgdClientsPage'),
   rgd_app: ecran('./rgd-pilotage.js', 'rgdPilotagePage'),
   btp_home: ecran('./btp.js', 'btpHomePage'),
+  // ⚠ TROIS CLÉS POUR UNE SEULE PAGE DEPUIS LE 07/12/2026 : les deux
+  // métiers tiennent dans un écran à onglets. `btp_expertise` et `btp_amo`
+  // restent parce que des liens déjà partis les portent — elles ouvrent la
+  // page sur leur onglet, c'est tout.
+  btp_missions: ecran('./btp.js', 'btpMissionsPage'),
   btp_expertise: ecran('./btp.js', 'btpExpertisePage'),
   btp_amo: ecran('./btp.js', 'btpAmoPage'),
   btp_charges: ecran('./btp.js', 'btpChargesPage'),

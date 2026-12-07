@@ -25,7 +25,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { esc, toast, confirm as confirmer, openModal, closeModal } from '../ui.js';
 import { poserEspace } from './espace.js';
-import { cadreBtp as cadre } from './btp.js';
+import { cadreBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
 import { ALERTE } from './btp-atlas.js';
 // ⚠ EMPRUNTÉES À LA CHECK-LIST, PAS RECOPIÉES : une planche de l'atlas doit
 // s'ouvrir de la même façon dans les deux écrans, et deux copies auraient cessé
@@ -629,14 +629,14 @@ export const btpRapportPage = {
       }
 
       if (!rel) {
-        root.innerHTML = cadre('#/btp/expertise-rapport', 'Rapport expertise', vueListe());
+        root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Rapport expertise', vueListe());
         brancherListe();
         return;
       }
 
       const rap = rapportDe(rel.id);
       if (!rap) {
-        root.innerHTML = cadre('#/btp/expertise-rapport', 'Rapport expertise', vueDemarrer(rel));
+        root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Rapport expertise', vueDemarrer(rel));
         q('[data-demarrer]').forEach(b => b.onclick = async () => {
           b.disabled = true;
           try { await creerRapport(rel.id); toast('Rapport ouvert'); dessine(); }
@@ -659,7 +659,7 @@ export const btpRapportPage = {
       }
 
       const ctx = contexte(rel, rap);
-      root.innerHTML = cadre('#/btp/expertise-rapport', 'Rapport expertise', `
+      root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Rapport expertise', `
         ${bandeau(rel, rap, ctx)}
         <div class="rp-corps">
           ${secInfos(ctx)}

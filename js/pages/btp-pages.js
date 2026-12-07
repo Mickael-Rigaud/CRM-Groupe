@@ -25,7 +25,7 @@ import { poserEspace } from './espace.js';
 // et deux listes d'onglets auraient cessé de se ressembler au premier ajout —
 // l'écart ne se voyant que le jour où un écran n'allume plus rien dans la
 // colonne. Aucun cycle d'import : `btp.js` ne connaît pas ce fichier.
-import { cadreBtp as cadre } from './btp.js';
+import { cadreBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
 
 const KEY = 'btp';
 
@@ -68,7 +68,7 @@ const page = (actif, titre, corps) => ({
   },
 });
 
-export const btpRapportAmoPage = page('#/btp/amo-rapport',
+export const btpRapportAmoPage = page(HASH_MISSIONS_BTP,
   'BTP Expertise — Rapport AMO',
   enAttente(
     'Rapport AMO',

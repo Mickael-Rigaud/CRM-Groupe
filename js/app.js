@@ -496,8 +496,13 @@ const BAS_STRUCTURE = {
   // on l'ouvre pour RÉPARTIR, pas pour avancer un dossier.
   btp: () => [
     { hash: '#/btp', icon: 'home', label: 'Accueil', ici: (h) => h === '#/btp' },
-    { hash: '#/btp/expertise', icon: 'search', label: 'Expertise' },
-    { hash: '#/btp/amo', icon: 'building', label: 'AMO' },
+    // ⚠ UNE SEULE ENTRÉE POUR LES DEUX MÉTIERS DEPUIS LE 07/12/2026, comme
+    // dans le menu de l'espace : ils sont deux onglets d'un même écran. La
+    // place libérée n'est PAS reprise — personne n'a demandé un cinquième
+    // raccourci, et une barre qui respire se vise mieux au pouce.
+    { hash: '#/btp/missions', icon: 'search', label: 'Missions',
+      ici: (h) => h.startsWith('#/btp/missions') || h.startsWith('#/btp/expertise')
+        || h.startsWith('#/btp/amo') },
     { hash: '#/btp/base', icon: 'users', label: 'Base' },
   ],
   // ⚠ L'AGENDA PREND LA QUATRIÈME PLACE DEPUIS LE 19/11/2026, et c'est la

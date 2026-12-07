@@ -11503,3 +11503,37 @@ button.u-tab { border: 0; background: transparent; }
    (01/12/2026, Élodie : « enlève la barre de recherche »). Vérifié à l'écran,
    pas supposé. */
 .rtf-barre .grow { flex: 1; }
+
+
+/* ---- Missions BTP : les deux metiers en cartes chiffrees (07/12/2026) ----
+   Elodie a refuse le segment -- << je n'aime pas comment tu presentes les
+   onglets >> -- et choisi cette presentation devant quatre propositions
+   dessinees et cliquables : chaque metier porte son compte de missions et son
+   CA potentiel, celui qui est ouvert passe en couleur pleine.
+   /!\ `--mc` ET `--mi` SONT POSES SUR CHAQUE CARTE, pas herites du conteneur :
+   la carte du metier qui dort doit porter SA couleur, pas celle de l'ouvert.
+   /!\ GRILLE A DEUX COLONNES EGALES, une seule sous 560 px : deux cartes
+   larges se visent au doigt, la ou un segment serre demande de la precision. */
+.btp-metiers { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; }
+.btp-metier { text-align: left; font: inherit; cursor: pointer; border-radius: var(--radius);
+  padding: 12px 15px; border: 1px solid var(--line); background: var(--card);
+  display: block; color: var(--text); transition: background .12s, border-color .12s; }
+.btp-metier:hover { border-color: var(--mc); }
+.btp-metier-nom { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.btp-metier-puce { width: 9px; height: 9px; border-radius: 50%; background: var(--mc); flex: none; }
+.btp-metier-chif { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+.btp-metier.on { background: var(--mc); border-color: var(--mc); color: #fff; }
+.btp-metier.on .btp-metier-chif { color: rgba(255,255,255,.85); }
+.btp-metier.on .btp-metier-puce { background: #fff; }
+.btp-metier-outils { display: flex; gap: 8px; justify-content: flex-end;
+  flex-wrap: wrap; margin-bottom: 12px; }
+@media (max-width: 560px) {
+  .btp-metiers { grid-template-columns: 1fr; }
+  .btp-metier-outils { justify-content: stretch; }
+  .btp-metier-outils .btn { flex: 1; text-align: center; }
+}
+
+/* Une tuile restee seule garde la largeur d'une tuile : `esp-kpis` est une
+   grille `auto-fit`, et un enfant unique y prend toute la ligne. */
+.btp-kpi-seule { grid-template-columns: minmax(168px, 330px); }
+@media (max-width: 560px) { .btp-kpi-seule { grid-template-columns: minmax(0, 1fr); } }
