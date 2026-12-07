@@ -190,6 +190,11 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
       <div class="card-head"><h2>D’où viennent les chantiers</h2>
         <span class="grow"></span>
         ${lien ? `<a class="btn ghost sm" href="#/rgd/sources">${inconnus.length ? 'Compléter' : 'Détail'} →</a>` : ''}</div>
+      ${/* ⚠ LA PÉRIODE EST DITE (07/12/2026, Élodie : « rajoute une mention
+            depuis 2023 ou depuis sa création ») : la toile compte TOUS les
+            chantiers signés, du premier devis (novembre 2023) à aujourd'hui,
+            alors qu'elle voisine avec des objectifs du mois. */ ''}
+      <p class="toile-depuis">Depuis la création de RGD Renova, en 2023</p>
       ${premier?.ca ? `<div class="toile-un"><span class="toile-un-lb">N°1</span><b>${esc(premier.court)}</b>
         <span>${Math.round(premier.pCa)} % du chiffre signé · ${esc(eur(premier.ca))}</span></div>` : ''}
       <svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;max-width:440px;height:auto;display:block;margin:0 auto;overflow:visible"
@@ -228,6 +233,7 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
         .toile-vive { position: relative; overflow: hidden;
           background: radial-gradient(120% 80% at 100% 0%, rgba(255,122,45,.07), transparent 55%),
                       radial-gradient(120% 90% at 0% 100%, rgba(91,82,240,.08), transparent 55%), var(--surface, #fff); }
+        .toile-depuis { margin: -4px 0 6px; font-size: 12px; color: var(--muted); }
         .toile-un { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 2px 0 2px; font-size: 12.5px; color: var(--muted); }
         .toile-un-lb { font-size: 10px; font-weight: 800; letter-spacing: .08em; color: #fff; border-radius: 999px; padding: 2px 8px;
           background: linear-gradient(100deg, #FF7A2D, #FF4D8D); align-self: center; }
