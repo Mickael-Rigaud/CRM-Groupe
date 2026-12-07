@@ -11537,3 +11537,9 @@ button.u-tab { border: 0; background: transparent; }
    grille `auto-fit`, et un enfant unique y prend toute la ligne. */
 .btp-kpi-seule { grid-template-columns: minmax(168px, 330px); }
 @media (max-width: 560px) { .btp-kpi-seule { grid-template-columns: minmax(0, 1fr); } }
+
+/* Les trois boutons de l'en-tête du Pipeline des Missions, en UN seul enfant.
+   `.card-head` répartit l'espace entre ses enfants (space-between) : cinq
+   enfants = quatre trous. Groupés, ils tiennent ensemble à droite du titre.
+   07/12/2026 — Élodie : « on va mettre check list et rapport ailleurs ». */
+.btp-tete-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

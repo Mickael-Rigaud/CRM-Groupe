@@ -1518,12 +1518,18 @@ const pageMissions = () => ({
               · ${esc(eur(p.potentiel))} potentiels</span>
           </button>`;
         }).join('')}</div>
-        <div class="btp-metier-outils">${OUTILS[mission].map(o =>
-          `<a class="btn ghost sm" href="${o.hash}">${esc(o.label)}</a>`).join('')}</div>
+        ${/* ⚠ CHECK-LIST ET RAPPORT SONT DANS L'EN-TÊTE DU PIPELINE, pas sur une
+              ligne à eux (07/12/2026). Élodie : « on va mettre check list et rapport
+              ailleurs », puis ce coin-là devant quatre emplacements proposés. La
+              ligne qu'ils occupaient seuls coûtait environ 50 px pour deux boutons.
+              Ils suivent toujours le métier affiché : `OUTILS[mission]`. */ ''}
         <div class="card">
           <div class="card-head"><h2>Pipeline ${esc(MISSIONS[mission].titre)}</h2>
-            <span class="grow"></span>
-            <button class="btn" id="m-new">+ Fiche découverte ${esc(couleurMission(mission).label)}</button>
+            <span class="btp-tete-outils">
+              ${OUTILS[mission].map(o =>
+                `<a class="btn ghost sm" href="${o.hash}">${esc(o.label)}</a>`).join('')}
+              <button class="btn" id="m-new">+ Fiche découverte ${esc(couleurMission(mission).label)}</button>
+            </span>
           </div>
           ${kanbanHtml(colonnes)}
           ${egarees.length ? `<div class="btp-egarees">
