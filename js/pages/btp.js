@@ -1540,18 +1540,22 @@ const pageMissions = () => ({
           </div>` : ''}
         </div>
 
-        ${/* ⚠ PLUS AUCUNE TUILE EN HAUT DE CET ÉCRAN (07/12/2026). Les deux
-              premières étaient parties le matin — elles répétaient les chiffres
-              des cartes de métier à dix centimètres. La troisième, « Sans
-              niveau », est partie l'après-midi : Élodie, capture à l'appui,
-              « enlève le sans niveau stp ».
-              ⚠ L'ALERTE NE DISPARAÎT PAS DU CRM, elle n'est plus résumée ICI :
-              une mission sans niveau se reconnaît sur sa carte du pipeline, qui
-              ne porte alors aucune ligne « AMO étendue · 5 pts » ; le compte se
-              relit au tableau de bord du pôle et dans la colonne Points de la
-              liste, plus bas sur cette page.
-              ⚠ `btp-kpi-seule` reste dans app.css sans plus servir : cette
-              feuille ne se modifie pas, elle s'allonge. */ ''}
+        ${/* ⚠ DEUX TUILES SUR TROIS SONT PARTIES (07/12/2026, Élodie, devant la
+              capture : les cartes de métier disent déjà « 4 missions · 2 640 €
+              potentiels », et les tuiles répétaient les deux mêmes chiffres à dix
+              centimètres). Celle qui RESTE n'est écrite nulle part ailleurs sur
+              cet écran : c'est une alerte, des missions qui ne pèsent aucun point
+              faussent la charge de tout le monde.
+              ⚠ CE QUI EST PERDU, ET C'ÉTAIT SU : le sous-titre « N points de
+              charge » de la tuile Missions. Le total par personne se lit à
+              #/btp/charges, et le détail mission par mission dans la colonne
+              Points de la liste, plus bas sur cette page.
+              ⚠ `btp-kpi-seule` : `esp-kpis` est une grille `auto-fit`, donc une
+              tuile restee seule s'etalait sur TOUTE la largeur de l'ecran — vu a
+              la capture, pas devine. Elle garde la largeur d'une tuile. */ ''}
+        <div class="esp-kpis btp-kpi-seule">
+          ${kpi({ label: 'Sans niveau', valeur: siennes.filter(d => !niveauDe(d)).length, sous: 'ne pèsent aucun point', icone: '⚠', ton: 'amber', href: MISSIONS[mission].hash })}
+        </div>
 
         ${carteObjectifs(state)}
 

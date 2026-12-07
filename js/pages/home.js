@@ -25,7 +25,7 @@ import {
 } from '../data/chiffres.js';
 // `finDe` tient compte de la fin déclarée à la main et des jours ouvrés d'une
 // formation : refaire ce calcul ici donnerait une date différente du planning.
-import { finDe } from '../data/rgd-planning.js';
+import { finDe, estFormation, estTermine, joursEnPlus, aujourdhuiIso } from '../data/rgd-planning.js';
 // Les objectifs de volume de RGD : un seul écrivain, partagé avec Réglages RGD.
 import { objectifsMensuels, enregistrerObjectifsMensuels, facturesEmises, reglementsRecus } from '../data/rgd-objectifs.js';
 import {
@@ -333,7 +333,7 @@ export const homePage = {
                 plus bas, dit le même chiffre d'affaires RÉPARTI — c'est la
                 lecture que la vue groupe peut avoir et que les autres non.
                 Filtré sur une structure, ils reviennent intacts. */ ''}
-          ${enFiltre ? `
+          ${enFiltre ? rangeeIndicateurs(`
             ${/* ⚠ LES MOTS SONT CEUX DE LA VUE D'ENSEMBLE RGD, pas les miens
                   (12/11/2026). « Leads » et « Demandes » désignaient le même
                   nombre, « RDV » et « Rendez-vous » aussi : deux écrans qui
@@ -366,16 +366,33 @@ export const homePage = {
                   `t.signees` reste ce qu'il est — des clients qui ont signé — et
                   continue de nourrir le panier et le taux de transformation,
                   qui parlent bien de signatures. */ ''}
-            ${kpi(cles.length === 1 && cles[0] === 'rgd' ? 'Chantiers' : 'Affaires signées',
+            ${/* ⚠ RGD : LA TUILE « CHANTIERS » DIT LE PLANNING DU JOUR (07/12/2026,
+                  Élodie : « je voudrais que ce soit relié au planning chantier
+                  en cours, et à la limite on rajoute un encadré devis »). Le
+                  nombre est celui des chantiers EN COURS aujourd'hui — mêmes
+                  règles que l'écran Planning : commencé, pas déclaré terminé,
+                  formations exclues — et la tuile ouvre le planning. Ce
+                  qu'elle disait avant ne disparaît pas : les chantiers
+                  démarrés sur la période sont dans sa ligne du bas, et les
+                  devis signés ont désormais leur propre tuile, juste à côté. */ ''}
+            ${estRgdSeul(cles) ? tuileChantiersEnCours(cles, r, t)
+              : kpi('Affaires signées',
               chantiersDuMois(cles, r, t) ?? '—',
               evolution(chantiersDuMois(cles, periodePrecedente(r), t), chantiersDuMois(cles, r, t)),
               serieDe(cle => cles.reduce((s, k) => s + signeesMois(k, cle, deals), 0)),
               sousChantiers(cles, r, t), false, '', '',
               detailsPeriode(cles, r, 'chantiers'))}
+            ${estRgdSeul(cles) ? kpi('Devis signés',
+              cumulMensuel(cles, r, 'devisSignes') ?? '—',
+              evolution(cumulMensuel(cles, periodePrecedente(r), 'devisSignes'), cumulMensuel(cles, r, 'devisSignes')),
+              serieDe(cle => cles.reduce((s, k) => s + (Number((externe(k)?.revenue || [])
+                .find(m => m.month === cle)?.devisSignes) || 0), 0)),
+              sousDevis(cles, r, t), false, '', '',
+              detailsPeriode(cles, r, 'devisSignes')) : ''}
             ${kpi('CA facturé HT', eur(t.ca), evolution(avant?.ca, t.ca), serieDe(caDu),
               obj ? `objectif ${eur(obj)}` : scope.canPilotage ? 'aucun objectif fixé' : 'sur vos affaires', false, '', '',
               detailsPeriode(cles, r, 'ca'))}
-          ` : ''}
+          `) : ''}
 
           ${/* ⚠ « PIPELINE & CONVERSION » A ÉTÉ RETIRÉ LE 18/11/2026, et il n'en
                 reste rien nulle part : la vue groupe l'avait perdu la veille, et
@@ -1701,6 +1718,95 @@ function sousChantiers(cles, r, t) {
   return bouts.join(' · ');
 }
 
+const estRgdSeul = (cles) => cles.length === 1 && cles[0] === 'rgd' && scope.canRgd;
+
+// Sous « Devis signés » (RGD) : ce qu'ils pèsent, puis le panier par client.
+function sousDevis(cles, r, t) {
+  const m = cumulMensuel(cles, r, 'signedAmount');
+  const bouts = [];
+  if (m != null) bouts.push(`${eur(m)} HT signés`);
+  bouts.push(t.panier ? `panier ${eur(t.panier)}` : 'panier moyen indisponible');
+  return bouts.join(' · ');
+}
+
+/**
+ * « Chantiers en cours » — la tuile RGD reliée au planning (07/12/2026).
+ *
+ * ⚠ C'EST UNE PHOTO DU JOUR, PAS UN CUMUL DE PÉRIODE : elle ne se compare donc
+ * à rien (pas de flèche, pas de courbe) et le dit — « aujourd'hui » à la
+ * place de « vs période précédente ». Les règles sont celles de l'écran
+ * Planning (`etatDe`) : commencé, pas de fin déclarée, formations à part. Un
+ * chantier qui déborde reste en cours, et la ligne dit de combien.
+ */
+function tuileChantiersEnCours(cles, r, t) {
+  const auj = aujourdhuiIso();
+  const jourFr = (v) => new Date(v + 'T00:00:00')
+    .toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }).replace('.', '');
+  const tous = scope.rgd('rgd_planning').filter(c => !estFormation(c) && c.date_debut && !estTermine(c));
+  const enCours = tous.filter(c => c.date_debut <= auj)
+    .sort((a, b) => String(b.date_debut).localeCompare(String(a.date_debut)));
+  const aVenir = tous.filter(c => c.date_debut > auj)
+    .sort((a, b) => String(a.date_debut).localeCompare(String(b.date_debut)));
+  const demarres = chantiersDuMois(cles, r, t);
+  const bouts = [];
+  if (demarres != null) bouts.push(`${demarres} démarré${demarres > 1 ? 's' : ''} sur la période`);
+  bouts.push(aVenir.length
+    ? `${aVenir.length} à venir, prochain le ${jourFr(aVenir[0].date_debut)}` : 'aucun à venir');
+  const max = 3;
+  const lignes = enCours.map(c => {
+    const plus = joursEnPlus(c);
+    return {
+      client: c.titre || 'Chantier',
+      detail: `depuis le ${jourFr(c.date_debut)} · ${plus > 0
+        ? `${plus} j de dépassement` : `fin le ${jourFr(finDe(c))}`}`,
+      date: null,
+    };
+  });
+  const detail = lignes.length ? { lignes: lignes.slice(0, max), reste: Math.max(0, lignes.length - max) } : null;
+  // ⚠ LE NOM AU-DESSUS DES DATES, PAS À CÔTÉ : sur cinq colonnes, « Granger —
+  // Pontpoint » et « depuis le 1 déc · fin le 15 déc » ne tiennent pas sur une
+  // ligne, et c'est le nom qui se faisait couper.
+  return `<article class="card tb-x3 tb-k tb-chen click" data-go="#/rgd/planning" title="Ouvrir le planning chantier">
+    <style>.tb-chen .tb-dl { flex-wrap: wrap; gap: 0 8px; }
+      .tb-chen .tb-dl .n { flex: 1 0 100%; max-width: 100%; }</style>
+    <h2>Chantiers en cours</h2>
+    <div class="tb-ind"><b>${enCours.length}</b><span class="tb-vs">aujourd'hui</span></div>
+    <span class="tb-sous">${bouts.join(' · ')}</span>
+    ${listeDetail(detail)}
+  </article>`;
+}
+
+/**
+ * La rangée des indicateurs. ⚠ CINQ TUILES DANS L'ESPACE RGD depuis le
+ * 07/12/2026 (Chantiers en cours + Devis signés), quatre ailleurs. Douze
+ * colonnes ne se partagent pas en cinq : la rangée RGD devient une grille à
+ * elle, qui reprend l'habillage des cartes du bento. Ailleurs, rien ne change
+ * — les quatre tuiles restent posées directement dans le bento.
+ *
+ * ⚠ STYLES ICI, PAS DANS app.css : une autre session y travaille (07/12).
+ */
+function rangeeIndicateurs(html) {
+  const n = (String(html).match(/<article class="card tb-x3 tb-k/g) || []).length;
+  if (n !== 5) return html;
+  return `<section class="tb-x12 tb-rang5"><style>
+    .tb-rang5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    .tb-rang5 > .card { grid-column: auto !important; border-radius: var(--tb-r);
+      background: rgba(255,255,255,.86); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,.9); box-shadow: 0 20px 44px -34px rgba(21,22,42,.55);
+      transition: box-shadow .3s cubic-bezier(.2,.8,.2,1), transform .45s cubic-bezier(.2,.8,.2,1); }
+    .tb-rang5 > .card:hover { transform: translateY(-4px); box-shadow: 0 30px 58px -32px rgba(91,82,240,.45); }
+    .tb-rang5 .tb-ind b { font-size: 30px; }
+    @media (max-width: 1100px) {
+      .tb-rang5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .tb-rang5 > .card:last-of-type { grid-column: span 2 !important; }
+    }
+    @media (max-width: 760px) {
+      .tb-rang5 { grid-template-columns: minmax(0, 1fr); }
+      .tb-rang5 > .card:last-of-type { grid-column: auto !important; }
+    }
+  </style>${html}</section>`;
+}
+
 /**
  * Les deux ou trois dernières lignes derrière un chiffre.
  *
@@ -1787,42 +1893,129 @@ function carteReseau(cles) {
   const date = (d) => d ? new Date(d + 'T00:00:00').toLocaleDateString('fr-FR',
     { day: 'numeric', month: 'short', year: '2-digit' }) : '';
   const decides = e.gagnes + e.perdus;
-  return `<section class="card">
+  const pct = e.taux === null ? null : Math.round(e.taux * 100);
+  const CIRC = 226.2;   // 2 × π × 36 : le cercle de la jauge
+  const initiales = (n) => String(n || '?').split(/[\s-]+/).filter(Boolean).slice(0, 2)
+    .map(m => m[0].toUpperCase()).join('') || '?';
+  const tete = e.parApporteur.slice(0, 4);
+  const maxCa = Math.max(1, ...tete.map(a => a.ca));
+  const TEINTES = ['#5B52F0', '#FF4D8D', '#FF8A3D', '#12B886'];
+  // ⚠ PLUS DE PEPS, MÊME CONTENU (07/12/2026, Élodie : « je veux que
+  // l'encadré soit plus moderne et dynamique avec un peu plus de peps »).
+  // Tout ce que la carte disait est toujours là : le montant, les affaires
+  // gagnées (qui se déplient), le taux sur les affaires TRANCHÉES, les
+  // affaires sans issue, le classement par apporteur (cliquable) et ceux qui
+  // n'ont rien amené. Ce qui change : des couleurs vives sur fond CLAIR (le vert
+  // profond de la première version, puis indigo, bleu et anthracite ont été
+  // écartés : « plutôt fond clair avec des touches de couleur qui
+  // ressortent »), une jauge pour le taux, des barres qui se
+  // remplissent pour le classement — toutes deux animées par `animerTableau`
+  // (`data-arc`, `data-large`), comme le reste du tableau de bord.
+  // ⚠ STYLES DANS LA CARTE : une autre session travaille dans app.css.
+  return `<section class="card rz">
+    <style>
+      .rz { position: relative; overflow: hidden; }
+      .rz:before, .rz:after { content: ""; position: absolute; border-radius: 50%; pointer-events: none; }
+      .rz:before { width: 340px; height: 340px; top: -190px; right: -120px;
+        background: radial-gradient(circle, rgba(255,77,141,.16), transparent 66%); animation: tbDerive2 22s ease-in-out infinite; }
+      .rz:after { width: 300px; height: 300px; bottom: -170px; left: -100px;
+        background: radial-gradient(circle, rgba(91,82,240,.13), transparent 66%); animation: tbDerive1 27s ease-in-out infinite; }
+      .rz > * { position: relative; z-index: 1; }
+      .rz .card-head { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+      .rz-pill { font-size: 11px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+        background: #EEEDFF; color: #5B52F0; }
+      .rz-haut { display: flex; align-items: center; gap: 18px; margin-top: 6px; }
+      .rz-haut .tb-gros { margin: 6px 0 4px; }
+      .rz-haut .tb-gros .tb-nb { background: linear-gradient(100deg, #5B52F0, #FF4D8D 58%, #FF8A5C);
+        -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .rz-jauge { margin-left: auto; position: relative; width: 92px; height: 92px; flex: none; }
+      .rz-jauge svg { width: 92px; height: 92px; transform: rotate(-90deg); }
+      .rz-jauge .fond { stroke: #EEEEF6; }
+      .rz-jauge .arc { stroke: url(#rz-degrade); stroke-linecap: round; stroke-dasharray: ${CIRC};
+        stroke-dashoffset: ${CIRC}; transition: stroke-dashoffset 1.4s cubic-bezier(.2,.8,.2,1);
+        filter: drop-shadow(0 3px 6px rgba(255,77,141,.35)); }
+      .rz-jauge .val { position: absolute; inset: 0; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; line-height: 1; }
+      .rz-jauge .val b { font-family: var(--font-display); font-size: 22px; font-weight: 800; letter-spacing: -.04em; }
+      .rz-jauge .val span { font-size: 9.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+        color: var(--muted); margin-top: 3px; }
+      .rz-tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+      .rz-t { border-radius: 16px; padding: 12px 14px; transition: .25s cubic-bezier(.2,.8,.2,1); }
+      .rz-t:hover { transform: translateY(-3px); box-shadow: 0 14px 26px -18px rgba(21,22,42,.45); }
+      .rz-t.c1 { background: linear-gradient(135deg, #E9F9F0, #D3F5E4); color: #0E8A5F; }
+      .rz-t.c2 { background: linear-gradient(135deg, #FFF5E0, #FFE8C2); color: #C2610C; }
+      .rz-t.c3 { background: linear-gradient(135deg, #EEEDFF, #E2DFFF); color: #4B42D6; }
+      .rz-t b { display: block; font-family: var(--font-display); font-size: 22px; font-weight: 800;
+        letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+      .rz-t b small { font-size: 14px; opacity: .55; }
+      .rz-t b .tb-nb { font: inherit; letter-spacing: inherit; }
+      .rz-t span { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .07em;
+        text-transform: uppercase; opacity: .85; margin-top: 3px; }
+      .rz-t span.tb-caret { display: inline-block; margin: 0 0 0 4px; transition: transform .2s; }
+      .rz-t[aria-expanded="true"] { box-shadow: inset 0 0 0 2px currentColor; }
+      .rz-t[aria-expanded="true"] .tb-caret { transform: rotate(90deg); }
+      .rz-titre { font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
+        color: var(--muted-2); margin: 18px 0 6px; }
+      .rz-rang { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center;
+        gap: 4px 11px; padding: 8px 8px; margin: 0 -8px; border-radius: 12px; cursor: pointer; transition: background .2s; }
+      .rz-rang:hover { background: #F5F5FC; }
+      .rz-av { grid-row: span 2; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+        font-size: 11px; font-weight: 800; color: #fff; box-shadow: 0 6px 14px -6px rgba(21,22,42,.45); }
+      .rz-nom { font-size: 13px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .rz-nom em { font-style: normal; font-weight: 500; font-size: 11px; color: var(--muted-2); margin-left: 6px; }
+      .rz-rang > b { font-family: var(--font-display); font-weight: 800; font-size: 14px; font-variant-numeric: tabular-nums; }
+      .rz-barre { grid-column: 2 / 4; height: 6px; border-radius: 999px; background: #EEEEF6; overflow: hidden; }
+      .rz-barre i { display: block; height: 100%; width: 0; border-radius: 999px;
+        transition: width 1.3s cubic-bezier(.2,.8,.2,1); }
+      .rz-gagnees { margin-top: 12px; padding: 12px 14px; border-radius: 16px;
+        background: #F3FBF7; border-left: 3px solid #22C55E; }
+      .rz-gagnees p { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
+      .rz-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
+      .rz-dormants { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px;
+        font-size: 12px; color: var(--muted); }
+      .rz-dormants .p { padding: 3px 9px; border-radius: 999px; background: #FFF0F5;
+        border: 1px dashed #FF4D8D; color: #C2185B; font-weight: 650; }
+      @media (max-width: 760px) {
+        .rz-haut { flex-wrap: wrap; } .rz-jauge { margin-left: 0; }
+        .rz-tuiles { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+      }
+    </style>
     <div class="card-head"><h2>Ce que le réseau rapporte</h2>
-      <span class="muted small">apporteurs d'affaires · depuis le début</span></div>
-    <div class="tb-gros"><span class="tb-nb" data-n="${e.ca}" data-eur="1">${eur(e.ca)}</span></div>
-    <span class="tb-sous">de devis gagnés grâce au réseau${e.commissions
-      ? ` · ${eur(e.commissions)} de commissions` : ''}</span>
-    <div class="tb-duo">
-      ${/* ⚠ UN DIV, PAS UN BOUTON : `.tb-du` est dessiné comme une tuile, et
-            un élément <button> hériterait des styles de bouton du navigateur
-            qu'il faudrait annuler dans app.css — où travaille une autre
-            session. On garde le rôle et le clavier, qui sont ce qui compte.
-
-            ⚠ ET LE CHEVRON EST LÀ POUR QU'ON SACHE QUE ÇA S'OUVRE : une tuile
-            cliquable qui ne le dit pas est une fonctionnalité livrée et
-            introuvable. */ ''}
-      <div class="tb-du${e.gagnes ? ' click' : ''}"${e.gagnes ? ` role="button" tabindex="0"
-        aria-expanded="false" aria-controls="reseau-gagnees" data-ouvre="reseau-gagnees"
-        style="cursor:pointer"` : ''}><b>${e.gagnes}<small style="font-size:15px;opacity:.5"> / ${decides}</small></b>
-        <span>affaires gagnées${e.gagnes ? ' <span class="tb-caret">\u25b8</span>' : ''}</span></div>
-      <div class="tb-du"><b>${e.taux === null ? '\u2014' : Math.round(e.taux * 100) + '\u00a0%'}</b>
-        <span>des affaires tranchées</span></div>
+      <span class="rz-pill">apporteurs d'affaires · depuis le début</span></div>
+    <div class="rz-haut">
+      <div>
+        <div class="tb-gros"><span class="tb-nb" data-n="${e.ca}" data-eur="1">${eur(e.ca)}</span></div>
+        <span class="tb-sous">de devis gagnés grâce au réseau</span>
+      </div>
+      ${/* ⚠ LE TAUX SE LIT SUR LES AFFAIRES TRANCHÉES, et la jauge le dit.
+            Une affaire encore ouverte n'est pas une affaire perdue ; la compter
+            au dénominateur ferait baisser le taux à chaque nouvel apport. */ ''}
+      <div class="rz-jauge" title="Part des affaires tranchées qui ont été gagnées">
+        <svg viewBox="0 0 92 92" aria-hidden="true">
+          <defs><linearGradient id="rz-degrade" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#5B52F0"></stop><stop offset=".6" stop-color="#FF4D8D"></stop>
+            <stop offset="1" stop-color="#FF8A5C"></stop></linearGradient></defs>
+          <circle class="fond" cx="46" cy="46" r="36" fill="none" stroke-width="9"></circle>
+          ${pct === null ? '' : `<circle class="arc" cx="46" cy="46" r="36" fill="none" stroke-width="9"
+            data-arc="${pct}" data-circ="${CIRC}"></circle>`}
+        </svg>
+        <div class="val"><b>${pct === null ? '\u2014' : pct + '\u00a0%'}</b><span>gagnées</span></div>
+      </div>
     </div>
-    ${/* ⚠ LE TAUX SE LIT SUR LES AFFAIRES TRANCHÉES, et le libellé le dit.
-          Une affaire encore ouverte n'est pas une affaire perdue ; la compter
-          au dénominateur ferait baisser le taux à chaque nouvel apport. */ ''}
-    ${e.enCours ? `<p class="muted small" style="margin:8px 0 0">${e.enCours} affaire${
-      e.enCours > 1 ? 's' : ''} encore sans issue, hors du taux.</p>` : ''}
-    ${/* ⚠ LE FILET VERT RATTACHE LE DÉTAIL À SA TUILE. Sans lui, la liste
-          dépliée et celle des apporteurs ont la même forme, se touchent, et
-          portent les mêmes montants : on ne sait plus où l'une finit. Le défaut
-          se voit sur une capture, jamais dans un contrôle — tout était
-          « présent ». Style en ligne : app.css porte le travail d'une autre
-          session, on n'y ajoute rien. */ ''}
-    ${e.gagnes ? `<div id="reseau-gagnees" hidden
-      style="border-left:3px solid #22C55E;padding-left:13px;margin-top:10px">
-      <p class="muted small" style="margin:0">Les ${e.gagnes} affaires gagnées, de la plus grosse à la plus petite :</p>
+    <div class="rz-tuiles">
+      ${/* ⚠ UN DIV, PAS UN BOUTON, et le chevron dit que ça s'ouvre : une
+            tuile cliquable qui ne le dit pas est une fonctionnalité livrée et
+            introuvable. */ ''}
+      <div class="rz-t c1${e.gagnes ? ' click' : ''}"${e.gagnes ? ` role="button" tabindex="0"
+        aria-expanded="false" aria-controls="reseau-gagnees" data-ouvre="reseau-gagnees"
+        style="cursor:pointer"` : ''}><b>${e.gagnes}<small> / ${decides}</small></b>
+        <span>affaires gagnées${e.gagnes ? ' <span class="tb-caret">\u25b8</span>' : ''}</span></div>
+      <div class="rz-t c2"><b>${e.commissions ? `<span class="tb-nb" data-n="${e.commissions}" data-eur="1">${eur(e.commissions)}</span>` : '\u2014'}</b>
+        <span>de commissions</span></div>
+      <div class="rz-t c3"><b>${e.enCours}</b><span>sans issue, hors du taux</span></div>
+    </div>
+    ${e.gagnes ? `<div id="reseau-gagnees" class="rz-gagnees" hidden>
+      <p>Les ${e.gagnes} affaires gagnées, de la plus grosse à la plus petite :</p>
       <div class="tb-liste">
         ${e.gagnees.map(g => `<div class="tb-lg">
           <i style="background:#22C55E"></i>
@@ -1831,26 +2024,24 @@ function carteReseau(cles) {
           <b>${eur(g.montant)}</b></div>`).join('')}
       </div>
     </div>` : ''}
-    ${/* ⚠ UN TITRE, PARCE QU'IL Y A DEUX LISTES. Celle-ci compte par
-          APPORTEUR, celle du dessus par AFFAIRE : mêmes pastilles, mêmes
-          montants, et rien ne les séparait. */ ''}
-    <p class="muted small" style="margin:14px 0 0">Par apporteur :</p>
-    <div class="tb-liste">
-      ${e.parApporteur.slice(0, 4).map(a => `<div class="tb-lg click" data-go="#/rgd/apporteurs">
-        <i style="background:var(--accent)"></i>
-        <span class="tx">${esc(a.nom)}<em>${a.apports} apport${a.apports > 1 ? 's' : ''} · ${
-          a.gagnes} gagné${a.gagnes > 1 ? 's' : ''}${a.dernier ? ` · dernier le ${date(a.dernier)}` : ''}</em></span>
-        <b>${eur(a.ca)}</b></div>`).join('')}
-    </div>
+    ${/* ⚠ UN TITRE, PARCE QU'IL Y A DEUX LISTES : celle-ci compte par
+          APPORTEUR, celle du dessus par AFFAIRE. */ ''}
+    <div class="rz-titre">Le classement des apporteurs</div>
+    ${tete.map((a, i) => `<div class="rz-rang" data-go="#/rgd/apporteurs" title="Ouvrir les apporteurs d'affaires">
+      <span class="rz-av" style="background:${TEINTES[i % TEINTES.length]}">${esc(initiales(a.nom))}</span>
+      <span class="rz-nom">${esc(a.nom)}<em>${a.apports} apport${a.apports > 1 ? 's' : ''} · ${
+        a.gagnes} gagné${a.gagnes > 1 ? 's' : ''}${a.dernier ? ` · dernier le ${date(a.dernier)}` : ''}</em></span>
+      <b>${eur(a.ca)}</b>
+      <span class="rz-barre"><i data-large="${(a.ca / maxCa * 100).toFixed(1)}"
+        style="background:linear-gradient(90deg, ${TEINTES[i % TEINTES.length]}, ${TEINTES[(i + 1) % TEINTES.length]})"></i></span>
+    </div>`).join('')}
     ${/* ⚠ LA SEULE LIGNE SUR LAQUELLE ON PEUT AGIR, et le seul endroit où le
-          mot « apporteur » compte au sens strict : `type_partenaire`. Compter
-          les fournisseurs ici annoncerait quinze personnes à réactiver qui
-          n'ont jamais eu à apporter quoi que ce soit. */ ''}
-    ${e.dormants.length ? `<p class="muted small" style="margin:10px 0 0">
-      ${e.dormants.length} apporteur${e.dormants.length > 1 ? 's' : ''} déclaré${
-        e.dormants.length > 1 ? 's' : ''} n'${e.dormants.length > 1 ? 'ont' : 'a'} encore rien amené :
-      ${esc(e.dormants.slice(0, 3).join(', '))}${e.dormants.length > 3
-        ? ` et ${e.dormants.length - 3} autre${e.dormants.length - 3 > 1 ? 's' : ''}` : ''}.</p>` : ''}
+          mot « apporteur » compte au sens strict : `type_partenaire`. */ ''}
+    ${e.dormants.length ? `<div class="rz-dormants">
+      <span>${e.dormants.length} apporteur${e.dormants.length > 1 ? 's' : ''} déclaré${
+        e.dormants.length > 1 ? 's' : ''} n'${e.dormants.length > 1 ? 'ont' : 'a'} encore rien amené :</span>
+      ${e.dormants.slice(0, 3).map(n => `<span class="p">${esc(n)}</span>`).join('')}${e.dormants.length > 3
+        ? `<span>et ${e.dormants.length - 3} autre${e.dormants.length - 3 > 1 ? 's' : ''}</span>` : ''}</div>` : ''}
   </section>`;
 }
 
