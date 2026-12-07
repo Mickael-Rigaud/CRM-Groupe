@@ -1951,9 +1951,10 @@ function carteReseau(cles) {
       .rz-t b .tb-nb { font: inherit; letter-spacing: inherit; }
       .rz-t span { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .07em;
         text-transform: uppercase; opacity: .85; margin-top: 3px; }
-      .rz-t span.tb-caret { display: inline-block; margin: 0 0 0 4px; transition: transform .2s; }
-      .rz-t[aria-expanded="true"] { box-shadow: inset 0 0 0 2px currentColor; }
-      .rz-t[aria-expanded="true"] .tb-caret { transform: rotate(90deg); }
+      .rz-nom .tb-caret { font-size: 11px; color: var(--muted-2); margin-left: 3px; }
+      .rz-rang[aria-expanded="true"] { background: #F5F5FC; }
+      .rz-lien { margin-top: 8px; font-size: 12px; font-weight: 700; color: #5B52F0; cursor: pointer; }
+      .rz-lien:hover { text-decoration: underline; }
       .rz-titre { font-size: 10.5px; font-weight: 800; letter-spacing: .09em; text-transform: uppercase;
         color: var(--muted-2); margin: 18px 0 6px; }
       .rz-rang { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center;
@@ -1967,8 +1968,8 @@ function carteReseau(cles) {
       .rz-barre { grid-column: 2 / 4; height: 6px; border-radius: 999px; background: #EEEEF6; overflow: hidden; }
       .rz-barre i { display: block; height: 100%; width: 0; border-radius: 999px;
         transition: width 1.3s cubic-bezier(.2,.8,.2,1); }
-      .rz-gagnees { margin-top: 12px; padding: 12px 14px; border-radius: 16px;
-        background: #F3FBF7; border-left: 3px solid #22C55E; }
+      .rz-gagnees { margin: 2px 0 8px 41px; padding: 6px 14px 10px; border-radius: 14px;
+        background: #F8F8FD; border-left: 3px solid #5B52F0; }
       .rz-gagnees p { margin: 0 0 4px; font-size: 12px; color: var(--muted); }
       .rz-note { font-size: 12px; color: var(--muted); margin: 10px 0 0; }
       .rz-dormants { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px;
@@ -2003,38 +2004,50 @@ function carteReseau(cles) {
       </div>
     </div>
     <div class="rz-tuiles">
-      ${/* ⚠ UN DIV, PAS UN BOUTON, et le chevron dit que ça s'ouvre : une
-            tuile cliquable qui ne le dit pas est une fonctionnalité livrée et
-            introuvable. */ ''}
-      <div class="rz-t c1${e.gagnes ? ' click' : ''}"${e.gagnes ? ` role="button" tabindex="0"
-        aria-expanded="false" aria-controls="reseau-gagnees" data-ouvre="reseau-gagnees"
-        style="cursor:pointer"` : ''}><b>${e.gagnes}<small> / ${decides}</small></b>
-        <span>affaires gagnées${e.gagnes ? ' <span class="tb-caret">\u25b8</span>' : ''}</span></div>
+      ${/* ⚠ LA TUILE NE SE DÉPLIE PLUS (07/12/2026, Élodie : « enlève la liste
+            déroulante dans affaires gagnées, je veux plutôt la liste
+            déroulante dans le classement des apporteurs »). Les affaires
+            gagnées se lisent désormais apporteur par apporteur, plus bas. */ ''}
+      <div class="rz-t c1"><b>${e.gagnes}<small> / ${decides}</small></b>
+        <span>affaires gagnées</span></div>
       <div class="rz-t c2"><b>${e.commissions ? `<span class="tb-nb" data-n="${e.commissions}" data-eur="1">${eur(e.commissions)}</span>` : '\u2014'}</b>
         <span>de commissions</span></div>
       <div class="rz-t c3"><b>${e.enCours}</b><span>sans issue, hors du taux</span></div>
     </div>
-    ${e.gagnes ? `<div id="reseau-gagnees" class="rz-gagnees" hidden>
-      <p>Les ${e.gagnes} affaires gagnées, de la plus grosse à la plus petite :</p>
-      <div class="tb-liste">
-        ${e.gagnees.map(g => `<div class="tb-lg">
-          <i style="background:#22C55E"></i>
-          <span class="tx">${esc(g.client)}<em>${esc(g.apporteur)}${g.date ? ` · ${date(g.date)}` : ''}${
-            g.commission ? ` · ${eur(g.commission)} de commission` : ''}</em></span>
-          <b>${eur(g.montant)}</b></div>`).join('')}
-      </div>
-    </div>` : ''}
-    ${/* ⚠ UN TITRE, PARCE QU'IL Y A DEUX LISTES : celle-ci compte par
-          APPORTEUR, celle du dessus par AFFAIRE. */ ''}
     <div class="rz-titre">Le classement des apporteurs</div>
-    ${tete.map((a, i) => `<div class="rz-rang" data-go="#/rgd/apporteurs" title="Ouvrir les apporteurs d'affaires">
-      <span class="rz-av" style="background:${TEINTES[i % TEINTES.length]}">${esc(initiales(a.nom))}</span>
-      <span class="rz-nom">${esc(a.nom)}<em>${a.apports} apport${a.apports > 1 ? 's' : ''} · ${
+    ${/* ⚠ CHAQUE APPORTEUR SE DÉPLIE SUR SES AFFAIRES GAGNÉES (07/12/2026).
+          La liste venait de la tuile « affaires gagnées », qui ne s'ouvre plus.
+          On rattache par le NOM : `gagnees` et `parApporteur` le tirent de la
+          même fonction (`nomDe`, data/chiffres.js). Le lien vers l'écran des
+          apporteurs, que la ligne portait, passe au pied du volet : un même
+          clic ne peut pas à la fois déplier et partir. Un apporteur sans
+          affaire gagnée n'a rien à déplier : sa ligne garde le lien. */ ''}
+    ${tete.map((a, i) => {
+      const siennes = e.gagnees.filter(g => g.apporteur === a.nom);
+      const id = `reseau-app-${i}`;
+      const teinte = TEINTES[i % TEINTES.length];
+      return `<div class="rz-rang"${siennes.length ? ` role="button" tabindex="0" aria-expanded="false"
+        aria-controls="${id}" data-ouvre="${id}" title="Voir ses affaires gagnées"`
+        : ` data-go="#/rgd/apporteurs" title="Ouvrir les apporteurs d'affaires"`}>
+      <span class="rz-av" style="background:${teinte}">${esc(initiales(a.nom))}</span>
+      <span class="rz-nom">${esc(a.nom)}${siennes.length ? ' <span class="tb-caret">▸</span>' : ''}<em>${
+        a.apports} apport${a.apports > 1 ? 's' : ''} · ${
         a.gagnes} gagné${a.gagnes > 1 ? 's' : ''}${a.dernier ? ` · dernier le ${date(a.dernier)}` : ''}</em></span>
       <b>${eur(a.ca)}</b>
       <span class="rz-barre"><i data-large="${(a.ca / maxCa * 100).toFixed(1)}"
-        style="background:linear-gradient(90deg, ${TEINTES[i % TEINTES.length]}, ${TEINTES[(i + 1) % TEINTES.length]})"></i></span>
-    </div>`).join('')}
+        style="background:linear-gradient(90deg, ${teinte}, ${TEINTES[(i + 1) % TEINTES.length]})"></i></span>
+    </div>
+    ${siennes.length ? `<div id="${id}" class="rz-gagnees" hidden style="border-left-color:${teinte}">
+      <div class="tb-liste">
+        ${siennes.map(g => `<div class="tb-lg">
+          <i style="background:${teinte}"></i>
+          <span class="tx">${esc(g.client)}<em>${g.date ? `apporté le ${date(g.date)}` : 'date inconnue'}${
+            g.commission ? ` · ${eur(g.commission)} de commission` : ''}</em></span>
+          <b>${eur(g.montant)}</b></div>`).join('')}
+      </div>
+      <div class="rz-lien" data-go="#/rgd/apporteurs">Ouvrir les apporteurs d'affaires →</div>
+    </div>` : ''}`;
+    }).join('')}
     ${/* ⚠ LA SEULE LIGNE SUR LAQUELLE ON PEUT AGIR, et le seul endroit où le
           mot « apporteur » compte au sens strict : `type_partenaire`. */ ''}
     ${e.dormants.length ? `<div class="rz-dormants">
