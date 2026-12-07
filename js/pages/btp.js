@@ -1528,7 +1528,13 @@ const pageMissions = () => ({
             <span class="btp-tete-outils">
               ${OUTILS[mission].map(o =>
                 `<a class="btn ghost sm" href="${o.hash}">${esc(o.label)}</a>`).join('')}
-              <button class="btn" id="m-new">+ Fiche découverte ${esc(couleurMission(mission).label)}</button>
+              ${/* ⚠ « + Projet », PAS « + Fiche découverte » (07/12/2026, Élodie).
+                    Le bouton ouvre `btp-projet.js`, la fiche projet unique qui a
+                    remplacé les deux fiches découverte le 25/09/2026 ; le libellé
+                    était le dernier endroit à l'appeler encore autrement. Le métier
+                    ne figure plus dedans : il se choisit dans le formulaire, à
+                    l'étape « Mission ». */ ''}
+              <button class="btn" id="m-new">+ Projet</button>
             </span>
           </div>
           ${kanbanHtml(colonnes)}
