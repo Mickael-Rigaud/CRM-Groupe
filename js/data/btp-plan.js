@@ -28,7 +28,7 @@ const pastille = (n, cx, cy) => (n
 function zone(e, x, y, w, h, opt = {}) {
   const n = e.desordres?.length || 0;
   const petit = w < 124 || h < 46;
-  const cls = ['pl-z', n ? 'a-desordre' : '', opt.cls || ''].filter(Boolean).join(' ');
+  const cls = ['pl-z', n ? 'a-desordre' : '', e.ouvert ? 'ouvert' : '', opt.cls || ''].filter(Boolean).join(' ');
   return `<g class="${cls}" data-espace="${e.i}" tabindex="0" role="button" aria-label="${esc(e.nom)}">
     <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${opt.rx ?? 5}"/>
     <text class="pl-nom ${petit ? 'pl-nom-p' : ''}" x="${x + w / 2}" y="${y + (n && !petit ? h / 2 - 3 : h / 2 + 4)}">${esc(e.nom)}</text>
@@ -40,7 +40,7 @@ function zone(e, x, y, w, h, opt = {}) {
 // Une zone dessinee (toit, montants de facade, sol) : la forme est fournie.
 function forme(e, d, tx, ty, opt = {}) {
   const n = e.desordres?.length || 0;
-  const cls = ['pl-z', opt.cls || '', n ? 'a-desordre' : ''].filter(Boolean).join(' ');
+  const cls = ['pl-z', opt.cls || '', n ? 'a-desordre' : '', e.ouvert ? 'ouvert' : ''].filter(Boolean).join(' ');
   return `<g class="${cls}" data-espace="${e.i}" tabindex="0" role="button" aria-label="${esc(e.nom)}">
     ${d}
     <text class="pl-nom ${opt.petit ? 'pl-nom-p' : ''}" x="${tx}" y="${ty}"
@@ -73,10 +73,17 @@ export const DESSINES = (type) => ANNEXES_DESSINEES[type] || ANNEXES_DESSINEES.d
 
 const HAUTEUR = { Maison: 496, Appartement: 400, Immeuble: 436, 'Local pro': 496 };
 
-export function planSvg(espaces, type) {
+// ⚠ `ouvert` EST L'INDEX DE LA ZONE QU'ON REMPLIT, pas une zone qui porte un
+// desordre. Les deux marques coexistent : `a-desordre` dit << il y a quelque
+// chose ici >>, `ouvert` dit << c'est ici que vous ecrivez >>, et une zone est
+// souvent les deux. Demande du 07/12/2026 : le clic ouvrait le panneau sans que
+// le dessin dise laquelle des quinze zones etait ouverte.
+// ⚠ CE MODULE NE PORTE TOUJOURS AUCUN ETAT : l'index lui est passe par
+// `btp-projet.js`, qui le detient deja dans `v.espaceOuvert`.
+export function planSvg(espaces, type, ouvert = null) {
   // ⚠ Les principales et les services entrent par leur GROUPE, les annexes par
   // leur NOM : c'est pourquoi `DESSINES` ne liste que les secondes.
-  const E = espaces.map((e, i) => ({ ...e, i }));
+  const E = espaces.map((e, i) => ({ ...e, i, ouvert: i === ouvert }));
   const par = nom => E.find(e => e.nom === nom);
   const principales = E.filter(e => e.groupe === 'principal');
   const service = E.filter(e => e.groupe === 'service');

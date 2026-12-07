@@ -11543,3 +11543,15 @@ button.u-tab { border: 0; background: transparent; }
    enfants = quatre trous. Groupés, ils tiennent ensemble à droite du titre.
    07/12/2026 — Élodie : « on va mettre check list et rapport ailleurs ». */
 .btp-tete-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+/* La zone du schéma qu'on est en train de remplir (07/12/2026, Élodie :
+   « je voudrais que lorsque l'on clique sur une partie de la maison, cette
+   partie soit sélectionnée visuellement »).
+   ⚠ À NE PAS CONFONDRE AVEC `.a-desordre`, qui marque les zones PORTANT un
+   désordre : une zone est souvent les deux à la fois, donc celle-ci passe
+   après dans la feuille et gagne. Trait plus épais ET plus sombre, pour que
+   la différence se voie même sur une zone déjà teintée. */
+.pl-z.ouvert rect, .pl-z.ouvert path { fill: var(--m-clair); stroke: var(--m-encre);
+  stroke-width: 3.5; }
+.pl-z.ouvert .pl-nom { fill: var(--m-encre); font-weight: 800; }
+.pl-z.ouvert .pl-sub { fill: var(--m-encre); }

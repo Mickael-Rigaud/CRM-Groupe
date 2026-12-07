@@ -488,6 +488,65 @@ export const GROUPES_ESPACE = [
   { cle: 'annexe', titre: 'Annexes et bâti' },
 ];
 
+// Quels désordres proposer dans quel espace du schéma.
+//
+// ⚠ LA ZONE DIT DÉJÀ OÙ : lui reproposer les dix-sept motifs oblige à lire une
+// liste dont les deux tiers sont impossibles là. Demande d'Élodie le
+// 07/12/2026, son exemple : « si l'on sélectionne "toiture" ; toiture, façade,
+// plomberie/évacuation, électricité etc n'ont rien à faire ici ».
+//
+// ⚠ CETTE GRILLE N'EST PAS DÉDUITE, ELLE EST VALIDÉE. Elle a été soumise case
+// par case sur une planche cliquable et rendue telle quelle. Trois règles la
+// gouvernent : un motif qui NOMME l'espace en disparaît ; un équipement
+// n'apparaît que là où il existe ; les CONTEXTES DE MISSION n'y sont plus du
+// tout (voir ci-dessous).
+//
+// ⚠ CE QUI A QUITTÉ LA LISTE, ET OÙ ÇA VIT DÉSORMAIS. « Avis avant achat » et
+// « Réception de travaux » ne sont pas des désordres : ce sont les niveaux
+// `exp_preachat` et `exp_reception`, choisis à l'étape Mission. « Litige client
+// / artisan » est le critère « Enjeu » de `QUALIF_EXPERTISE_V6`, valeur
+// « Litige sensible / contradictoire ». Les retirer ne perd donc rien ;
+// les laisser faisait saisir deux fois la même chose, à deux endroits qui
+// auraient fini par se contredire.
+//
+// ⚠ UN ESPACE INCONNU GARDE LES DIX-SEPT MOTIFS. Un espace ajouté à la main,
+// ou le « Non localisé » d'une ancienne saisie, n'est pas dans la grille :
+// `motifsDeLEspace` rend alors la liste entière. Filtrer sur un nom qu'on ne
+// connaît pas reviendrait à masquer des motifs sans savoir pourquoi.
+export const DESORDRES_PAR_ESPACE = {
+  'Séjour': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  Chambre: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  Cuisine: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  'Salle de bains': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  WC: ['Fissures', 'Humidité / remontées capillaires', 'Condensation / moisissures', 'Plomberie / évacuation', 'Électricité', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  'Entrée / couloir': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  'Façade': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Structure / maçonnerie', 'Isolation / thermique', 'Menuiseries', 'Malfaçons / non-conformités', 'Autre'],
+  Toiture: ['Infiltration', 'Structure / maçonnerie', 'Isolation / thermique', 'Malfaçons / non-conformités', 'Autre'],
+  Combles: ['Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Isolation / thermique', 'Malfaçons / non-conformités', 'Autre'],
+  'Sous-sol / cave': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  Cave: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  'Extérieur': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  'Parties communes': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  'Balcon / terrasse': ['Fissures', 'Infiltration', 'Toiture / étanchéité', 'Structure / maçonnerie', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  'Réserve / local technique': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+};
+
+// Les motifs à proposer dans un espace.
+//
+// ⚠ LES CHAMBRES SONT NUMÉROTÉES : « Chambre 1 », « Chambre 2 »... La grille
+// n'en porte qu'une, et le numéro ne change rien aux désordres possibles.
+//
+// ⚠ `dejaCoches` N'EST PAS UN LUXE. Un motif coché avant ce tri, ou sur un
+// espace renommé, disparaîtrait de l'écran EN RESTANT dans la donnée : plus
+// moyen de le décocher, et il continuerait à sortir dans `problematique`, lu
+// par la recherche et les mails types. On le remet donc dans la liste, en fin.
+export const motifsDeLEspace = (nom, dejaCoches = []) => {
+  const cle = /^Chambre\b/.test(nom || '') ? 'Chambre' : nom;
+  const base = DESORDRES_PAR_ESPACE[cle] || FICHE_EXPERTISE.motifs;
+  const sus = dejaCoches.filter(m => !base.includes(m));
+  return sus.length ? [...base, ...sus] : base;
+};
+
 // ⚠ TROIS NIVEAUX, PAS CINQ : c'est une qualification téléphonique, pas le
 // constat de l'expert. Une échelle fine ferait hésiter sur chaque ligne pour
 // une précision que personne n'a au moment où l'on remplit.

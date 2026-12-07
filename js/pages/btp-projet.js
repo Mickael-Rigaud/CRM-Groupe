@@ -26,6 +26,7 @@ import {
   tarifExpertise, TVA_TAUX, couleurMission, stagesDe,
   espacesDuBien, resumeEspaces, GRAVITES, nombreLu,
   MOIS, anneesApparition, litApparition,
+  motifsDeLEspace,
 } from '../data/schema.js';
 import { champsHonoraires, resultatsHonoraires } from './btp-amo.js';
 import { planSvg, DESSINES } from '../data/btp-plan.js';
@@ -462,8 +463,14 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         <b>${esc(e.nom)}</b>
         <button type="button" class="fp-panneau-x" data-fermer-espace aria-label="Fermer">×</button>
       </div>
+      ${/* ⚠ PAS LES DIX-SEPT MOTIFS, CEUX DE CET ESPACE (07/12/2026, Élodie :
+            « si l'on sélectionne "toiture" ; toiture, façade, plomberie/évacuation,
+            électricité etc n'ont rien à faire ici »). La grille vit dans
+            `schema.js`, validée case par case ; `motifsDeLEspace` y ajoute ce qui
+            est DÉJÀ coché ici, sans quoi un motif d'avant ce tri resterait dans la
+            donnée sans plus pouvoir être décoché. */ ''}
       <div class="fa-chips" data-desordres="${i}">
-        ${FICHE_EXPERTISE.motifs.map(m => `
+        ${motifsDeLEspace(e.nom, e.desordres).map(m => `
           <button type="button" class="fa-chip ${e.desordres.includes(m) ? 'on' : ''}" data-val="${esc(m)}">${esc(m)}</button>`).join('')}
       </div>
       <div class="fp-panneau-bas">
@@ -501,7 +508,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         ? `${c.desordres} désordre${c.desordres > 1 ? 's' : ''} dans ${c.espaces} espace${c.espaces > 1 ? 's' : ''}`
         : 'Aucun désordre repéré'}</span>
     </div>
-    <div class="fp-dessin" style="${teinte()}">${planSvg(espaces, v.type_bien)}</div>
+    <div class="fp-dessin" style="${teinte()}">${planSvg(espaces, v.type_bien, v.espaceOuvert)}</div>
     ${hors.length ? `
       <div class="fp-plan-groupe">Hors du schéma</div>
       <div class="fp-plan" style="${teinte()}">${hors.map(({ e, i }) => carteEspace(e, i)).join('')}</div>` : ''}
