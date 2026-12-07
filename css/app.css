@@ -1329,6 +1329,9 @@ button.esp-side-titre { background: none; border: 0; font-family: inherit; color
    courant, pas des boutons a mettre en avant. La place vide d'une fleche
    impossible est CONSERVEE, sinon les colonnes dansent d'une ligne a l'autre. */
 .rcl-statut-cell { white-space: nowrap; }
+/* Un montant venu d'un devis envoyé mais pas signé (07/12/2026, Granger) :
+   le chiffre est le bon, la mention dit qu'il n'est pas encore acquis. */
+.rcl-non-signe { display: block; font-size: 10.5px; font-weight: 600; color: var(--muted); }
 .rcl-fleches { display: inline-flex; gap: 2px; margin-left: 6px; vertical-align: middle; }
 .rcl-fleche { width: 22px; height: 22px; display: inline-flex; align-items: center;
   justify-content: center; border: 1px solid var(--line); background: #fff;

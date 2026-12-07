@@ -419,7 +419,8 @@ export function devisDeLEtape(f, devis, etape) {
   const compte = DEVIS_DE_L_ETAPE[etape];
   if (!compte) return [];
   const siens = (devis || []).filter(v => memeQue(v, f) && compte(v));
-  if (siens.length || !ETAPES_SANS_DEJA_FACTURE.includes(etape)) return siens;
+  if (siens.length) return siens;
+  if (!ETAPES_SANS_DEJA_FACTURE.includes(etape)) return devisNonSigneDeLEtape(f, devis, etape);
   // ⚠ LE REPLI EXISTE POUR NE PAS AFFICHER « 0 € » SUR UN DOSSIER QUI VAUT
   // QUELQUE CHOSE. RGD facture souvent un acompte dès la signature : le devis
   // porte alors `facture`, le chantier n'a pas commencé, et le dossier reste à
@@ -433,9 +434,43 @@ export function devisDeLEtape(f, devis, etape) {
   // combien vaut le chantier. Sans le repli, le filtre neuf y aurait fabriqué
   // des colonnes vides là où il n'y a rien de vide.
   const signes = (devis || []).filter(v => memeQue(v, f) && v.statut === 'signe');
-  if (!signes.length) return [];
   const quand = (v) => String(v.date_signature || v.date_envoi || v.date_creation || '');
-  return [signes.reduce((a, b) => (quand(b) >= quand(a) ? b : a))];
+  const dernier = (l) => l.reduce((a, b) => (quand(b) >= quand(a) ? b : a));
+  if (signes.length) return [dernier(signes)];
+  return devisNonSigneDeLEtape(f, devis, etape);
+}
+
+/**
+ * Le devis à montrer quand la fiche est passée au-delà de l'envoi SANS
+ * qu'aucun devis ne soit signé.
+ *
+ * ⚠ NÉ LE 07/12/2026 (Élodie : « même si le devis n'est pas accepté, je
+ * voudrais quand même voir le montant du devis »). Granger, Pontpoint : le
+ * client a signé le 06/12, Mickael a modifié le devis le 07 au matin, et
+ * Costructor a remis la version en cours à « ouvert » — la signature reste
+ * sur la version écartée. La fiche était à « Devis accepté », sans un devis
+ * signé : la colonne affichait « — » sur un dossier de 16 715 €.
+ *
+ * On prend alors le DERNIER devis encore vivant (ni refusé ni expiré), un
+ * devis parti chez le client avant un brouillon. Le montant est le bon, il
+ * n'est simplement pas signé : `montantNonSigne` permet à l'écran de le dire.
+ */
+function devisNonSigneDeLEtape(f, devis, etape) {
+  if (!ETAPES_APRES_ENVOI.includes(etape)) return [];
+  const vivants = (devis || []).filter(v => memeQue(v, f) && devisOuvert(v));
+  if (!vivants.length) return [];
+  const partis = vivants.filter(devisEnvoye);
+  const l = partis.length ? partis : vivants;
+  const quand = (v) => String(v.date_envoi || v.date_creation || '');
+  return [l.reduce((a, b) => (quand(b) >= quand(a) ? b : a))];
+}
+const ETAPES_APRES_ENVOI = ['devis_accepte', 'chantier_encours', 'chantier_termine'];
+
+/** Le montant affiché à cette étape vient-il d'un devis NON signé ? */
+export function montantNonSigne(f, devis, etape) {
+  if (!ETAPES_APRES_ENVOI.includes(etape)) return false;
+  if ((devis || []).some(v => memeQue(v, f) && v.statut === 'signe')) return false;
+  return devisNonSigneDeLEtape(f, devis, etape).length > 0;
 }
 
 

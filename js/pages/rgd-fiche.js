@@ -77,7 +77,7 @@ import { db } from '../data/db.js';
 import { esc, eur, fmtDate, fmtDateTime, openModal, closeModal, toast, userName,
          daysSince, armerCroix } from '../ui.js';
 import { ETAPES_RGD, ETAPES_HORS_CYCLE, ORDRE_ETAPES, STATUT_DE_L_ETAPE, ecrireStatut,
-         montantDevisDe, etapeAvecMontant, COL_RELANCE, derniereRelance,
+         montantDevisDe, montantNonSigne, etapeAvecMontant, COL_RELANCE, derniereRelance,
          aujourdhui, estVisiteTechnique } from '../data/rgd-etapes.js';
 import { scope } from '../data/scope.js';
 import { refusDeProjet, valeursProjet, valeursSuivi, sansNoteAuto, estDepannage,
@@ -790,7 +790,9 @@ export function ouvrirFicheRgd(x, onChange, retour = null) {
           : ''}
         <div class="rgdf-tuiles">
           ${surMontant
-            ? tuile(montantEtape > 0 ? eur(montantEtape) : '—', 'Montant HT')
+            ? tuile(montantEtape > 0 ? eur(montantEtape) : '—',
+                // Un devis envoyé, pas signé (voir `montantNonSigne`).
+                montantEtape > 0 && montantNonSigne(f, devis, etapeCourante) ? 'Montant HT · non signé' : 'Montant HT')
             : tuile(budgetTuile, 'Budget annoncé')}
           ${auDevis ? tuile(devis.length, 'Devis') : ''}
           ${auDevis ? tuile(chantiers.length, chantiers.length > 1 ? 'Chantiers' : 'Chantier') : ''}

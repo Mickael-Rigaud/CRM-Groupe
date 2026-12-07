@@ -92,7 +92,7 @@ import { scope } from '../data/scope.js';
 import { ORDRE_ETAPES, ETAPES_RGD, ETAPES_CLES, ETAPE_DU_STATUT, STATUT_DE_L_ETAPE, ETAPES_HORS_CYCLE,
          etapeDeFiche, etapeDeDemande, estProspectParSource,
          joursDeVisite, statutsDeLEtape, statutSuiviLu,
-         montantDevisDe, etapeAvecMontant, ecrireStatut, derniereRelance,
+         montantDevisDe, montantNonSigne, etapeAvecMontant, ecrireStatut, derniereRelance,
          rangRelanceDuStatut, majDateRelance, aujourdhui, ecrireStatutAnnuaire,
          aSigneUnDevis, ORDRE_ETAPES as ORDRE,
          visiteDeLaFiche, finDeChantierDe, envoisDevisDe,
@@ -1616,6 +1616,8 @@ export const rgdClientsPage = {
             <td class="${surMontant ? 'num' : 'muted'}">${surMontant
               ? (montantDevisDe(x.ligne, devis, state.vue) > 0
                   ? esc(eur(montantDevisDe(x.ligne, devis, state.vue)))
+                    + (montantNonSigne(x.ligne, devis, state.vue)
+                      ? '<span class="rcl-non-signe" title="Le devis est envoyé mais pas signé dans Costructor">non signé</span>' : '')
                   : '<span class="muted">—</span>')
               : esc(String(x.budget || '—').trim())}</td>
             <td class="muted">${esc(x.ville || '—')}</td>
