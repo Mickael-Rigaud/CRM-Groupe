@@ -75,13 +75,48 @@ const STYLE_FICHE_BTP = `<style>
 @keyframes fpb-monte { from { transform: translateY(18px); } to { transform: none; } }
 @keyframes fpb-derive { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(40px, 24px); } }
 @keyframes fpb-pouls { 0%, 100% { box-shadow: 0 0 0 0 rgba(52,211,153,.55); } 50% { box-shadow: 0 0 0 6px rgba(52,211,153,0); } }
-.fpb-grille { display: grid; grid-template-columns: 310px minmax(0, 1fr); }
-.fpb-apercu { position: relative; overflow: clip; color: #fff; background: linear-gradient(160deg, #004B62 0%, #006B88 55%, #0092B8 100%); }
+/* ⚠ LES COULEURS DU METIER (08/12/2026, Elodie : « si c'est un projet qui fait
+   partie de l'AMO, je voudrais que ce soit aux couleurs de l'AMO »). Les trois
+   officielles - vif, clair, encre - sont posees EN LIGNE sur la grille depuis
+   MISSIONS_BTP (schema.js), comme le fait teinteMission dans tout l'espace
+   BTP : elles ne peuvent donc pas diverger de l'ecran Missions. Seules les
+   trois marches du degrade et le ton clair du texte sont ici, derivees des
+   memes : il n'en existe pas d'autre source. */
+.fpb-grille { display: grid; grid-template-columns: 310px minmax(0, 1fr);
+  --fpb-a: #004B62; --fpb-b: #006B88; --fpb-c: #0092B8; --fpb-clair: #7FE0FF;
+  --fpb-h1: rgba(0,187,246,.6); --fpb-h2: rgba(247,147,30,.5); }
+/* L'AMO : UN APLAT, PAS UN DEGRADE (08/12/2026, Elodie : « je n'aime juste pas
+   le degrade orange, il fait tres ancien et tres vieillot »). Huit colonnes
+   essayees cote a cote sur la vraie fiche ; la retenue est celle dont les trois
+   marches tiennent dans huit points de luminosite - l'orange est une couleur
+   posee, pas une montee du brun vers le jaune. Les valeurs sont celles de la
+   capture validee : ne pas les « harmoniser » avec la rampe de l'expertise.
+   Le halo froid passe en second pour garder du relief - un halo orange sur un
+   fond orange ne se voit pas. */
+.fpb-grille.est-amo { --fpb-a: #AE4F09; --fpb-b: #BE5A08; --fpb-c: #D06A09; --fpb-clair: #FFD9A0;
+  /* LES DEUX HALOS SONT CHAUDS ICI (08/12/2026, « passe les halos en chaud ») :
+     sur un aplat, le halo froid de l'expertise se lisait comme une tache en bas
+     de la colonne, la ou il se fondait dans un degrade. Le relief vient donc
+     d'une lueur claire et d'un creux plus profond, tous deux dans l'orange. */
+  --fpb-h1: rgba(255,196,120,.5); --fpb-h2: rgba(142,63,4,.5);
+  /* Et l'accent de la fenetre, d'ou les onglets, « Ajouter » et les boutons
+     communs tirent leur couleur. Formule reprise telle quelle de
+     #rdc-hote[style*="--m"] (css/app.css) : une fenetre qui porte un metier se
+     teinte deja comme ca dans l'application.
+     ⚠ RIEN DE TEL SUR LA FICHE EXPERTISE : elle garde le cyan de l'espace BTP,
+     celui qu'applyBrand pose. Elle a ete validee ainsi le 08/12 et la demande
+     ne portait que sur l'AMO. */
+  --accent: var(--m);
+  --accent-2: color-mix(in srgb, var(--m) 82%, #000);
+  --accent-soft: color-mix(in srgb, var(--m) 12%, #fff);
+  --accent-ink: color-mix(in srgb, var(--m) 58%, #000);
+  --on-accent: #fff; }
+.fpb-apercu { position: relative; overflow: clip; color: #fff; background: linear-gradient(160deg, var(--fpb-a) 0%, var(--fpb-b) 55%, var(--fpb-c) 100%); }
 .fpb-halo { position: absolute; border-radius: 50%; pointer-events: none; }
-.fpb-halo-1 { width: 320px; height: 320px; top: -140px; right: -120px; background: radial-gradient(circle, rgba(0,187,246,.6), transparent 65%); animation: fpb-derive 16s ease-in-out infinite; }
-.fpb-halo-2 { width: 300px; height: 300px; bottom: -150px; left: -90px; background: radial-gradient(circle, rgba(247,147,30,.5), transparent 65%); animation: fpb-derive 22s ease-in-out infinite reverse; }
+.fpb-halo-1 { width: 320px; height: 320px; top: -140px; right: -120px; background: radial-gradient(circle, var(--fpb-h1), transparent 65%); animation: fpb-derive 16s ease-in-out infinite; }
+.fpb-halo-2 { width: 300px; height: 300px; bottom: -150px; left: -90px; background: radial-gradient(circle, var(--fpb-h2), transparent 65%); animation: fpb-derive 22s ease-in-out infinite reverse; }
 .fpb-corps { position: relative; padding: 30px 26px; }
-.fpb-sur { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7FE0FF; }
+.fpb-sur { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--fpb-clair); }
 .fpb-av { width: 88px; height: 88px; margin: 20px 0 14px; border-radius: 26px; display: grid; place-items: center; background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.4); font-family: var(--font-display); font-size: 32px; font-weight: 700; }
 .fpb-apercu h2 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: #fff; overflow-wrap: anywhere; line-height: 1.2; }
 .fpb-sous { margin: 4px 0 12px; color: rgba(255,255,255,.85); font-size: 14px; }
@@ -99,7 +134,7 @@ const STYLE_FICHE_BTP = `<style>
 .fpb-coord a { color: #fff; text-decoration: none; }
 .fpb-coord a:hover { text-decoration: underline; }
 .fpb-jauge { margin-top: 22px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24); display: grid; gap: 4px; }
-.fpb-jauge-lbl { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7FE0FF; }
+.fpb-jauge-lbl { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--fpb-clair); }
 .fpb-jauge > b { font-family: var(--font-display); font-size: 26px; font-weight: 700; }
 .fpb-jauge small { font-size: 12px; color: rgba(255,255,255,.85); }
 /* ⚠ LE MONTANT EST CELUI DE L'AUTRE PRESENTATION, a la ligne pres : c'est lui
@@ -113,20 +148,20 @@ const STYLE_FICHE_BTP = `<style>
 .fpb-argent .rgdf-tag { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.34); color: #fff; }
 .fpb-argent .muted { color: rgba(255,255,255,.8); }
 .fpb-barre { display: flex; height: 8px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; margin: 4px 0 2px; }
-.fpb-barre i { transition: width .5s cubic-bezier(.2,.8,.2,1); background: #7FE0FF; }
+.fpb-barre i { transition: width .5s cubic-bezier(.2,.8,.2,1); background: var(--fpb-clair); }
 /* La frise des etapes, dans la colonne : chaque etape reste le levier qui la
    change, comme sur la frise horizontale des autres fiches. */
 .fpb-etapes { list-style: none; margin: 20px 0 0; padding: 0; position: relative; }
 .fpb-etapes:before { content: ""; position: absolute; left: 9px; top: 11px; bottom: 11px; width: 2px; background: rgba(255,255,255,.22); }
 .fpb-etapes li { position: relative; padding-left: 28px; }
-.fpb-etapes i { position: absolute; left: 3px; top: 10px; width: 13px; height: 13px; border-radius: 50%; z-index: 1; background: #004B62; border: 2px solid rgba(255,255,255,.45); }
+.fpb-etapes i { position: absolute; left: 3px; top: 10px; width: 13px; height: 13px; border-radius: 50%; z-index: 1; background: var(--fpb-a); border: 2px solid rgba(255,255,255,.45); }
 .fpb-etapes li.fait i, .fpb-etapes li.cur i { background: #fff; border-color: #fff; }
 .fpb-etapes li.cur i { box-shadow: 0 0 0 4px rgba(255,255,255,.25); }
 .fpb-etapes button { all: unset; cursor: pointer; display: block; box-sizing: border-box; width: 100%; padding: 5px 10px; border-radius: 8px; font-size: 12.5px; color: rgba(255,255,255,.76); transition: .13s; }
 .fpb-etapes button:hover { background: rgba(255,255,255,.14); color: #fff; }
-.fpb-etapes li.cur button { background: rgba(255,255,255,.95); color: #00638A; font-weight: 700; }
+.fpb-etapes li.cur button { background: rgba(255,255,255,.95); color: var(--fpb-b); font-weight: 700; }
 .fpb-rdv { margin-top: 22px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24); }
-.fpb-rdv-titre { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7FE0FF; }
+.fpb-rdv-titre { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--fpb-clair); }
 .fpb-rdv ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
 .fpb-rdv li.est-passe { opacity: .6; }
 
@@ -141,7 +176,7 @@ const STYLE_FICHE_BTP = `<style>
    titres en casse normale. Sans ces deux annulations, « Le client »
    s’afficherait « L E   C L I E N T ». */
 .fpb-sec { display: flex; align-items: center; gap: 10px; margin: 22px 0 12px; font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--text); text-transform: none; letter-spacing: normal; }
-.fpb-sec b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #E3F4FC; color: #00729F; font-size: 14px; flex: 0 0 auto; }
+.fpb-sec b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--m-clair, #E3F4FC); color: var(--m-encre, #00729F); font-size: 14px; flex: 0 0 auto; }
 .fpb-sec em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted-2); }
 .fpb-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 12px; align-content: start; }
 .fpb-lbl { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
@@ -155,7 +190,7 @@ const STYLE_FICHE_BTP = `<style>
    groupe : cliquer le nom faisait SORTIR de l’espace BTP, vers un écran qui
    liste les quatre structures. Le téléphone et le mail restent cliquables
    (appeler, écrire) mais ne sont plus soulignés au repos. */
-.fpb-val a { color: var(--accent-ink, #00729F); text-decoration: none; }
+.fpb-val a { color: var(--m-encre, #00729F); text-decoration: none; }
 .fpb-val a:hover { text-decoration: underline; }
 .fpb-val.est-vide { color: var(--muted-2); font-weight: 500; font-style: italic; }
 .fpb-ch.est-large { grid-column: 1 / -1; }
@@ -187,8 +222,8 @@ const STYLE_FICHE_BTP = `<style>
    forme, deux teintes, les deux issues du meme choix. */
 .btn.fpb-perdue { color: var(--red); border-color: #F3D4D4; }
 .btn.fpb-perdue:hover { background: var(--red-soft); border-color: var(--red); }
-.btn.fpb-ok { background: #039BE5; border-color: #039BE5; color: #fff; }
-.btn.fpb-ok:hover { background: #00729F; border-color: #00729F; }
+.btn.fpb-ok { background: var(--m, #039BE5); border-color: var(--m, #039BE5); color: #fff; }
+.btn.fpb-ok:hover { background: var(--m-encre, #00729F); border-color: var(--m-encre, #00729F); }
 @media (max-width: 980px) { .fpb-grille { grid-template-columns: minmax(0, 1fr); } }
 </style>`;
 
@@ -817,8 +852,12 @@ export function openDeal(id, onChange) {
       const docs = docsOf('deals', id);
       const compte = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
+      // Le metier de l'affaire teinte la fiche : `couleurMission` est la seule
+      // source de ces trois couleurs, partagee avec l'ecran Missions.
+      const teinte = couleurMission(missionDe(d));
       return STYLE_FICHE_BTP + `
-      <div class="fpb-grille">
+      <div class="fpb-grille ${missionDe(d) === 'amo' ? 'est-amo' : ''}"
+        style="--m:${teinte.couleur};--m-clair:${teinte.clair};--m-encre:${teinte.encre}">
         <aside class="fpb-apercu">
           <span class="fpb-halo fpb-halo-1"></span><span class="fpb-halo fpb-halo-2"></span>
           <div class="fpb-corps">
