@@ -1051,6 +1051,72 @@ const matriceAmo = (scores) => {
   </div>`;
 };
 
+// 4 ter. La matrice et le score en UN outil (08/12/2026, Élodie : « alléger
+// cette matrice et faciliter au maximum la compréhension de ce tableau qui est
+// censé être un outil d'aide »). Cinq questions en mots simples, trois réponses
+// courtes à cliquer ; le résultat (score, taux, honoraires) se lit à côté et
+// bouge à chaque clic.
+// ⚠ LES LIBELLÉS COURTS SONT LOCAUX À CET ÉCRAN. Les critères et leurs textes
+// complets restent ceux de `CRITERES_V5`, que la fiche projet lit aussi : le
+// texte complet de la réponse choisie s'affiche sous la question, et l'aide du
+// critère dans l'infobulle du « ? ». Rien du barème n'a changé.
+// ⚠ UN CRITÈRE AJOUTÉ À `CRITERES_V5` SANS LIBELLÉ COURT ICI s'affiche avec ses
+// textes complets : il ne disparaît pas.
+const QUESTIONS_AMO = {
+  budget: ['Quel budget de travaux ?', ['Moins de 40 k€', '40 à 120 k€', 'Plus de 120 k€']],
+  lots: ['Combien de corps d’état ?', ['1 à 3', '4 à 6', '7 et plus']],
+  duree: ['Combien de temps de chantier ?', ['Moins de 3 mois', '3 à 6 mois', 'Plus de 6 mois']],
+  intensite: ['Quelle présence attend le client ?', ['Aux étapes clés', 'Chaque semaine', 'Très fréquente']],
+  contraintes: ['Le contexte est-il compliqué ?', ['Simple', 'Avec des tiers', 'Très contraint']],
+};
+const outilComplexiteAmo = (scores, travaux, tauxChoisi) => {
+  const crit = MATRICE_AMO.criteres;
+  const choisis = scores.filter(v => v !== null).length;
+  const total = scores.reduce((t, v) => t + (v ?? 0), 0);
+  const max = crit.length * 2;
+  const palier = choisis ? tauxSuggere(total) : null;
+  return `<div class="card btp-ref mx" style="${teinteMission('amo')}">
+    <div class="card-head"><h2>Évaluer la complexité de la mission</h2>
+      <span class="grow"></span>
+      ${choisis ? '<button type="button" class="btn ghost sm" id="mx-raz">Tout effacer</button>' : ''}
+      <span class="muted small">Manuel V5 &middot; §4</span>
+    </div>
+    <p class="mx-intro">Répondez aux ${crit.length} questions : le score, le taux et les honoraires se calculent au fur et à mesure.
+      Deux chargés d'affaires doivent arriver au même résultat sur le même dossier.</p>
+    <div class="mx-corps">
+      <ol class="mx-questions">${crit.map((c, i) => {
+        const q = QUESTIONS_AMO[c.key];
+        const n = scores[i];
+        return `<li class="mx-q${n === null ? '' : ' fait'}">
+          <div class="mx-q-tete"><span class="mx-num">${n === null ? i + 1 : '✓'}</span>
+            <b>${esc(q ? q[0] : c.label)}</b>
+            ${c.aide ? `<span class="mx-aide" tabindex="0" title="${esc(c.aide)}">?</span>` : ''}</div>
+          <div class="mx-choix" role="radiogroup" aria-label="${esc(c.label)}">${c.valeurs.map((v, k) =>
+            `<button type="button" class="${n === k ? 'on' : ''}" data-crit="${i}" data-score="${k}" role="radio" aria-checked="${n === k}" title="${esc(v)}">
+              <span>${esc(q ? q[1][k] : v)}</span><i>${k} pt${k > 1 ? 's' : ''}</i></button>`).join('')}</div>
+          ${n !== null && q && c.valeurs[n] !== q[1][n] ? `<p class="mx-detail">${esc(c.valeurs[n])}</p>` : ''}
+        </li>`;
+      }).join('')}</ol>
+      <aside class="mx-res">
+        <p class="mx-res-lbl">Score de complexité</p>
+        <p class="mx-res-score"><b>${total}</b><span>/ ${max}</span></p>
+        <div class="mx-paliers">${MATRICE_AMO.paliers.map(p => `<div class="${palier === p ? 'on' : ''}" style="flex:${p.max - p.min + 1}">
+          <i></i><b>${p.taux} %</b><span>${p.min}–${p.max}</span></div>`).join('')}</div>
+        ${palier
+          ? `<p class="mx-res-taux">Taux conseillé : <b>${palier.taux} %</b><span>${esc(palier.regle)}</span></p>`
+          : '<p class="mx-res-taux vide">Répondez aux questions pour obtenir le taux.</p>'}
+        ${choisis && choisis < crit.length ? `<p class="mx-manque">Encore ${crit.length - choisis} question${crit.length - choisis > 1 ? 's' : ''} : taux provisoire.</p>` : ''}
+        <div class="mx-calc">
+          <p class="mx-res-lbl">Honoraires</p>
+          ${champsHonoraires({ travaux, taux: tauxChoisi ?? (palier ? palier.taux : '') })}
+          <div id="hono-res">${resultatHonoraires(scores, travaux, tauxChoisi)}</div>
+        </div>
+      </aside>
+    </div>
+    <p class="btp-ref-garde">${esc(MATRICE_AMO.reserve)}</p>
+  </div>`;
+};
+
 // 4 bis. Le score, le taux qu'il commande, et ce que ce taux donne en euros. Le barème
 // d'exemples du manuel a disparu au profit du calculateur : il répond à la même
 // question avec le vrai montant du dossier plutôt qu'avec sept montants ronds.
@@ -1776,10 +1842,10 @@ const pageMissions = () => ({
           const fiches = mission === 'amo' ? [
             ['Catalogue AMO', () => catalogueAmo()],
             ['Phases d’accompagnement', () => phasesAmo()],
-            // ⚠ MATRICE ET SCORE RESTENT ENSEMBLE : le score se calcule sur les
-            // cases cochées de la matrice (« cotez les critères ci-dessus »).
-            // Séparés en deux fiches, on cocherait sans voir le résultat.
-            ['Matrice et score de complexité', () => `<div class="mi-ref-pile">${matriceAmo(state.scores)}${scoreComplexite(state.scores, state.travaux, state.taux)}</div>`],
+            // ⚠ MATRICE ET SCORE RESTENT ENSEMBLE, en un seul outil depuis le
+            // 08/12 (`outilComplexiteAmo`) : on répond à gauche, le taux et les
+            // honoraires se lisent à droite. Séparés, on cocherait sans voir le résultat.
+            ['Complexité et honoraires', () => outilComplexiteAmo(state.scores, state.travaux, state.taux)],
             ['Frontière AMO / maîtrise d’œuvre', () => frontiereAmo()],
           ] : [
             ['Positionnement du pôle Expertise', () => positionnementExpertise()],
@@ -3551,6 +3617,54 @@ const STYLE_MISSIONS_BTP = `<style>
   .mi-anneaux { gap: 14px 8px; } .mi-anneau { gap: 8px; } .mi-anneau svg { width: 60px; height: 60px; }
   .mi-etape, .mi-ligne > .btn, .mi-ligne > span:last-child:empty { display: none; }
 }
+/* Outil « Évaluer la complexité » (fiche AMO du référentiel). */
+.mx-intro { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+.mx-corps { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.mx-questions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.mx-q { padding: 14px 16px; border-radius: 16px; background: #F7F8FA; transition: background .2s; }
+.mx-q.fait { background: color-mix(in srgb, var(--vif) 7%, #fff); }
+.mx-q-tete { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.mx-q-tete b { font-size: 15px; color: #262C42; }
+.mx-num { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800;
+  background: #fff; color: #262C42; box-shadow: inset 0 0 0 1.5px #D5DAE2; }
+.mx-q.fait .mx-num { background: var(--vif); color: #fff; box-shadow: none; }
+.mx-aide { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 800; cursor: help;
+  background: #fff; color: var(--muted); box-shadow: inset 0 0 0 1px #D5DAE2; }
+.mx-choix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mx-choix button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px;
+  border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1.5px #E3E7ED; text-align: center; transition: box-shadow .15s, background .15s, transform .15s; }
+.mx-choix button:hover { box-shadow: inset 0 0 0 1.5px var(--vif); }
+.mx-choix button:focus-visible { outline: 2px solid var(--vif); outline-offset: 2px; }
+.mx-choix button span { font-weight: 700; font-size: 14px; color: #262C42; }
+.mx-choix button i { font-style: normal; font-size: 11.5px; color: var(--muted); }
+.mx-choix button.on { background: var(--vif); box-shadow: none; transform: translateY(-1px); }
+.mx-choix button.on span, .mx-choix button.on i { color: #fff; }
+.mx-detail { margin: 8px 2px 0; font-size: 12.5px; color: var(--vif-encre); }
+.mx-res { position: sticky; top: 80px; padding: 18px; border-radius: 18px; background: #262C42; color: #fff; }
+.mx-res-lbl { margin: 0 0 4px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; font-weight: 700; }
+.mx-res-score { margin: 0 0 12px; display: flex; align-items: baseline; gap: 6px; }
+.mx-res-score b { font-family: var(--font-display); font-size: 46px; line-height: 1; }
+.mx-res-score span { opacity: .7; }
+.mx-paliers { display: flex; gap: 4px; margin-bottom: 12px; }
+.mx-paliers > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; opacity: .5; transition: opacity .2s; }
+.mx-paliers i { height: 8px; border-radius: 99px; background: rgba(255,255,255,.35); }
+.mx-paliers b { font-size: 13px; } .mx-paliers span { font-size: 10.5px; opacity: .8; }
+.mx-paliers > .on { opacity: 1; } .mx-paliers > .on i { background: var(--vif); }
+.mx-res-taux { margin: 0 0 6px; font-size: 14px; }
+.mx-res-taux b { font-size: 20px; color: var(--vif); }
+.mx-res-taux span { display: block; font-size: 12.5px; opacity: .75; margin-top: 2px; }
+.mx-res-taux.vide { opacity: .7; font-size: 13px; }
+.mx-manque { margin: 0 0 6px; font-size: 12px; color: #FFC27A; }
+.mx-calc { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.15); }
+.mx-calc .mail-champ span { color: rgba(255,255,255,.75); }
+.mx-calc input { background: #fff; }
+.mx-calc .hono-tab th, .mx-calc .hono-tab td { color: #fff; border-color: rgba(255,255,255,.15); }
+.mx-calc .hono-note { color: rgba(255,255,255,.75); }
+.mx-calc .hono-tab tr.ttc th, .mx-calc .hono-tab tr.ttc td { color: #fff; background: transparent; }
+.mx-calc .hono-tab tr.ttc td { color: var(--vif); font-size: 18px; }
+.mx-calc .hono-sug { color: #262C42; }
+@media screen and (max-width: 980px) { .mx-corps { grid-template-columns: 1fr; } .mx-res { position: static; } }
+@media screen and (max-width: 520px) { .mx-choix button span { font-size: 13px; } }
 .bd-anim.mi .btp-metier { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) both; }
 .bd-anim.mi .btp-metier + .btp-metier { animation-delay: .07s; }
 .bd-anim.mi .bd-corps > .card, .bd-anim.mi .bd-corps > .btp-duo { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .15s both; }
