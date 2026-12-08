@@ -23,7 +23,9 @@ import {
   CHANNELS, NIVEAUX_BTP, HONORAIRES_AMO, honorairesAmo, TVA_TAUX, couleurMission, stagesDe, tauxSuggere,
   FICHE_AMO, MATRICE_AMO, CRITERES_V5, coteBudget, coteDuree, coteLots, niveauSuggere, controleTaux,
 } from '../data/schema.js';
-import { enteteFiche, piedFiche, signatures, cases, ligne, pageFiche, imprimerPage } from './btp-fiche.js';
+import {
+  enteteFiche, rappelFiche, pave, bloc, valeurs, pastilles, signatures, piedFiche, pageFiche,
+} from './btp-fiche.js';
 
 const KEY = 'btp';
 const C = couleurMission('amo');
@@ -89,74 +91,174 @@ export function resultatsHonoraires(travaux, taux, suggere) {
 // fiche projet (`btp-projet.js`), qui porte les deux metiers en un seul parcours.
 // Ce fichier garde le calculateur d'honoraires et la mise en page imprimee, tous
 // deux appeles depuis la fiche projet et l'ecran AMO.
+//
+// ⚠ LA FEUILLE AMO IMPRIMAIT LA GRILLE DE L'EXPERTISE, ET AUCUN CHIFFRE
+// (constate le 08/12/2026, repare le meme jour). La copie enregistree par la
+// fiche projet (`copie()`, btp-projet.js) garde les cotations AMO BRUTES
+// (`cotesAmo`) mais n'ecrit ni le score, ni les taux, ni les honoraires ; son
+// champ `cotes` est toujours la grille EXPERTISE, pour le formulaire. La feuille
+// lisait `f.cotes`, `f.score`, `f.taux_suggere`, `f.taux_final`, `f.tva` et
+// `f.honoraires_ttc` : elle sortait donc avec les cinq criteres de l'expertise,
+// « undefined / 10 » et deux tirets.
+//
+// ⚠ ELLE RECALCULE DONC, ELLE NE LIT PLUS DES CHIFFRES FIGES. Les cotations
+// suffisent : le score en decoule, le taux suggere aussi, et les honoraires se
+// deduisent du montant des travaux. Tout passe par les fonctions du schema
+// (`tauxSuggere`, `honorairesAmo`, `niveauSuggere`, `controleTaux`), celles-la
+// memes que l'ecran : un second calcul ici aurait fini par diverger de ce que
+// le charge d'affaires a vu.
+//
+// ⚠ LA COTATION AUTOMATIQUE EST REPRODUITE A L'IDENTIQUE (`autoAmo`,
+// btp-projet.js) : budget, lots et duree se deduisent quand la case n'a pas ete
+// cochee a la main. Les deux autres criteres ne se deduisent de rien, et une
+// cotation incomplete est DITE sous la grille plutot que comptee comme des
+// zeros — un score de 4 sur une grille a moitie vide se lirait comme un score.
 export function ficheHtml(f) {
-  const sections = [
-    ['B. Travaux envisagés', FICHE_AMO.travaux, f.travaux],
-    ["C. État d'avancement", FICHE_AMO.avancement, f.avancement],
-    ["D. Besoin d'accompagnement", FICHE_AMO.besoins, f.besoins],
-    ['E. Risques et contraintes', FICHE_AMO.risques, f.risques],
-  ];
+  const leDate = (d) => (d ? fmtDate(d) : '');
+
+  const auto = (cle) => (cle === 'budget' ? coteBudget(f.budget_ht)
+    : cle === 'lots' ? coteLots((f.travaux || []).length)
+      : cle === 'duree' ? coteDuree(f.date_debut, f.date_fin) : null);
+  const cotation = CRITERES_V5.map((c) => {
+    const pose = f.cotesAmo?.[c.key];
+    const main = pose === 0 || pose === 1 || pose === 2;
+    const n = main ? pose : auto(c.key);
+    return { ...c, n, deduit: !main && n !== null };
+  });
+  const cotees = cotation.filter(c => c.n !== null);
+  const score = cotees.reduce((t, c) => t + c.n, 0);
+  const sug = tauxSuggere(score);
+  // Le taux retenu vient de l'affaire (`fields.taux_amo`, repris par
+  // `ficheAJour`). Sans lui — fiche d'avant —, on imprime le taux suggere et on
+  // le dit : annoncer un taux retenu qui n'a jamais ete arbitre serait pire que
+  // de ne rien annoncer.
+  const retenu = f.taux_final === 0 || Number(f.taux_final) ? Number(f.taux_final) : null;
+  const taux = retenu ?? sug.taux;
+  const hono = Number(f.budget_ht) > 0 && taux > 0
+    ? honorairesAmo(f.budget_ht, taux)
+    // Fiche d'avant le calcul : seul le montant de l'affaire est connu. Il
+    // passe par la MEME fonction (100 % de lui-meme) pour que la TVA et
+    // l'arrondi soient ceux du devis, et non un second calcul.
+    : honorairesAmo(Number(f.honoraires_ht ?? f.honoraires) || 0, 100);
+  const ctrl = controleTaux(sug.taux, taux, f.motif);
+  const niveau = f.niveau || niveauSuggere(score)?.label || '';
+  const points = f.points || niveauSuggere(score)?.points || '';
+
   const corps = `
-${enteteFiche({
-    titre: "Fiche de mission — Assistance à Maîtrise d'Ouvrage",
-    sous: 'Fiche découverte client, manuel opérationnel V5 (§40)',
-    droite: `Établie le ${esc(fmtDate(f.etablie_le))}<br>Étape : ${esc(f.etape)}<br>Chargé d'affaires : ${esc(f.charge)}`,
+<div class="page">
+  ${enteteFiche({
+    sous: "Assistance à Maîtrise d'Ouvrage",
+    reperes: [['Établie le', leDate(f.etablie_le)], ['Étape', f.etape],
+      ["Chargé d'affaires", f.charge]],
   })}
 
-<h2>A. Client et projet</h2>
-<table class="i">
-  ${ligne('Nom / société', f.client)}
-  ${ligne('Téléphone', f.telephone)}
-  ${ligne('E-mail', f.email)}
-  ${ligne('Adresse du projet', f.adresse)}
-  ${ligne('Type de bien', f.type_bien)}
-  ${ligne('Surface', f.surface)}
-  ${ligne('Occupation pendant travaux', f.occupation)}
-  ${ligne('Origine du lead', f.canal)}
-</table>
+  ${pave([
+    ['Mission retenue', niveau],
+    ['Honoraires HT', hono.ht ? eur(hono.ht) : ''],
+    [retenu === null ? "Taux suggéré" : "Taux d'honoraires", `${taux} %`],
+    ['Démarrage souhaité', leDate(f.date_debut)],
+  ])}
 
-${sections.map(([titre, liste, retenus]) => `
-  <h2>${esc(titre)}</h2>
-  <div class="cases">${cases(liste, retenus || [])}</div>`).join('')}
+  ${bloc({
+    n: 1, titre: 'Le client',
+    dedans: `<div class="trois">${valeurs([
+      ['Nom / société', f.client], ['Téléphone', f.telephone], ['E-mail', f.email],
+      ['Origine du lead', f.canal], ['Adresse du projet', f.adresse],
+      ['Occupation pendant travaux', f.occupation],
+    ])}</div>`,
+  })}
 
-${f.description ? `<h2>Description du projet</h2><div class="desc">${esc(f.description)}</div>` : ''}
+  ${bloc({
+    n: 2, titre: 'Le projet', clair: true,
+    dedans: `
+      <div class="trois">${valeurs([['Type de bien', f.type_bien],
+    ['Surface', f.surface], ['Année de construction', f.annee]])}</div>
+      <div style="margin-top:1mm">${pastilles(f.travaux, { vide: 'travaux non renseignés' })}</div>
+      ${f.description ? `<p class="cit" style="margin-top:2mm">${esc(f.description)}</p>` : ''}`,
+  })}
 
-<h2>Budget et calendrier</h2>
-<table class="i">
-  ${ligne('Budget travaux TTC estimé', f.budget_ht ? eur(f.budget_ht) : '')}
-  ${ligne('Budget maximum client', f.budget_max ? eur(f.budget_max) : '')}
-  ${ligne('Démarrage souhaité', f.date_debut ? fmtDate(f.date_debut) : '')}
-  ${ligne('Fin souhaitée', f.date_fin ? fmtDate(f.date_fin) : '')}
-</table>
+  ${bloc({
+    n: 3, titre: 'Budget et calendrier',
+    dedans: `<div class="quatre">${valeurs([
+      ['Budget travaux TTC estimé', f.budget_ht ? eur(f.budget_ht) : ''],
+      ['Budget maximum client', f.budget_max ? eur(f.budget_max) : ''],
+      ['Démarrage souhaité', leDate(f.date_debut)],
+      ['Fin souhaitée', leDate(f.date_fin)],
+    ])}</div>`,
+  })}
 
-<div class="p2">
-<h2>Score de complexité — règle V5 (§41)</h2>
-<table class="s">
-  <thead><tr><th>Critère</th><th>0 point</th><th>1 point</th><th>2 points</th></tr></thead>
-  <tbody>${(f.cotes || []).map(c => `<tr><th>${esc(c.label)}</th>${c.valeurs.map((lbl, n) =>
-    `<td class="${c.cote === n ? 'on' : ''}">${esc(lbl)}</td>`).join('')}</tr>`).join('')}</tbody>
-</table>
+  ${bloc({
+    n: 4, titre: "L'accompagnement attendu", clair: true,
+    dedans: `
+      <div class="v"><span>État d'avancement du projet</span></div>
+      <div style="margin-bottom:3mm">${pastilles(f.avancement, { vide: 'non renseigné' })}</div>
+      <div class="v"><span>Besoin d'accompagnement</span></div>
+      <div style="margin-bottom:3mm">${pastilles(f.besoins, { vide: 'non renseigné' })}</div>
+      <div class="v"><span>Risques et contraintes</span></div>
+      <div>${pastilles(f.risques, { vide: 'aucun signalé' })}</div>`,
+  })}
 
-<div class="bilan">
-  <div><span>Score</span><b>${f.score} / 10</b></div>
-  <div><span>Taux suggéré</span><b>${f.taux_suggere} %</b></div>
-  <div><span>Taux retenu</span><b>${f.taux_final} %</b></div>
+  <div class="blanc"></div>
+  ${signatures("Le chargé d'affaires", "Le maître d'ouvrage", {
+    sousGauche: [f.charge, leDate(f.etablie_le) && `le ${leDate(f.etablie_le)}`].filter(Boolean).join(' — '),
+    sousDroite: 'Lu et approuvé, précédé de la date',
+  })}
+  ${piedFiche()}
 </div>
-<div class="bilan fort">
-  <div><span>Honoraires HT</span><b>${(f.honoraires_ht ?? f.honoraires) != null ? eur(f.honoraires_ht ?? f.honoraires) : '—'}</b></div>
-  <div><span>TVA ${TVA_TAUX} %</span><b>${f.tva != null ? eur(f.tva) : '—'}</b></div>
-  <div><span>Honoraires TTC</span><b>${f.honoraires_ttc != null ? eur(f.honoraires_ttc) : '—'}</b></div>
-</div>
-<div class="bilan">
-  <div><span>Niveau de mission</span><b>${esc(f.niveau)}</b></div>
-  <div><span>Points de charge</span><b>${f.points}</b></div>
-</div>
-${f.sous_minimum ? `<p class="note">Honoraires inférieurs au minimum du cabinet (${eur(HONORAIRES_AMO.minimum)} HT).</p>` : ''}
-${f.motif ? `<p class="note">Dérogation au taux suggéré — motif : ${esc(f.motif)}</p>` : ''}
-${f.taux_final < Math.min(...MATRICE_AMO.paliers.map(p => p.taux)) ? `<p class="note">Taux inférieur à ${Math.min(...MATRICE_AMO.paliers.map(p => p.taux))} % : validation de la direction obligatoire.</p>` : ''}
 
-${signatures("Le chargé d'affaires", "Le maître d'ouvrage")}
-${piedFiche()}
+<div class="page">
+  ${rappelFiche({
+    client: f.client || '—',
+    quoi: [niveau, leDate(f.etablie_le) && `établie le ${leDate(f.etablie_le)}`].filter(Boolean).join(' · '),
+  })}
+
+  ${bloc({
+    n: 5, titre: 'Score de complexité', note: 'manuel opérationnel V5 (§41)',
+    dedans: `
+      <table>
+        <thead><tr><th>Critère</th><th>0 point</th><th>1 point</th><th>2 points</th></tr></thead>
+        <tbody>${cotation.map(c => `<tr><th>${esc(c.label)}${c.deduit
+    ? '<br><i style="font-weight:400">déduit de la saisie</i>' : ''}</th>${c.valeurs.map((lbl, n) =>
+      `<td class="${c.n === n ? 'on' : ''}">${esc(lbl)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+      ${cotees.length < CRITERES_V5.length
+    ? `<p class="note">Cotation incomplète : ${cotees.length} critère${cotees.length > 1 ? 's' : ''} sur ${CRITERES_V5.length}. Le score ci-dessous ne compte que ceux-là.</p>`
+    : ''}
+      <p class="note">${esc(MATRICE_AMO.reserve)}</p>`,
+  })}
+
+  ${pave([
+    ['Score', `${score} / 10`],
+    ['Taux suggéré', `${sug.taux} %`],
+    ['Taux retenu', retenu === null ? '' : `${retenu} %`],
+    ['Niveau de mission', niveau],
+  ])}
+
+  ${bloc({
+    n: 6, titre: 'Honoraires', clair: true,
+    dedans: `
+      <div class="quatre">${valeurs([
+      ['Montant des travaux TTC', f.budget_ht ? eur(f.budget_ht) : ''],
+      ['Honoraires HT', hono.ht ? eur(hono.ht) : ''],
+      [`TVA ${TVA_TAUX} %`, hono.tva ? eur(hono.tva) : ''],
+      ['Honoraires TTC', hono.ttc ? eur(hono.ttc) : ''],
+    ])}</div>
+      <div class="deux">${valeurs([
+      ['Points de charge', points],
+      ['Dérogation au taux suggéré', ctrl.ecart ? (f.motif || 'motif non renseigné') : null],
+    ])}</div>
+      ${hono.sousMinimum
+    ? `<p class="note">Honoraires inférieurs au minimum du cabinet (${eur(HONORAIRES_AMO.minimum)} HT).</p>` : ''}
+      ${ctrl.validationDirection
+    ? `<p class="note">Taux inférieur à ${ctrl.plancher} % : validation de la direction obligatoire.</p>` : ''}
+      ${ctrl.ecart && ctrl.motifManquant
+    ? '<p class="note">Le taux retenu s’écarte du taux suggéré sans motif écrit.</p>' : ''}
+      ${retenu === null
+    ? '<p class="note">Aucun taux retenu enregistré : les honoraires ci-dessus sont calculés au taux suggéré.</p>' : ''}`,
+  })}
+
+  <div class="blanc"></div>
+  ${piedFiche()}
 </div>`;
   return pageFiche({ titre: `Fiche de mission AMO — ${f.client}`, couleurs: C, corps });
 }

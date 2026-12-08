@@ -259,6 +259,11 @@ export function ficheAJour(deal) {
     date_debut: garde(f.date_visite, copie.date_debut),
     niveau: garde(f.niveau, copie.niveau),
     honoraires_ht: garde(deal.amount, copie.honoraires_ht),
+    // ⚠ LE TAUX RETENU EST DANS `fields`, PAS DANS LA COPIE : la fiche projet
+    // l'enregistre en `fields.taux_amo` (c'est une donnée qui sert à calculer),
+    // et `copie()` ne l'écrit nulle part. Sans cette ligne, la feuille de
+    // mission AMO n'a aucun taux à imprimer et se rabat sur le taux suggéré.
+    taux_final: garde(f.taux_amo, copie.taux_final),
     etape: garde(stageOf(deal.activity, deal.stage)?.label, copie.etape),
   };
 }

@@ -16,9 +16,11 @@ import { scope } from '../data/scope.js';
 import { esc, eur, fmtDate, toast, openModal, closeModal, contactName } from '../ui.js';
 import {
   CHANNELS, NIVEAUX_BTP, niveauxExpertiseParCharge, couleurMission, stagesDe,
-  FICHE_EXPERTISE, QUALIF_EXPERTISE, niveauExpertise,
+  FICHE_EXPERTISE, QUALIF_EXPERTISE, QUALIF_EXPERTISE_REGLE, niveauExpertise,
 } from '../data/schema.js';
-import { enteteFiche, piedFiche, signatures, cases, ligne, pageFiche, imprimerPage } from './btp-fiche.js';
+import {
+  enteteFiche, rappelFiche, pave, bloc, valeurs, pastilles, signatures, piedFiche, pageFiche,
+} from './btp-fiche.js';
 
 const KEY = 'btp';
 const C = couleurMission('expertise');
@@ -48,7 +50,7 @@ const tableauDesordres = (f) => {
   if (!D.length) return '';
   const col = (x) => (x ? esc(x) : '<i>—</i>');
   return `
-  <table class="s">
+  <table style="margin-top:4mm">
     <thead><tr>
       <th>Espace</th><th>Désordre</th><th>Gravité</th><th>Apparu en</th>
       <th>À traiter avant</th><th>Sinistre</th><th>Procédure</th>
@@ -70,79 +72,115 @@ const tableauDesordres = (f) => {
 // La fiche decouverte Expertise a ete RETIREE le 25/09/2026, remplacee par la
 // fiche projet (`btp-projet.js`). Ce fichier ne garde que la mise en page
 // imprimee, appelee par `imprimerFicheDeal`.
+//
+// ⚠ DEUX PAGES, DEUX PUBLICS (08/12/2026). La page 1 est remise au client et
+// signee : son bien, ses desordres, la mission retenue et son tarif. La page 2
+// est interne — la grille de qualification du §36, les points de charge, les
+// controles avant attribution — et elle le dit en toutes lettres. Avant, les
+// deux se suivaient sans rien pour les distinguer, et la feuille entiere
+// partait chez le client.
 export function ficheHtml(f) {
+  const leDate = (d) => (d ? fmtDate(d) : '');
   const corps = `
-${enteteFiche({
-    titre: 'Fiche de mission — Expertise technique du bâtiment',
-    sous: 'Fiche découverte client, manuel opérationnel V5 (§36)',
-    droite: `Établie le ${esc(fmtDate(f.etablie_le))}<br>Étape : ${esc(f.etape)}<br>Chargé d'affaires : ${esc(f.charge)}`,
+<div class="page">
+  ${enteteFiche({
+    sous: 'Expertise technique du bâtiment',
+    reperes: [['Établie le', leDate(f.etablie_le)], ['Étape', f.etape],
+      ["Chargé d'affaires", f.charge]],
   })}
 
-<h2>A. Identification</h2>
-<table class="i">
-  ${ligne('Nom / prénom ou société', f.client)}
-  ${ligne('Téléphone', f.telephone)}
-  ${ligne('E-mail', f.email)}
-  ${ligne('Adresse du bien', f.adresse)}
-  ${ligne('Adresse de facturation', f.adresse_facturation)}
-  ${ligne('Origine du lead', f.canal)}
-</table>
+  ${pave([
+    ['Prestation retenue', f.niveau],
+    ['Tarif proposé HT', f.tarif ? eur(f.tarif) : ''],
+    ['Visite proposée', leDate(f.date_visite)],
+    ['Charge', f.points ? `${f.points} point${f.points > 1 ? 's' : ''}` : ''],
+  ])}
 
-<h2>B. Profil du demandeur</h2>
-<div class="cases">${cases(FICHE_EXPERTISE.profils, f.profil ? [f.profil] : [])}</div>
+  ${bloc({
+    n: 1, titre: 'Le client',
+    dedans: `<div class="trois">${valeurs([
+      ['Nom / société', f.client], ['Téléphone', f.telephone], ['E-mail', f.email],
+      ['Profil du demandeur', f.profil], ['Origine du lead', f.canal],
+      ['Adresse de facturation', f.adresse_facturation],
+    ])}</div>`,
+  })}
 
-<h2>C. Bien concerné</h2>
-<table class="i">
-  ${ligne('Type de bien', f.type_bien)}
-  ${ligne('Année de construction', f.annee)}
-  ${ligne('Surface approximative', f.surface)}
-  ${ligne('Occupation actuelle', f.occupation)}
-  ${ligne('Travaux récents et dates', f.travaux_recents)}
-  ${ligne('Entreprises intervenues', f.entreprises)}
-</table>
+  ${bloc({
+    n: 2, titre: 'Le bien concerné', clair: true,
+    dedans: `
+      <div class="trois">${valeurs([['Type de bien', f.type_bien],
+    ['Année de construction', f.annee], ['Surface approximative', f.surface]])}</div>
+      <div class="deux">${valeurs([['Adresse du bien', f.adresse],
+    ['Occupation actuelle', f.occupation]])}</div>
+      <div class="deux">${valeurs([['Travaux récents et dates', f.travaux_recents],
+    ['Entreprises intervenues', f.entreprises]])}</div>`,
+  })}
 
-<h2>D. Motif de la demande</h2>
-<div class="cases">${cases(FICHE_EXPERTISE.motifs, f.motifs || [])}</div>
-${f.description ? `<div class="desc">${esc(f.description)}</div>` : ''}
-${tableauDesordres(f)}
+  ${bloc({
+    n: 3, titre: 'Les désordres constatés',
+    note: (f.desordres_detail || []).length
+      ? `${f.desordres_detail.length} relevé${f.desordres_detail.length > 1 ? 's' : ''}` : '',
+    dedans: `
+      <div>${pastilles(f.motifs, { vide: 'aucun motif renseigné' })}</div>
+      ${f.description ? `<p class="cit" style="margin-top:2mm">${esc(f.description)}</p>` : ''}
+      ${tableauDesordres(f)}
+      <div class="deux" style="margin-top:2.4mm">${valeurs([
+    ['Évolution observée', f.evolution], ['Risque sécurité immédiat', f.securite]])}</div>
+      ${(f.desordres_detail || []).length ? '' : `
+        <div class="deux">${valeurs([["Date d'apparition", f.apparition],
+    ['Sinistre déclaré', f.sinistre]])}</div>
+        <div class="deux">${valeurs([
+    ['Procédure déjà engagée', Array.isArray(f.procedure) ? f.procedure.join(', ') : f.procedure],
+    ['Date butoir', leDate(f.butoir)]])}</div>`}
+      <p class="sv" style="margin-top:2.4mm">Documents remis par le client</p>
+      <div>${pastilles(f.documents, { vide: 'aucun document remis' })}</div>`,
+  })}
 
-<h2>E. Historique et urgence</h2>
-<table class="i">
-  ${ligne('Évolution observée', f.evolution)}
-  ${ligne('Risque sécurité immédiat', f.securite)}
-  ${(f.desordres_detail || []).length ? '' : `
-    ${ligne("Date d'apparition", f.apparition)}
-    ${ligne('Sinistre déclaré', f.sinistre)}
-    ${ligne('Procédure déjà engagée', Array.isArray(f.procedure) ? f.procedure.join(', ') : f.procedure)}
-    ${ligne('Date butoir', f.butoir ? fmtDate(f.butoir) : '')}`}
-</table>
-
-<div class="p2">
-<h2>F. Documents disponibles</h2>
-<div class="cases">${cases(FICHE_EXPERTISE.documents, f.documents || [])}</div>
-
-<h2>G. Qualification interne (§36)</h2>
-<table class="s">
-  <thead><tr><th>Critère</th>${NIVEAUX.map(n => `<th>${esc(courtNiveau(n))} — ${n.points} pt${n.points > 1 ? 's' : ''}</th>`).join('')}</tr></thead>
-  <tbody>${(f.cotes || []).map(c => `<tr><th>${esc(c.label)}</th>${c.valeurs.map((lbl, n) =>
-    `<td class="${c.cote === n ? 'on' : ''}">${esc(lbl)}</td>`).join('')}</tr>`).join('')}</tbody>
-</table>
-
-<div class="bilan fort">
-  <div><span>Niveau retenu</span><b>${esc(f.niveau)}</b></div>
-  <div><span>Points de charge</span><b>${f.points}</b></div>
-  <div><span>Tarif proposé HT</span><b>${f.tarif ? eur(f.tarif) : '—'}</b></div>
+  <div class="blanc"></div>
+  ${signatures("Le chargé d'affaires", 'Le client', {
+    sousGauche: [f.charge, leDate(f.etablie_le) && `le ${leDate(f.etablie_le)}`].filter(Boolean).join(' — '),
+    sousDroite: 'Lu et approuvé, précédé de la date',
+  })}
+  ${piedFiche()}
 </div>
-<table class="i" style="margin-top:9px">
-  ${ligne('Date de visite proposée', f.date_visite ? fmtDate(f.date_visite) : '')}
-  ${ligne("Chargé d'affaires pressenti", f.charge)}
-</table>
 
-<h2>Contrôles avant attribution</h2>
-<div class="cases">${cases(FICHE_EXPERTISE.controles, f.controles || [])}</div>
+<div class="page">
+  ${rappelFiche({
+    client: f.client || '—',
+    quoi: [f.niveau, leDate(f.etablie_le) && `établie le ${leDate(f.etablie_le)}`].filter(Boolean).join(' · '),
+  })}
 
-${signatures("Le chargé d'affaires", 'Le client')}
-${piedFiche()}
+  ${bloc({
+    n: 4, titre: 'Qualification interne', note: 'manuel opérationnel V5 (§36)',
+    dedans: `
+      <table>
+        <thead><tr><th>Critère</th>${NIVEAUX.map(n =>
+    `<th>${esc(courtNiveau(n))}<br>${n.points} pt${n.points > 1 ? 's' : ''}</th>`).join('')}</tr></thead>
+        <tbody>${(f.cotes || []).map(c => `<tr><th>${esc(c.label)}</th>${c.valeurs.map((lbl, n) =>
+    `<td class="${c.cote === n ? 'on' : ''}">${esc(lbl)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>
+      <p class="note">${esc(QUALIF_EXPERTISE_REGLE)}</p>`,
+  })}
+
+  ${pave([
+    ['Niveau retenu', f.niveau],
+    ['Points de charge', f.points],
+    ['Tarif proposé HT', f.tarif ? eur(f.tarif) : ''],
+    ['Visite proposée', leDate(f.date_visite)],
+  ])}
+
+  ${bloc({
+    n: 5, titre: 'Contrôles avant attribution', clair: true,
+    dedans: `<div>${pastilles(f.controles, { tous: FICHE_EXPERTISE.controles })}</div>`,
+  })}
+
+  ${bloc({
+    n: 6, titre: 'Documents disponibles au dossier',
+    dedans: `<div>${pastilles(f.documents, { tous: FICHE_EXPERTISE.documents })}</div>`,
+  })}
+
+  <div class="blanc"></div>
+  ${piedFiche()}
 </div>`;
   return pageFiche({ titre: `Fiche de mission Expertise — ${f.client}`, couleurs: C, corps });
 }

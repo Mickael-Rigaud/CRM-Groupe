@@ -9,9 +9,16 @@
 // logo. Une exception assumee a la regle « la couleur ne sert qu'au reperage des
 // activites » : ici elle distingue deux metiers a l'interieur d'une meme structure.
 // `encre` est la version assombrie, pour un texte lisible sur blanc (>= 4,5:1).
+// ⚠ `pave` EST LA COULEUR D'UN APLAT PLEIN QUI PORTE DU TEXTE BLANC (le pave de
+// mission des fiches imprimees). Ce n'est NI `couleur` NI `encre` par principe :
+// pour l'expertise c'est l'encre, parce que le cyan vif ne tient pas du blanc ;
+// pour l'AMO c'est l'orange du logo, parce que son encre sort BRUNE a
+// l'impression (Elodie, 08/12/2026 : « l'encadre pour l'AMO je voudrais plus un
+// orange qu'un brun », puis choix de #F7931E sur quatre oranges imprimes a la
+// taille reelle). Deux metiers, deux reponses : d'ou un champ a part.
 export const MISSIONS_BTP = {
-  expertise: { label: 'Expertise', couleur: '#039BE5', clair: '#E3F4FC', encre: '#00729F' },
-  amo: { label: 'AMO', couleur: '#F7931E', clair: '#FEF1E2', encre: '#9A5600' },
+  expertise: { label: 'Expertise', couleur: '#039BE5', clair: '#E3F4FC', encre: '#00729F', pave: '#00729F' },
+  amo: { label: 'AMO', couleur: '#F7931E', clair: '#FEF1E2', encre: '#9A5600', pave: '#F7931E' },
 };
 export const couleurMission = (m) => (MISSIONS_BTP[m] || MISSIONS_BTP.expertise);
 
