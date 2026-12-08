@@ -369,7 +369,7 @@ export const vivierBtpPage = {
             <select id="vb-resp"><option value="">Tout responsable</option>${opt(scope.users().map(u => [u.id, u.full_name]), state.resp)}</select>
           </div>
           <div class="toolbar" style="margin-top:8px;row-gap:6px">
-            <span class="muted small">Zone</span>${DEPS.map(([d, l]) => chip('dep', d, d === 'MC' ? 'Monaco' : d === 'autre' ? 'Autres' : d, state.dep.has(d))).join('')}
+            <span class="muted small">Zone</span>${DEPS.map(([d, l]) => chip('dep', d, d === 'autre' ? 'Autres' : d, state.dep.has(d))).join('')}
             <span class="muted small" style="margin-left:8px">Cible</span>${Object.entries(CIBLES).map(([k, v]) => chip('cible', k, v.label, state.cible.has(k), k === 'mixte' ? '' : `color:${v.encre}`)).join('')}
             <span class="muted small" style="margin-left:8px">Métier</span>${[['moe', 'MOE'], ['moex', 'MOEX'], ['inspecteurs', 'Inspecteurs'], ['experts', 'Experts'], ['artisans', 'Artisans'], ['conduite', 'Conducteurs']].map(([k, l]) => chip('famille', k, l, state.famille.has(k))).join('')}
             <select id="vb-famille" style="max-width:190px"><option value="">Autre famille…</option>${opt(Object.entries(FAMILLES), '')}</select>

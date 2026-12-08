@@ -62,7 +62,8 @@ export const STATUTS_PRO = {
   salarie: 'Salarié', consultant: 'Consultant', inconnu: 'Inconnu', a_verifier: 'À vérifier',
 };
 
-export const DEPS = [['06', '06 · Alpes-Maritimes'], ['83', '83 · Var'], ['MC', 'Monaco'], ['autre', 'Autre']];
+// Monaco retiré le 09/12/2026 à la demande d'Élodie ; ses 3 profils sont passés dans le 06.
+export const DEPS = [['06', '06 · Alpes-Maritimes'], ['83', '83 · Var'], ['autre', 'Autre']];
 export const CERTS = { certain: 'Certain', probable: 'Probable', a_verifier: 'À vérifier' };
 export const SOURCES = {
   linkedin: 'LinkedIn', google: 'Google', maps: 'Google Maps', site: 'Site entreprise', annuaire: 'Annuaire professionnel',
@@ -165,13 +166,12 @@ export const trancheExp = (n) => n == null ? null : n < 5 ? '0' : n < 10 ? '5' :
 export const trancheScore = (n) => (n >= 80 ? '80' : n >= 65 ? '65' : n >= 50 ? '50' : '0');
 
 // Villes du 06 par proximité de Nice/Antibes : le cœur de cible vaut 5, la
-// périphérie 4, le reste du 06 et Monaco 4, le Var 3, ailleurs 1.
+// périphérie 4, le reste du 06 4, le Var 3, ailleurs 1.
 const COEUR_06 = ['nice', 'antibes', 'cannes', 'cagnes', 'villeneuve-loubet', 'villeneuve loubet', 'sophia', 'valbonne', 'biot', 'saint-laurent-du-var', 'saint laurent du var', 'vallauris', 'juan', 'mougins', 'le cannet', 'mandelieu'];
 const normv = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 export function proximite(ville, dep) {
   const v = normv(ville);
   if (dep === '06') return COEUR_06.some(c => v.includes(c)) ? 5 : 4;
-  if (dep === 'MC') return 4;
   if (dep === '83') return 3;
   return 1;
 }
