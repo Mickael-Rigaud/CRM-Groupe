@@ -1185,24 +1185,23 @@ function resultatHonoraires(scores, travaux, tauxChoisi) {
 // « clé de facturation » ici donnait deux vérités dans la même application : celui
 // qui lit cet écran facturerait 10 % au cadrage, celui qui lit l'échéancier
 // facturerait 40 % à la signature. Une seule fait foi, c'est l'échéancier.
-const phasesAmo = () => `<div class="card btp-ref" style="${teinteMission('amo')}">
+// 08/12 : la liste verticale devient une frise horizontale. En haut, une barre
+// unique découpée selon les poids (elle se remplit segment par segment) ; dessous,
+// les six phases en colonnes sur un fil qui se trace. Survoler une phase allume
+// son segment. Textes, poids et étapes du pipeline inchangés.
+const phasesAmo = () => `<div class="card btp-ref ph" style="${teinteMission('amo')}">
   <div class="card-head"><h2>Phases d'accompagnement</h2>
     <span class="grow"></span>
     <span class="muted small">Manuel V5 &middot; §5</span>
   </div>
-  <ol class="btp-phases">${PHASES_AMO.map(p => {
+  <div class="ph-barre" aria-hidden="true">${PHASES_AMO.map((p, i) => `<span class="ph-seg" style="flex:${p.poids};--i:${i}"><b>${p.poids}&nbsp;%</b></span>`).join('')}</div>
+  <ol class="ph-frise">${PHASES_AMO.map((p, i) => {
     const et = p.etape && act().stages.find(s => s.key === p.etape);
-    return `<li class="btp-phase">
-      <span class="btp-phase-num">${p.num}</span>
-      <div class="btp-phase-corps">
-        <b>${esc(p.label)}</b>
-        ${et ? `<span class="btp-phase-etape">Étape du pipeline&nbsp;: ${esc(et.label)}</span>` : ''}
-        <span class="btp-phase-txt">${esc(p.contenu)}</span>
-      </div>
-      <div class="btp-phase-poids">
-        <b>${p.poids}&nbsp;%</b>
-        <i style="width:${(p.poids / 35) * 100}%"></i>
-      </div>
+    return `<li class="ph-etape" style="--i:${i}">
+      <span class="ph-num">${p.num}</span>
+      <b class="ph-nom">${esc(p.label).replace(/ccompagnement/g, 'ccompagne&shy;ment')} <em>${p.poids}&nbsp;%</em></b>
+      ${et ? `<span class="ph-pipe">${esc(et.label)}</span>` : ''}
+      <span class="ph-txt">${esc(p.contenu)}</span>
     </li>`;
   }).join('')}</ol>
   <p class="muted small">Les six poids font 100 % et disent ce que chaque phase pèse dans la mission.
@@ -3651,6 +3650,37 @@ const STYLE_MISSIONS_BTP = `<style>
 .bd-anim.mi .mi-duo, .bd-anim.mi .mi-ref { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .25s both; }
 .bd-anim.mi .mi-anneau circle + circle { animation: mi-trace 1.4s .5s both; }
 @keyframes mi-trace { from { stroke-dashoffset: 201.1; } }
+/* Phases d'accompagnement AMO (08/12) */
+.ph-barre { display: flex; gap: 3px; height: 26px; margin: 2px 0 16px; }
+.ph-seg { position: relative; display: grid; place-items: center; min-width: 0; border-radius: 7px; color: #fff; font-size: 11.5px;
+  background: var(--vif);
+  transform-origin: left; animation: ph-seg .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.1s + var(--i) * .12s);
+  transition: transform .2s, filter .2s; }
+.ph-seg b { white-space: nowrap; overflow: hidden; }
+.ph:has(.ph-etape:hover) .ph-seg { filter: saturate(.35) opacity(.55); }
+.ph:has(.ph-etape:nth-child(1):hover) .ph-seg:nth-child(1) { filter: none; transform: scaleY(1.25); }
+.ph:has(.ph-etape:nth-child(2):hover) .ph-seg:nth-child(2) { filter: none; transform: scaleY(1.25); }
+.ph:has(.ph-etape:nth-child(3):hover) .ph-seg:nth-child(3) { filter: none; transform: scaleY(1.25); }
+.ph:has(.ph-etape:nth-child(4):hover) .ph-seg:nth-child(4) { filter: none; transform: scaleY(1.25); }
+.ph:has(.ph-etape:nth-child(5):hover) .ph-seg:nth-child(5) { filter: none; transform: scaleY(1.25); }
+.ph:has(.ph-etape:nth-child(6):hover) .ph-seg:nth-child(6) { filter: none; transform: scaleY(1.25); }
+.ph-frise { list-style: none; margin: 0 0 12px; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; position: relative; }
+.ph-frise::before { content: ''; position: absolute; left: 13px; right: 13px; top: 13px; height: 2px; background: color-mix(in srgb, var(--vif) 35%, #fff);
+  transform-origin: left; animation: ph-seg 1s .2s cubic-bezier(.2,.8,.2,1) both; }
+.ph-etape { position: relative; display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0 2px 4px; border-radius: 12px;
+  animation: gv-monte .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.3s + var(--i) * .1s); }
+.ph-num { position: relative; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; margin-bottom: 4px;
+  background: #fff; color: var(--vif-encre); font-weight: 800; font-size: 13px; box-shadow: inset 0 0 0 2px var(--vif); transition: background .2s, color .2s, transform .2s; }
+.ph-etape:hover .ph-num { background: var(--vif); color: #fff; transform: scale(1.12); }
+.ph-nom { font-size: 12.5px; letter-spacing: -.01em; color: #262C42; line-height: 1.25; hyphens: auto; overflow-wrap: break-word; }
+.ph-nom em { font-style: normal; font-weight: 800; color: var(--vif-encre); font-size: 12px; white-space: nowrap; }
+.ph-pipe { align-self: flex-start; max-width: 100%; font-size: 10.5px; font-weight: 700; color: var(--vif-encre); padding: 2px 7px;
+  background: color-mix(in srgb, var(--vif) 12%, #fff); line-height: 1.3; border-radius: 8px; }
+.ph-txt { font-size: 12px; line-height: 1.45; color: var(--muted); }
+@keyframes ph-seg { from { transform: scaleX(0); } }
+@media screen and (max-width: 980px) { .ph-frise { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 16px; } .ph-frise::before { display: none; } }
+@media screen and (max-width: 520px) { .ph-frise { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ph-seg b { font-size: 10px; } }
+
 /* Gravité et urgence (08/12) */
 .gv { --g-ok: #2E9E6A; --g-info: #0BBBF6; --g-warn: #FF8A00; --g-bad: #E5484D; }
 .gv .gv-ok { --g: var(--g-ok); } .gv .gv-info { --g: var(--g-info); } .gv .gv-warn { --g: var(--g-warn); } .gv .gv-bad { --g: var(--g-bad); }
