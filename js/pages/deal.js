@@ -4,7 +4,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { ACTIVITIES, CHANNELS, LOST_REASONS, stageOf, stageIndex, stagesDe, missionDe, couleurMission, estNouveauLead, etapeEquivalente, estEtapeFinale, etapeFinale, estEngagee } from '../data/schema.js';
 import { esc, eur, openModal, closeModal, renderForm, readForm, refField, bindRefFields, toast, fmtDate, fmtDateTime, userName, marqueResponsable, contactName, dealParty, actBadge, daysSince, confirm } from '../ui.js';
-import { documentsSection, bindDocuments } from '../documents.js';
+import { documentsSection, bindDocuments, docsOf } from '../documents.js';
 import { estAmoHenrri, blocHenrri, lierHenrri, etatHenrri } from '../henrri.js';
 // ⚠ LA PRÉSENTATION EST CELLE DE LA FICHE CLIENT RGD, empruntée et non
 // recopiée (25/09/2026, demandé par Mickael : « je veux la même présentation
@@ -50,6 +50,137 @@ const RUBRIQUE = {
   num_devis: 'facture', commission_reelle: 'facture',
 };
 const rubriqueDe = (cle) => RUBRIQUE[cle] || 'projet';
+
+// ⚠ CHEZ BTP, « LE PROJET » SE LIT EN DEUX RUBRIQUES : le bien d'un cote, ce
+// qu'on vient y traiter de l'autre (08/12/2026, la presentation demandee par
+// Elodie les separe). Cette liste ne dit que le BIEN ; tout le reste de la
+// rubrique « projet » tombe dans la seconde, qui est donc le repli — un champ
+// ajoute demain s'affiche au lieu de disparaitre.
+const BIEN_BTP = ['type_bien', 'adresse', 'annee', 'surface', 'pieces', 'occupation'];
+
+// La fiche projet de BTP Expertise (prefixe fpb-).
+//
+// ⚠ LE BLOC VIT ICI ET NON DANS app.css : la fenetre s'ouvre hors de tout
+// scope metier, et app.css est partage avec les autres sessions. C'est le
+// meme choix que `STYLE_FICHE_CA` dans btp.js, d'ou ces valeurs sont reprises
+// — meme degrade, memes halos a la derive, meme avatar a coins arrondis, meme
+// pastille dont le point bat, memes pastilles de section.
+//
+// ⚠ LA TEINTE EST ECRITE EN DUR, PAS PRISE SUR `--accent-ink` : hors du scope
+// BTP cette variable vaut le violet du groupe, et la colonne serait violette.
+const STYLE_FICHE_BTP = `<style>
+.modal.fpb { width: min(1180px, calc(100% - 32px)); border: 0; border-radius: 24px; overflow: clip; box-shadow: 0 40px 90px -40px rgba(0,20,40,.7); animation: fpb-monte .45s cubic-bezier(.2,.8,.2,1) both; }
+.modal.fpb > .modal-head { display: none; }
+.modal.fpb > .modal-body { padding: 0; }
+@keyframes fpb-monte { from { transform: translateY(18px); } to { transform: none; } }
+@keyframes fpb-derive { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(40px, 24px); } }
+@keyframes fpb-pouls { 0%, 100% { box-shadow: 0 0 0 0 rgba(52,211,153,.55); } 50% { box-shadow: 0 0 0 6px rgba(52,211,153,0); } }
+.fpb-grille { display: grid; grid-template-columns: 310px minmax(0, 1fr); }
+.fpb-apercu { position: relative; overflow: clip; color: #fff; background: linear-gradient(160deg, #004B62 0%, #006B88 55%, #0092B8 100%); }
+.fpb-halo { position: absolute; border-radius: 50%; pointer-events: none; }
+.fpb-halo-1 { width: 320px; height: 320px; top: -140px; right: -120px; background: radial-gradient(circle, rgba(0,187,246,.6), transparent 65%); animation: fpb-derive 16s ease-in-out infinite; }
+.fpb-halo-2 { width: 300px; height: 300px; bottom: -150px; left: -90px; background: radial-gradient(circle, rgba(247,147,30,.5), transparent 65%); animation: fpb-derive 22s ease-in-out infinite reverse; }
+.fpb-corps { position: relative; padding: 30px 26px; }
+.fpb-sur { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7FE0FF; }
+.fpb-av { width: 88px; height: 88px; margin: 20px 0 14px; border-radius: 26px; display: grid; place-items: center; background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.4); font-family: var(--font-display); font-size: 32px; font-weight: 700; }
+.fpb-apercu h2 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: #fff; overflow-wrap: anywhere; line-height: 1.2; }
+.fpb-sous { margin: 4px 0 12px; color: rgba(255,255,255,.85); font-size: 14px; }
+.fpb-etat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.92); color: #0E7A55; }
+.fpb-etat i { width: 7px; height: 7px; border-radius: 50%; background: #12B886; animation: fpb-pouls 2s infinite; }
+/* Une affaire close ne bat plus : le point se fige, et sa couleur dit l'issue. */
+.fpb-etat.est-gagne i { animation: none; }
+.fpb-etat.est-perdu { color: #B4232A; }
+.fpb-etat.est-perdu i { background: #D64550; animation: none; }
+.fpb-coord { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 9px; font-size: 13.5px; }
+.fpb-coord li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; }
+.fpb-coord li > span:first-child { opacity: .8; }
+.fpb-coord a { color: #fff; }
+.fpb-jauge { margin-top: 22px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24); display: grid; gap: 4px; }
+.fpb-jauge-lbl { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7FE0FF; }
+.fpb-jauge > b { font-family: var(--font-display); font-size: 26px; font-weight: 700; }
+.fpb-jauge small { font-size: 12px; color: rgba(255,255,255,.85); }
+/* ⚠ LE MONTANT EST CELUI DE L'AUTRE PRESENTATION, a la ligne pres : c'est lui
+   qui sait qu'avant l'engagement on montre le budget annonce et apres ce qu'on
+   a facture. Ses pastilles doivent donc se lire sur l'encre. */
+/* Le nombre tient sa ligne : la pastille « Pas encore facturée » venait se
+   serrer contre lui et se coupait en deux. */
+.fpb-argent { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; }
+.fpb-argent b { flex: 0 0 100%; font-family: var(--font-display); font-size: 26px; font-weight: 700; line-height: 1.15; }
+.fpb-argent > span { font-size: 12px; color: rgba(255,255,255,.85); }
+.fpb-argent .rgdf-tag { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.34); color: #fff; }
+.fpb-argent .muted { color: rgba(255,255,255,.8); }
+.fpb-barre { display: flex; height: 8px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; margin: 4px 0 2px; }
+.fpb-barre i { transition: width .5s cubic-bezier(.2,.8,.2,1); background: #7FE0FF; }
+/* La frise des etapes, dans la colonne : chaque etape reste le levier qui la
+   change, comme sur la frise horizontale des autres fiches. */
+.fpb-etapes { list-style: none; margin: 20px 0 0; padding: 0; position: relative; }
+.fpb-etapes:before { content: ""; position: absolute; left: 9px; top: 11px; bottom: 11px; width: 2px; background: rgba(255,255,255,.22); }
+.fpb-etapes li { position: relative; padding-left: 28px; }
+.fpb-etapes i { position: absolute; left: 3px; top: 10px; width: 13px; height: 13px; border-radius: 50%; z-index: 1; background: #004B62; border: 2px solid rgba(255,255,255,.45); }
+.fpb-etapes li.fait i, .fpb-etapes li.cur i { background: #fff; border-color: #fff; }
+.fpb-etapes li.cur i { box-shadow: 0 0 0 4px rgba(255,255,255,.25); }
+.fpb-etapes button { all: unset; cursor: pointer; display: block; box-sizing: border-box; width: 100%; padding: 5px 10px; border-radius: 8px; font-size: 12.5px; color: rgba(255,255,255,.76); transition: .13s; }
+.fpb-etapes button:hover { background: rgba(255,255,255,.14); color: #fff; }
+.fpb-etapes li.cur button { background: rgba(255,255,255,.95); color: #00638A; font-weight: 700; }
+.fpb-rdv { margin-top: 22px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24); }
+.fpb-rdv-titre { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7FE0FF; }
+.fpb-rdv ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; font-size: 13.5px; }
+.fpb-rdv li.est-passe { opacity: .6; }
+
+.fpb-form { padding: 22px 32px 24px; min-width: 0; }
+.fpb-tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fpb-tete h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
+.fpb-tete .pill-tabs { margin: 0 0 0 auto; }
+.fpb-fermer { border: 0; background: transparent; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+.fpb-fermer:hover { background: #EEF2F8; }
+/* ⚠ PAS DE CAPITALES : le CRM pose un h3 en majuscules et en lettres
+   espacees pour tout le monde, et la maquette retenue le 08/12 porte des
+   titres en casse normale. Sans ces deux annulations, « Le client »
+   s’afficherait « L E   C L I E N T ». */
+.fpb-sec { display: flex; align-items: center; gap: 10px; margin: 22px 0 12px; font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--text); text-transform: none; letter-spacing: normal; }
+.fpb-sec b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #E3F4FC; color: #00729F; font-size: 14px; flex: 0 0 auto; }
+.fpb-sec em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 600; color: var(--muted-2); }
+.fpb-g { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; margin-top: 12px; align-content: start; }
+.fpb-lbl { display: block; margin-bottom: 5px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+/* ⚠ UN ECRAN DE CONSULTATION, PAS LE FORMULAIRE : les cadres de saisie
+   deviennent des valeurs posees sur un fond clair, qu'on lit sans cliquer. La
+   saisie reste derriere « Modifier », qui ouvre la fiche projet. */
+.fpb-val { padding: 10px 13px; border-radius: 12px; background: #F5F8FC; border: 1px solid #E7EDF5; font-size: 14.5px; font-weight: 600; min-height: 42px; display: flex; align-items: center; overflow-wrap: anywhere; }
+.fpb-val a { color: var(--accent-ink, #00729F); }
+.fpb-val.est-vide { color: var(--muted-2); font-weight: 500; font-style: italic; }
+.fpb-ch.est-large { grid-column: 1 / -1; }
+.fpb-rien { margin: 12px 0 0; padding: 10px 13px; border-radius: 12px; font-size: 13px; background: #F5F8FC; color: var(--muted); }
+.fpb-vue { min-width: 0; }
+/* ⚠ UN ATTRIBUT hidden EST UN display:none DE SPECIFICITE NULLE — septieme occurrence
+   du piege dans ce depot. Sans cette ligne, le jour ou une regle posera un
+   display sur .fpb-vue, les deux volets s'afficheraient ensemble. */
+.fpb-vue[hidden] { display: none; }
+/* L'historique et les documents reprennent les blocs du CRM sans leur carte :
+   la rubrique numerotee tient deja le titre. */
+.fpb-bloc { margin-top: 12px; }
+.fpb-bloc .timeline { margin-top: 10px; }
+.fpb-docs .section.docs { margin: 0; }
+/* ⚠ LE TITRE DU BLOC DOCUMENTS EST MASQUE, PAS SES COMMANDES : la rubrique
+   numerotee le porte deja, mais le menu de categorie et « + Ajouter » vivent
+   dans ce titre-la. D'ou la taille nulle sur le titre seul, rendue a ce qu'il
+   contient. */
+.fpb-docs .section.docs > h3 { margin: 0; font-size: 0; }
+.fpb-docs .section.docs > h3 > span { font-size: 13px; }
+.fpb-docs .section.docs > h3 select { font-size: 12.5px; }
+.fpb-pied { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; margin-top: 24px; padding-top: 16px; border-top: 1px solid #E7EDF5; }
+.fpb-pied .fpb-espace { flex: 1; }
+/* ⚠ LES DEUX ISSUES NE SE SEPARENT PAS : sans ce groupe, la rangee
+   s’enroulait entre « Perdue » et « Gagnee », qui se retrouvaient a deux
+   hauteurs differentes alors qu’elles sont les deux faces du meme choix. */
+.fpb-issues { display: flex; gap: 9px; flex: 0 0 auto; margin-left: auto; }
+/* ⚠ GAGNEE ET PERDUE FORMENT UNE PAIRE, comme sur l'autre presentation : meme
+   forme, deux teintes, les deux issues du meme choix. */
+.btn.fpb-perdue { color: var(--red); border-color: #F3D4D4; }
+.btn.fpb-perdue:hover { background: var(--red-soft); border-color: var(--red); }
+.btn.fpb-ok { background: #039BE5; border-color: #039BE5; color: #fff; }
+.btn.fpb-ok:hover { background: #00729F; border-color: #00729F; }
+@media (max-width: 980px) { .fpb-grille { grid-template-columns: minmax(0, 1fr); } }
+</style>`;
 
 /**
  * La fiche découverte, remise à jour avant impression.
@@ -561,30 +692,38 @@ export function openDeal(id, onChange) {
     // comme le formulaire. Les redire ici les afficherait deux fois.
     const DEJA_COURTAGE = d.activity === 'courtage'
       ? ['type_financement', 'objectif', 'montant_projet', 'montant_financement', 'apport'] : [];
-    const champsDe = (rub) => act.fields
-      .filter(fl => rubriqueDe(fl.key) === rub && !MORCEAUX.includes(fl.key) && !DEJA_COURTAGE.includes(fl.key))
-      .map(fl => {
-        const v = ADRESSE_RECOLLEE[fl.key] ? adresseEntiere(fl.key) : d.fields?.[fl.key];
-        if (v === undefined || v === '' || v === null || v === false) return '';
-        const texte = fl.type === 'checkbox' ? 'Oui'
-          : fl.type === 'date' ? fmtDate(v)
-          : fl.type === 'number' && /€/.test(fl.label) ? eur(v)
-          : fl.type === 'select' ? libelleOption(fl, v)
-          : String(v);
-        return info('regle', fl.label, esc(texte), 'est-gris');
-      }).join('')
+    // ⚠ LES LIGNES D'ABORD, LE RENDU ENSUITE (08/12/2026) : la fiche de BTP
+    // Expertise les pose en valeurs sur fond clair, les trois autres en lignes
+    // à icône. Un seul parcours des champs pour les deux, sinon les deux
+    // présentations finiraient par diverger — l'une afficherait un champ que
+    // l'autre tairait, sans que rien ne le dise.
+    const lignesDe = (rub) => [
+      ...act.fields
+        .filter(fl => rubriqueDe(fl.key) === rub && !MORCEAUX.includes(fl.key) && !DEJA_COURTAGE.includes(fl.key))
+        .map(fl => {
+          const v = ADRESSE_RECOLLEE[fl.key] ? adresseEntiere(fl.key) : d.fields?.[fl.key];
+          if (v === undefined || v === '' || v === null || v === false) return null;
+          const texte = fl.type === 'checkbox' ? 'Oui'
+            : fl.type === 'date' ? fmtDate(v)
+            : fl.type === 'number' && /€/.test(fl.label) ? eur(v)
+            : fl.type === 'select' ? libelleOption(fl, v)
+            : String(v);
+          return { cle: fl.key, label: fl.label, valeur: esc(texte), long: fl.type === 'textarea' };
+        }).filter(Boolean),
       // ⚠ PUIS TOUT CE QUE LA COPIE PORTE EN PLUS (25/09/2026 : « reprendre
       // toutes les informations qui ont été enregistrées dans le formulaire »).
       // `deja` écarte ce que les champs structurés disent déjà sous un autre
       // nom — la description est `detail`, les motifs sont `problematique` —
       // sans quoi la même phrase apparaîtrait deux fois sous deux intitulés.
-      + lignesDecouverte(d, rub, dejaDits).map(c => {
+      ...lignesDecouverte(d, rub, dejaDits).map(c => {
         const texte = c.liste ? c.valeur.join(' · ')
           : c.date ? fmtDate(c.valeur)
           : c.euros ? eur(c.valeur)
           : String(c.valeur);
-        return info('regle', c.label, esc(texte), 'est-gris');
-      }).join('');
+        return { cle: c.cle, label: c.label, valeur: esc(texte), long: !!c.long };
+      }),
+    ];
+    const champsDe = (rub) => lignesDe(rub).map(l => info('regle', l.label, l.valeur, 'est-gris')).join('');
 
     // Une ligne de la partie « Le prospect » d'un dossier de courtage : vide, elle
     // reste affichée avec « À compléter » — le code postal et la ville manquants
@@ -592,11 +731,212 @@ export function openDeal(id, onChange) {
     const infoCourtage = (icone, quoi, valeur, teinte) => valeur
       ? info(icone, quoi, valeur, teinte)
       : info(icone, quoi, '<span class="lrc-vide">À compléter</span>', `${teinte} est-vide`);
+    // ⚠ UN SEUL FORMULAIRE DE FACTURATION POUR LES DEUX PRESENTATIONS : un
+    // seul `#fact-form`, donc un seul gestionnaire plus bas. Deux copies du
+    // même formulaire auraient deux listes de champs à tenir à jour.
+    const formFacture = `
+            <form class="form" id="fact-form">
+              ${renderForm(champsFacture, { ...d.fields, amount: d.amount })}
+              <div class="form-actions"><button class="btn primary sm" type="submit">Enregistrer</button></div>
+            </form>`;
+    const blocFactureHenrri = estAmoHenrri(d) ? blocHenrri(d, etatCourant) : '';
+
     const blocSi = (titre, dedans, vide) => dedans || vide
       ? `<section class="rgdf-bloc"><h3>${esc(titre)}</h3>${dedans || `<p class="rgdf-rien">${esc(vide)}</p>`}</section>`
       : '';
 
-    const html = `
+    // ────────────────────── BTP Expertise : la fiche en colonne ─────────────
+    // ⚠ BTP EXPERTISE A SA PROPRE PRESENTATION DEPUIS LE 08/12/2026 (Elodie :
+    // « je voudrais changer la présentation et le visuel de la fiche projet »,
+    // puis « je voyais plus une fiche projet comme celle là » en montrant la
+    // fiche d'un chargé d'affaires). A gauche une colonne encre qui porte
+    // l'affaire en bref et la frise des étapes, a droite les rubriques
+    // numérotées. C'est la maquette L de la planche du 08/12.
+    //
+    // ⚠ ELLE NE VAUT QUE POUR BTP. Courtage a déjà la sienne (`lrc-fiche`),
+    // RGD et propulsion gardent la présentation de la fiche client RGD : la
+    // demande portait sur la fiche projet de BTP, et repeindre les quatre
+    // métiers d'un coup n'a pas été demandé.
+    //
+    // ⚠ RIEN N'EST RETIRE DE L'ANCIENNE : les mêmes commandes, les mêmes
+    // identifiants (`#d-fiche`, `#d-attr`, `#d-edit`, `#d-del`, `#d-won`,
+    // `#d-lost`, `#d-reopen`, `[data-stage]`, `#note-form`, `#fact-form`), le
+    // même onglet « Facturation », le même bloc de documents. Les
+    // gestionnaires posés plus bas ne savent pas laquelle des deux est à
+    // l'écran, et n'ont pas à le savoir.
+    const ficheBtp = () => {
+      const niveauFl = act.fields.find(fl => fl.key === 'niveau');
+      // ⚠ LE NIVEAU DE MISSION PORTE SON TARIF DANS SON INTITULE
+      // (« Expertise désordres & malfaçons — 3 pts · À partir de 990 € TTC ») :
+      // sous le nom de l’affaire on ne garde que la prestation, le montant a
+      // son encart juste en dessous.
+      const sous = [
+        d.fields?.niveau && niveauFl
+          ? String(libelleOption(niveauFl, d.fields.niveau)).split(' — ')[0]
+          : missionDe(d) === 'amo' ? 'AMO / accompagnement' : 'Expertise',
+        d.fields?.ville || '',
+      ].filter(Boolean).join(' · ');
+      const etatCls = d.status === 'won' ? 'est-gagne' : d.status === 'lost' ? 'est-perdu' : '';
+      const etatTexte = d.status === 'won' ? 'Gagnée le ' + fmtDate(d.won_at)
+        : d.status === 'lost' ? 'Perdue' + (d.lost_reason ? ' — ' + d.lost_reason : '')
+        : (etapes[curIdx]?.label || d.stage);
+      const libelleChamp = (k) => act.fields.find(fl => fl.key === k)?.label || k;
+
+      // ⚠ UNE VALEUR VIDE NE S'AFFICHE PAS — même règle qu'`info()` : un tiret
+      // en face de six intitulés donne une fiche qui a l'air pleine et ne dit
+      // rien. `vide` est l'exception, pour les deux dates de la mission : là,
+      // l'absence EST l'information, et « à fixer » dit ce qui reste à faire.
+      const val = (lbl, html, opts = {}) => {
+        const corps = html || (opts.vide ? esc(opts.vide) : '');
+        if (!corps) return '';
+        return `<div class="fpb-ch${opts.large ? ' est-large' : ''}">`
+          + `<span class="fpb-lbl">${esc(lbl)}</span>`
+          + `<div class="fpb-val${html ? '' : ' est-vide'}">${corps}</div></div>`;
+      };
+      // ⚠ LES VALEURS COURTES D'ABORD, LES LONGUES ENSUITE : une description
+      // pleine largeur posée au milieu de la grille laissait une rangée à
+      // moitié vide au-dessus d'elle.
+      const valsDe = (lignes) => [...lignes.filter(l => !l.long), ...lignes.filter(l => l.long)]
+        .map(l => val(l.label, l.valeur, { large: l.long })).join('');
+      const grille = (dedans, vide) => dedans
+        ? `<div class="fpb-g">${dedans}</div>`
+        : `<p class="fpb-rien">${esc(vide)}</p>`;
+
+      const projet = lignesDe('projet');
+      const mission = lignesDe('mission');
+      const docs = docsOf('deals', id);
+      const compte = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+      return STYLE_FICHE_BTP + `
+      <div class="fpb-grille">
+        <aside class="fpb-apercu">
+          <span class="fpb-halo fpb-halo-1"></span><span class="fpb-halo fpb-halo-2"></span>
+          <div class="fpb-corps">
+            <p class="fpb-sur">L’affaire en bref</p>
+            <div class="fpb-av">${esc(initiales(contact ? contactName(contact) : d.title))}</div>
+            <h2>${esc(d.title)}</h2>
+            ${sous ? `<p class="fpb-sous">${esc(sous)}</p>` : ''}
+            <span class="fpb-etat ${etatCls}"><i></i>${esc(etatTexte)}</span>
+            <ul class="fpb-coord">
+              ${contact?.email ? `<li><span>✉</span><a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a></li>` : ''}
+              ${contact?.phone ? `<li><span>☎</span><a href="tel:${esc(contact.phone)}">${esc(contact.phone)}</a></li>` : ''}
+              ${adresseEntiere('adresse') ? `<li><span>⌖</span>${esc(adresseEntiere('adresse'))}</li>` : ''}
+              <li><span>👤</span>${marqueResponsable(d.owner_id) || 'Sans responsable'} · ouverte le ${esc(fmtDate(d.created_at))}</li>
+            </ul>
+            <div class="fpb-jauge">
+              <span class="fpb-jauge-lbl">${engagee ? 'Facturation' : 'Montant'}</span>
+              <div class="fpb-argent">${ligneArgent}</div>
+            </div>
+            <div class="fpb-jauge">
+              <span class="fpb-jauge-lbl">Avancement</span>
+              <b>${Math.max(0, curIdx) + 1} / ${etapes.length}</b>
+              <div class="fpb-barre"><i style="width:${Math.round((Math.max(0, curIdx) + 1) / Math.max(1, etapes.length) * 100)}%"></i></div>
+              <small>${d.status === 'open' ? `${daysSince(d.stage_changed_at) ?? 0} j dans l’étape · ` : ''}${esc(compte(events.length, 'échange'))}</small>
+            </div>
+            <!-- ⚠ LA FRISE EST LE LEVIER : cliquer une étape la change. Elle
+                 passe dans la colonne, à la verticale, mais c'est le même
+                 même data-stage et le même gestionnaire. -->
+            <ul class="fpb-etapes">
+              ${etapes.map((st, i) => `<li class="${i === curIdx ? 'cur' : i < curIdx ? 'fait' : ''}">
+                <i></i><button data-stage="${esc(st.key)}" title="${esc(estEtapeFinale(d.activity, st.key)
+                  ? 'Derniere etape. Y etre ne suffit pas : l affaire se gagne avec « Gagnee ».'
+                  : st.delivery ? 'Etape de realisation — la mission tourne, elle n est pas encore gagnee'
+                  : 'Probabilite ' + st.p + ' %')}">${esc(st.label)}</button></li>`).join('')}
+            </ul>
+            ${rdvs.length ? `<div class="fpb-rdv">
+              <span class="fpb-rdv-titre">${rdvs.length > 1 ? `Rendez-vous (${rdvs.length})` : 'Rendez-vous'}</span>
+              <ul>${rdvs.slice(0, 4).map(e => {
+                const passe = String(e.day || '') < new Date().toISOString().slice(0, 10);
+                const quand = e.all_day || !e.starts_at ? fmtDate(e.day) : fmtDateTime(e.starts_at);
+                return `<li class="${passe ? 'est-passe' : ''}"><b>${esc(quand)}</b></li>`;
+              }).join('')}</ul>
+            </div>` : ''}
+          </div>
+        </aside>
+
+        <div class="fpb-form">
+          <div class="fpb-tete">
+            <h2>Fiche projet</h2>
+            <!-- ⚠ LA FACTURATION RESTE DERRIERE SON ONGLET (25/09/2026) : six
+                 lignes de chiffres et le bloc Henrri au milieu du dossier
+                 noyaient le projet. L'onglet n'était pas dans la maquette ;
+                 l'enlever aurait enlevé l'écran de facturation avec lui. -->
+            <div class="pill-tabs fpb-onglets" role="tablist">
+              <button type="button" data-onglet="fiche" class="on">Le dossier</button>
+              <button type="button" data-onglet="facture">Facturation</button>
+            </div>
+            <button class="fpb-fermer" data-close aria-label="Fermer">✕</button>
+          </div>
+
+          <div class="fpb-vue" data-vue="fiche">
+            <h3 class="fpb-sec"><b>1</b>Le client</h3>
+            ${grille(
+              val('Contact', contact ? `<a href="#/contacts/${esc(contact.id)}" data-close>${esc(contactName(contact))}</a>` : '')
+              + val('Téléphone', contact?.phone ? `<a href="tel:${esc(contact.phone)}">${esc(contact.phone)}</a>` : '')
+              + val('E-mail', contact?.email ? `<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>` : '')
+              + val('Adresse du client', esc([contact?.address, contact?.postal_code, contact?.city]
+                  .map(x => String(x || '').trim()).filter(Boolean).join(', ')))
+              + val('Entreprise', org ? `<a href="#/contacts/${esc(org.id)}" data-close>${esc(org.name)}</a>` : '')
+              + val('Canal', esc(d.channel || ''))
+              + val('Apporteur', refOrg ? esc(refOrg.name) : refC ? esc(contactName(refC)) : '')
+              + val('Responsable', marqueResponsable(d.owner_id))
+              + valsDe(lignesDe('prospect')), 'Aucune coordonnée renseignée.')}
+
+            <h3 class="fpb-sec"><b>2</b>Le bien</h3>
+            ${grille(valsDe(projet.filter(l => BIEN_BTP.includes(l.cle))), 'Le bien n’a pas encore été décrit.')}
+
+            <h3 class="fpb-sec"><b>3</b>${missionDe(d) === 'amo' ? 'Les travaux' : 'Les désordres'}</h3>
+            ${grille(
+              val('Motifs de la demande', esc(d.fields?.problematique || ''))
+              + valsDe(projet.filter(l => !BIEN_BTP.includes(l.cle)))
+              + val('Description', esc(d.fields?.detail || ''), { large: true }),
+              'Le projet n’a pas encore été décrit.')}
+
+            <h3 class="fpb-sec"><b>4</b>La mission</h3>
+            ${grille(valsDe(mission)
+              + (d.fields?.date_visite ? '' : val(libelleChamp('date_visite'), '', { vide: 'à fixer' }))
+              + (d.fields?.date_rapport ? '' : val(libelleChamp('date_rapport'), '', { vide: 'à fixer' })),
+              'La mission n’a pas encore été cadrée.')}
+
+            <h3 class="fpb-sec"><b>5</b>Échanges<em>${esc(compte(events.length, 'échange'))}</em></h3>
+            <div class="fpb-bloc">
+              <form id="note-form" class="rgdf-ajout">
+                <input name="body" required placeholder="Noter un appel, un échange, une décision…">
+                <button class="btn sm" type="submit">Ajouter</button>
+              </form>
+              <div class="timeline">${events.length
+                ? events.map(e => `<div class="tl ${esc(e.kind)}"><div class="meta">${esc(fmtDateTime(e.created_at))} · ${esc(userName(e.author_id))}</div>${esc(e.body)}</div>`).join('')
+                : '<p class="fpb-rien">Aucun échange enregistré.</p>'}</div>
+            </div>
+
+            <h3 class="fpb-sec"><b>6</b>Documents<em>${esc(compte(docs.length, 'document'))}</em></h3>
+            <div class="fpb-bloc fpb-docs">${documentsSection('deals', id, { title: '' })}</div>
+          </div>
+
+          <div class="fpb-vue" data-vue="facture" hidden>
+            <h3 class="fpb-sec"><b>€</b>Facturation</h3>
+            ${formFacture}
+            ${blocFactureHenrri}
+          </div>
+
+          <!-- ⚠ LE PIED EST HORS DES DEUX VOLETS : passer à la facturation ne
+               doit pas faire disparaître « Modifier » ni « Gagnée ». -->
+          <div class="fpb-pied">
+            ${d.fields?.decouverte ? '<button class="btn ghost sm" id="d-fiche">🖨 Fiche de mission</button>' : ''}
+            ${scope.isDirection ? `<button class="btn ghost sm" id="d-attr">👤 ${d.owner_id ? 'Changer de responsable' : 'Attribuer'}</button>` : ''}
+            <button class="btn ghost sm" id="d-edit">✎ Modifier</button>
+            <button class="btn ghost sm danger" id="d-del">🗑 Mettre à la corbeille</button>
+            <span class="fpb-espace"></span>
+            <span class="fpb-issues">${d.status === 'open'
+              ? '<button class="btn ghost sm fpb-perdue" id="d-lost">✕ Perdue</button>'
+                + '<button class="btn sm fpb-ok" id="d-won">✓ Gagnée</button>'
+              : '<button class="btn ghost sm" id="d-reopen">↺ Réouvrir</button>'}</span>
+          </div>
+        </div>
+      </div>`;
+    };
+
+    const html = d.activity === 'btp' ? ficheBtp() : `
       <div class="rgdf-hero">
         <div class="rgdf-hero-haut">
           <div class="rgdf-avatar">${esc(initiales(contact ? contactName(contact) : d.title))}</div>
@@ -836,12 +1176,9 @@ export function openDeal(id, onChange) {
         <div class="rgdf-colonne rgdf-large">
           <section class="rgdf-bloc">
             <h3>Facturation</h3>
-            <form class="form" id="fact-form">
-              ${renderForm(champsFacture, { ...d.fields, amount: d.amount })}
-              <div class="form-actions"><button class="btn primary sm" type="submit">Enregistrer</button></div>
-            </form>
+            ${formFacture}
           </section>
-          ${estAmoHenrri(d) ? blocHenrri(d, etatCourant) : ''}
+          ${blocFactureHenrri}
         </div>
       </div>`;
     // Le titre est dans l'en-tête de la fiche : le repasser à `openModal` le
@@ -851,6 +1188,9 @@ export function openDeal(id, onChange) {
     // La fiche d'un dossier de courtage prend la charte de lareferencecourtage.fr
     // (18/11/2026) : tout est sous `.lrc-fiche` dans app.css, RGD et BTP ne bougent pas.
     m.classList.toggle('lrc-fiche', d.activity === 'courtage');
+    // Et BTP Expertise la sienne (08/12/2026) : la colonne encre et les
+    // rubriques numérotées, tout en `fpb-` dans `STYLE_FICHE_BTP`.
+    m.classList.toggle('fpb', d.activity === 'btp');
     const refresh = () => { render(); onChange?.(); };
 
     // ⚠ LES ONGLETS NE RECHARGENT RIEN : ils montrent et cachent deux blocs
