@@ -210,7 +210,8 @@ tr.total td { font-weight: 700; background: var(--card-2); }
 .btn.sm { padding: 6px 11px; font-size: 12.5px; border-radius: 8px; }
 .btn.ghost { background: var(--card); color: var(--text); border-color: var(--line-strong); }
 .btn.ghost:hover { background: var(--card-2); border-color: var(--muted-2); }
-.btn.dark { background: var(--accent); } .btn.green { background: var(--green); } .btn.danger { background: var(--red); }
+.btn.dark { background: var(--accent); }
+.btn.green { background: var(--green); color: #fff; } .btn.danger { background: var(--red); color: #fff; }
 .btn:disabled { opacity: .5; cursor: default; }
 .icon-btn { border: 0; background: transparent; font-size: 16px; padding: 6px 8px; border-radius: 8px; color: var(--muted); }
 .icon-btn:hover { background: var(--bg); color: var(--text); }
@@ -5432,11 +5433,20 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 /* ------------------------------------------ Check-list de visite BTP Expertise
    ⚠ CET ECRAN SE TAPE DEBOUT, DEVANT UN MUR, souvent sur une tablette et
    parfois avec des gants. Tout y est dimensionne pour ca : des BOUTONS et non
-   des listes deroulantes, des cibles d'au moins 40 px de haut, une seule zone
-   depliee a la fois pour ne pas perdre sa ligne dans 54 points.
+   des listes deroulantes, des cibles d'au moins 44 px de haut, une seule zone
+   montree a la fois pour ne pas perdre sa ligne dans 54 points.
 
    Ce n'est pas un formulaire de bureau qu'on aurait rendu tactile apres coup :
-   c'est l'outil DE la visite. */
+   c'est l'outil DE la visite.
+
+   ⚠ HABILLAGE REFAIT LE 08/12/2026 (Elodie : « les ecrans Check-list et
+   rapport je veux qu'elles soient intuitif, ergonomique et dans un style
+   moderne et dynamique »), sur une maquette vivante validee avant d'ecrire une
+   ligne d'ecran : un bandeau en degrade avec anneau d'avancement et compteurs,
+   une frise de zones a la place de l'accordeon, des cartes de point a liseré
+   de couleur, un tiroir qui s'ouvre tout seul quand il sert, et une barre
+   collante en bas. Les classes ont ete RESTYLEES SUR PLACE plutot que
+   doublees : un second jeu `.clv-*` aurait laisse cent lignes mortes ici. */
 
 /* ---- La liste des visites ---- */
 .cl-liste { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
@@ -5457,7 +5467,6 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
    qu'on cherche en rouvrant l'ecran, et « 3 anomalies » n'a pas le meme sens
    sur 12 points vus que sur 54. */
 .cl-jauge { height: 6px; border-radius: 999px; background: var(--card-2); overflow: hidden; margin: 3px 0; }
-.cl-jauge.grande { height: 8px; }
 .cl-jauge span { display: block; height: 100%; border-radius: 999px; background: var(--accent);
   transition: width .3s cubic-bezier(.2,.8,.3,1); }
 .cl-compte { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
@@ -5468,91 +5477,183 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 .cl-pastille.est-anomalie { background: var(--red-soft); color: var(--red); }
 .cl-pastille.est-nv { background: var(--muted-soft); color: var(--muted); }
 
-/* ---- L'en-tete d'un releve ---- */
-.cl-tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-  margin: 0 auto 10px; max-width: 968px; }
-.cl-tete-nom { display: flex; flex-direction: column; min-width: 0; }
-.cl-tete-nom b { font-family: var(--font-display); font-size: 18px; letter-spacing: -.01em; }
-.cl-tete-nom span { font-size: 12px; color: var(--muted); }
-.cl-date-champ { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .07em; color: var(--muted-2); }
-.cl-date-champ input { font: inherit; font-size: 13px; font-weight: 500; text-transform: none;
-  letter-spacing: 0; color: var(--text); padding: 7px 10px;
-  border: 1px solid var(--line); border-radius: 9px; }
-.cl-bandeau { padding: 10px 14px; margin: 0 auto 12px; max-width: 968px;
-  border-radius: 11px; background: var(--card-2); }
-.cl-bandeau .cl-compte { margin-top: 6px; font-size: 12.5px; }
-.cl-bandeau .cl-compte b { color: var(--text); font-size: 14px; }
+/* ---- Le relevé : tout est borné et centré --------------------------------
+   Les points faisaient toute la largeur de la fenetre : le libellé restait
+   collé à gauche et les trois boutons à l'extrême droite, sept cents pixels
+   de vide entre la question et la réponse, sur cinquante-quatre lignes
+   (« trop espacé », 30/09/2026). C'était la LARGEUR, pas les marges. */
+.cl-releve { max-width: 1000px; margin: 0 auto; }
 
-/* ---- Une zone ----
-   ⚠ UNE SEULE DEPLIEE A LA FOIS : on suit le parcours de la visite, et les 54
-   points d'un coup font une page de trois metres ou l'on ne sait plus ou l'on
-   en est. La zone ouverte est celle qu'on est en train de faire. */
-.cl-zone { border: 1px solid var(--line); border-radius: 12px; margin: 0 auto 7px; max-width: 968px;
-  background: var(--card); overflow: hidden; transition: border-color .18s; }
-.cl-zone.est-ouverte { border-color: color-mix(in srgb, var(--accent) 38%, var(--line));
-  box-shadow: 0 6px 22px -14px color-mix(in srgb, var(--accent) 60%, transparent); }
-.cl-zone.a-des-anomalies { border-left: 4px solid var(--red); }
-.cl-zone-tete { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
-  padding: 10px 14px; border: 0; background: none; font: inherit; cursor: pointer;
-  min-height: 48px; transition: background .16s; }
-.cl-zone-tete:hover { background: var(--card-2); }
-.cl-zone-tete.sans-clic { cursor: default; }
-.cl-zone-n { flex: 0 0 auto; display: grid; place-items: center; width: 28px; height: 28px;
-  border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink);
-  font-family: var(--font-display); font-size: 13px; font-weight: 800; }
-.cl-zone.est-ouverte .cl-zone-n { background: var(--accent); color: var(--on-accent); }
-.cl-zone-t { font-family: var(--font-display); font-size: 14px; font-weight: 700; letter-spacing: -.01em; }
-.cl-zone-avance { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
-  color: var(--muted); padding: 2px 9px; border-radius: 999px; background: var(--card-2); }
-.cl-zone-avance.est-complet { background: var(--green-soft); color: var(--green); }
-.cl-chevron { color: var(--muted-2); font-size: 12px; }
-/* ⚠ LE CONTENU EST BORNÉ ET CENTRÉ, ET C'EST LA VRAIE CAUSE DU « trop
-   espacé » (30/09/2026). Sur un écran large, le libellé restait collé à
-   gauche et les trois boutons à l'extrême droite : sept cents pixels de vide
-   entre la question et la réponse, sur cinquante-quatre lignes. Resserrer les
-   marges verticales ne pouvait rien y faire — c'était la LARGEUR.
-   Les deux se répondent maintenant, et l'oeil ne traverse plus l'écran. */
-.cl-points { padding: 2px 14px 12px; }
-.cl-points > *, .cl-photos-zone { max-width: 940px; margin-left: auto; margin-right: auto; }
+/* ---- Le bandeau ----------------------------------------------------------
+   ⚠ MEME DEGRADE ET MEMES HALOS QUE LA FICHE PROJET (`.fpb-apercu`,
+   js/pages/deal.js) : les trois marches sont reprises de là, à la valeur
+   près. Deux bandeaux de la même structure qui ne montent pas de la même
+   encre se lisent comme deux applications. */
+.cl-bandeau { position: relative; overflow: clip; border-radius: 22px; color: #fff;
+  --cl-a: #004B62; --cl-b: #006B88; --cl-c: #0092B8; --cl-clair: #7FE0FF;
+  background: linear-gradient(135deg, var(--cl-a) 0%, var(--cl-b) 52%, var(--cl-c) 100%);
+  padding: 20px 24px; box-shadow: 0 2px 4px rgba(0,30,45,.1), 0 18px 44px -20px rgba(0,30,45,.55); }
+.cl-halo { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(2px); }
+.cl-halo-1 { width: 320px; height: 320px; top: -140px; right: 8%;
+  background: radial-gradient(circle, rgba(0,187,246,.55), transparent 65%);
+  animation: cl-derive 16s ease-in-out infinite; }
+.cl-halo-2 { width: 260px; height: 260px; bottom: -150px; right: 28%;
+  background: radial-gradient(circle, rgba(247,147,30,.45), transparent 65%);
+  animation: cl-derive 22s ease-in-out infinite reverse; }
+@keyframes cl-derive {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-40px, 26px, 0) scale(1.12); }
+}
+.cl-bandeau-corps { position: relative; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+.cl-bandeau-t { flex: 1 1 240px; min-width: 0; }
+.cl-sur { margin: 0 0 4px; font-size: 11px; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--cl-clair); }
+.cl-bandeau h2 { margin: 0; font-family: var(--font-display); font-size: 26px; font-weight: 700;
+  letter-spacing: -.02em; color: #fff; overflow-wrap: anywhere; line-height: 1.2; }
+.cl-bandeau-lieu { margin: 4px 0 0; color: rgba(255,255,255,.74); font-size: 14px; }
+.cl-retour { display: inline-flex; align-items: center; gap: 6px; border: 0;
+  background: rgba(255,255,255,.14); color: #fff; border-radius: 999px; padding: 7px 14px;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; margin-bottom: 10px;
+  transition: background .18s, transform .18s; }
+.cl-retour:hover { background: rgba(255,255,255,.26); transform: translateX(-2px); }
 
-/* ---- Un point ----
+/* L'anneau se remplit a chaque point renseigne : c'est la seule chose qu'on
+   regarde en reprenant une visite commencee. */
+.cl-anneau { position: relative; width: 104px; height: 104px; flex: none; }
+.cl-anneau svg { transform: rotate(-90deg); display: block; }
+.cl-anneau circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+.cl-anneau .piste { stroke: rgba(255,255,255,.2); }
+.cl-anneau .trait { stroke: var(--cl-clair); transition: stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1); }
+.cl-anneau b { position: absolute; inset: 0; display: grid; place-content: center;
+  font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.03em; }
+.cl-anneau b span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: rgba(255,255,255,.66); text-align: center; }
+
+/* Les compteurs : ils bougent quand on coche, c'est tout leur interet. */
+.cl-cpts { position: relative; display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px;
+  align-items: center; }
+.cl-cpt { display: inline-flex; align-items: baseline; gap: 7px; background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 7px 14px;
+  font-size: 13px; font-weight: 600; color: rgba(255,255,255,.85);
+  transition: transform .25s, background .25s; }
+.cl-cpt i { font-style: normal; font-family: var(--font-display); font-size: 16px;
+  font-weight: 700; color: #fff; }
+.cl-cpt.pulse { transform: scale(1.08); background: rgba(255,255,255,.26); }
+/* La date reste MODIFIABLE depuis le bandeau : elle se corrige au retour de
+   visite, et c'est elle que le rapport reprend. */
+.cl-date-champ { display: inline-flex; align-items: center; gap: 8px; margin-left: auto;
+  font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em;
+  color: rgba(255,255,255,.66); }
+.cl-date-champ input { font: inherit; font-size: 13px; font-weight: 600; text-transform: none;
+  letter-spacing: 0; color: #fff; padding: 6px 10px; background: rgba(255,255,255,.14);
+  border: 1px solid rgba(255,255,255,.24); border-radius: 9px; color-scheme: dark; }
+
+/* ---- La frise des zones --------------------------------------------------
+   ⚠ ELLE REMPLACE L'ACCORDEON (08/12/2026). Les huit zones restent visibles
+   en permanence avec leur jauge : c'est ce que le repli de l'accordeon
+   servait à retrouver, et il fallait fermer sa zone pour l'obtenir. */
+.cl-frise { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
+  padding: 18px 2px 6px; margin: 0 -2px; scrollbar-width: none; }
+.cl-frise::-webkit-scrollbar { display: none; }
+.cl-zone { scroll-snap-align: start; flex: none; min-width: 196px; max-width: 280px;
+  text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 14px;
+  padding: 12px 14px; display: flex; gap: 11px; align-items: center; cursor: pointer;
+  font: inherit; color: var(--text); box-shadow: var(--shadow);
+  transition: transform .2s, border-color .2s, box-shadow .2s; }
+.cl-zone:hover { transform: translateY(-2px); border-color: var(--accent); }
+.cl-zone.on { border-color: var(--accent);
+  box-shadow: 0 2px 4px color-mix(in srgb, var(--accent) 18%, transparent),
+              0 14px 32px -14px color-mix(in srgb, var(--accent) 70%, transparent); }
+.cl-zone-n { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid;
+  place-content: center; font-family: var(--font-display); font-weight: 800; font-size: 14px;
+  background: var(--accent-soft); color: var(--accent-ink); transition: background .2s, color .2s; }
+.cl-zone.on .cl-zone-n { background: var(--accent); color: var(--on-accent); }
+.cl-zone.est-finie .cl-zone-n { background: var(--green-soft); color: var(--green); }
+.cl-zone-dit { flex: 1; min-width: 0; }
+/* En bloc : posés en ligne, le nom et le ratio se suivaient sur une seule
+   ligne et la jauge de 4 px, inline elle aussi, ne se voyait pas du tout. */
+.cl-zone-t { display: block; font-weight: 700; font-size: 13.5px; line-height: 1.25; }
+.cl-zone-avance { display: block; font-size: 12px; color: var(--muted); font-weight: 600;
+  font-variant-numeric: tabular-nums; }
+.cl-zone-jauge { display: block; height: 4px; border-radius: 999px; background: var(--line);
+  margin-top: 5px; overflow: hidden; }
+.cl-zone-jauge i { display: block; height: 100%; background: var(--accent); border-radius: 999px;
+  transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.cl-zone.est-finie .cl-zone-jauge i { background: var(--green); }
+.cl-zone.a-des-anomalies .cl-zone-t::after { content: ' ●'; color: var(--red); font-size: 10px;
+  vertical-align: 2px; }
+
+/* ---- Une carte de point --------------------------------------------------
    ⚠ TROIS BOUTONS, PAS UNE LISTE DEROULANTE : un menu a ouvrir puis une
    option a viser, 54 fois, avec des gants, est le meilleur moyen pour que la
    check-list reste dans la voiture. */
-/* ⚠ CE BLOC SE RÉPÈTE 54 FOIS : chaque pixel de respiration y est multiplié
-   par cinquante-quatre, et c'est là que l'écran paraissait « trop espacé ».
-   On resserre ici, PAS sur la hauteur des boutons d'état. */
-.cl-point { padding: 7px 0; border-top: 1px solid var(--line); }
-.cl-point:first-child { border-top: 0; }
-.cl-point-haut { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.cl-point-t { flex: 1 1 260px; font-size: 13.5px; line-height: 1.45; }
-.cl-point.est-ok .cl-point-t { color: var(--muted); }
-.cl-point.est-nv .cl-point-t { color: var(--muted-2); }
+.cl-points { display: grid; gap: 12px; margin-top: 6px; }
+.cl-point { position: relative; background: var(--card); border: 1px solid var(--line);
+  border-radius: 16px; box-shadow: var(--shadow); overflow: hidden;
+  transition: border-color .2s, box-shadow .2s; }
+/* Le liseré de gauche dit l'état de loin, sans rien lire. */
+.cl-point::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 0;
+  background: var(--muted); transition: width .25s cubic-bezier(.2,.8,.2,1); }
+.cl-point.est-ok::before { width: 5px; background: var(--green); }
+.cl-point.est-anomalie::before { width: 5px; background: var(--red); }
+.cl-point.est-nv::before { width: 5px; background: var(--muted); }
+/* Le point que l'auto-avance vient de placer sous le pouce. */
+.cl-point.est-visee { border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent), var(--shadow); }
+.cl-point-haut { display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+  padding: 14px 16px 14px 20px; }
+.cl-point-t { flex: 1 1 220px; min-width: 0; }
+.cl-point-t b { display: block; font-size: 15px; font-weight: 700; line-height: 1.35; }
+.cl-point.est-ok .cl-point-t b { color: var(--muted); font-weight: 600; }
+.cl-point-bas { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 7px; }
 
-.cl-choix { display: inline-flex; gap: 3px; padding: 3px; border-radius: 11px;
-  background: var(--card-2); border: 1px solid var(--line); }
-/* 44 px de haut : la cible tactile recommandee, et celle qu'un doigt gante
-   atteint sans viser. En dessous on tape a cote et on corrige, 54 fois — or
-   c'est l'argument meme qui justifie des boutons plutot qu'une liste
-   deroulante, autant le respecter. Mesure a 40 px au premier essai. */
-.cl-b { min-width: 62px; min-height: 44px; padding: 0 12px; border: 0; border-radius: 9px;
-  background: none; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--muted);
-  cursor: pointer; transition: background .16s, color .16s, box-shadow .16s; }
-.cl-b:hover { background: var(--card); }
-.cl-b-ok.on { background: var(--green); color: #fff; }
-.cl-b-anomalie.on { background: var(--red); color: #fff; }
-.cl-b-nv.on { background: var(--muted); color: #fff; }
+.cl-choix { display: inline-flex; gap: 6px; padding: 4px; border-radius: 12px;
+  background: var(--card-2); }
+/* 46 px de haut : la cible d'un pouce ganté. En dessous on tape a cote et on
+   corrige, 54 fois — or c'est l'argument meme qui justifie des boutons plutot
+   qu'une liste deroulante, autant le respecter. */
+.cl-b { min-width: 86px; height: 46px; padding: 0 14px; border: 0; border-radius: 9px;
+  background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--muted);
+  cursor: pointer; transition: background .18s, color .18s, transform .18s, box-shadow .18s; }
+.cl-b:hover { background: var(--card); color: var(--text); }
+.cl-b.on { color: #fff; transform: translateY(-1px); }
+.cl-b-ok.on { background: var(--green); box-shadow: 0 6px 16px -6px var(--green); }
+.cl-b-anomalie.on { background: var(--red); box-shadow: 0 6px 16px -6px var(--red); }
+.cl-b-nv.on { background: var(--muted); box-shadow: 0 6px 16px -6px var(--muted); }
 
-.cl-point-bas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+.cl-plus { border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 12px;
+  font-weight: 600; color: var(--muted); padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  min-height: 34px; margin-left: auto; transition: background .16s, color .16s, border-color .16s; }
+.cl-plus:hover { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
+
+/* ---- Le tiroir : il ne s'ouvre que quand il sert ------------------------
+   ⚠ IL S'OUVRE TOUT SEUL sur « Anomalie » et « N.V. » : ce sont les deux
+   etats qui APPELLENT une explication, et avant il fallait un second geste
+   (« Note et photos ») pour la donner. Il se demande a la main sur un point
+   OK, parce qu'on garde parfois la preuve de ce qui est conforme. */
+.cl-detail { display: grid; grid-template-rows: 0fr;
+  transition: grid-template-rows .32s cubic-bezier(.2,.8,.2,1); }
+.cl-detail.est-ouvert { grid-template-rows: 1fr; }
+.cl-detail > div { overflow: hidden; }
+.cl-detail-c { padding: 14px 16px 16px 20px; border-top: 1px dashed var(--line); }
+.cl-lbl { margin: 0 0 6px; font-size: 11px; font-weight: 800; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--muted-2); }
+.cl-note, .cl-notes { width: 100%; font: inherit; font-size: 14px; line-height: 1.5;
+  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
+  color: var(--text); resize: vertical; }
+.cl-note:focus, .cl-notes:focus { outline: none; border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent); }
+
 /* ---- Les renvois vers l'atlas ----
-   ⚠ LE NUMÉRO SEUL, EN PASTILLE RONDE : « Fiche 02 » répété trois fois par
-   ligne mangeait la largeur sur 54 lignes, et le mot « Fiche » n'apprend rien
-   qu'on ne sache déjà — c'est un atlas de fiches. Le titre est en infobulle,
-   le clic ouvre la planche.
+   ⚠ LE NUMÉRO SEUL, EN PASTILLE : « Fiche 02 » répété trois fois par ligne
+   mangeait la largeur sur 54 lignes, et le mot « Fiche » n'apprend rien qu'on
+   ne sache déjà — c'est un atlas de fiches. Le titre est en infobulle, le
+   clic ouvre la planche.
    ⚠ Ce sont des BOUTONS depuis le 30/09/2026 : ils n'emmenent plus ailleurs,
    ils ouvrent la planche par-dessus le releve. Le lien vers l'ecran Formation
-   reste, au pied de cette fenetre, pour qui veut la pleine page. */
+   reste, au pied de cette fenetre, pour qui veut la pleine page.
+   ⚠ ET ILS SONT VISIBLES DES LE DEBUT, sans rien avoir coché : on ouvre la
+   fiche AVANT de trancher, pour savoir si ce qu'on voit en est une. */
 .cl-fiches { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .cl-fiche { display: inline-grid; place-items: center; min-width: 27px; height: 22px;
   padding: 0 6px; border-radius: 7px; text-decoration: none; cursor: pointer; font-family: inherit;
@@ -5565,21 +5666,10 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 .cl-fiche.est-absente { border-style: dashed; background: none; color: var(--muted-2); }
 .cl-a-note { font-size: 11px; font-weight: 700; color: var(--muted-2);
   padding: 2px 8px; border-radius: 999px; background: var(--card-2); }
-.cl-plus { border: 1px solid var(--line); background: var(--card); font: inherit; font-size: 12px;
-  font-weight: 600; color: var(--muted); padding: 6px 12px; border-radius: 999px; cursor: pointer;
-  min-height: 34px; transition: background .16s, color .16s, border-color .16s; }
-.cl-plus:hover { background: var(--accent-soft); color: var(--accent-ink); border-color: var(--accent); }
-
-.cl-detail { margin-top: 7px; padding: 10px 12px; border-radius: 11px; background: var(--card-2); }
-.cl-note, .cl-notes { width: 100%; font: inherit; font-size: 13px; line-height: 1.5;
-  padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card);
-  color: var(--text); resize: vertical; }
-.cl-note:focus, .cl-notes:focus { outline: none; border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
 
 /* ---- Les photos ---- */
-.cl-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.cl-vignette { position: relative; margin: 0; width: 92px; height: 92px; border-radius: 10px;
+.cl-photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.cl-vignette { position: relative; margin: 0; width: 84px; height: 84px; border-radius: 12px;
   overflow: hidden; background: var(--card); border: 1px solid var(--line); }
 .cl-vignette-img { width: 100%; height: 100%; display: grid; place-items: center;
   font-size: 10.5px; color: var(--muted-2); }
@@ -5590,19 +5680,48 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
   background: rgba(0,0,0,.55); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; }
 .cl-retirer:hover { background: var(--red); }
 /* `capture` ouvre l'appareil photo sur un telephone : la visite se fait dehors. */
-.cl-ajout { width: 92px; height: 92px; display: grid; place-items: center; cursor: pointer;
-  border: 1px dashed var(--line-strong); border-radius: 10px; font-size: 12px; font-weight: 600;
-  color: var(--muted); transition: border-color .16s, color .16s, background .16s; }
+.cl-ajout { width: 84px; height: 84px; display: grid; place-items: center; cursor: pointer;
+  border: 2px dashed var(--line-strong); border-radius: 12px; font-size: 26px; font-weight: 400;
+  color: var(--muted-2); transition: border-color .16s, color .16s, background .16s; }
 .cl-ajout:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-soft); }
 
 /* Les photos a rapporter, EN PIED de zone : on les lit en quittant la zone,
-   quand il est encore temps d'y retourner. */
-.cl-photos-zone { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px;
-  background: var(--accent-soft); font-size: 12.5px; line-height: 1.5; color: var(--accent-ink); }
-.cl-photos-zone em { display: block; font-style: normal; font-size: 10px; font-weight: 800;
-  text-transform: uppercase; letter-spacing: .08em; margin-bottom: 3px; opacity: .75; }
+   quand il est encore temps d'y retourner. En tete, on les aurait oubliees
+   huit points plus bas. */
+.cl-photos-zone { margin: 0; padding: 14px 18px; border-radius: 16px;
+  background: var(--accent-soft); border: 1px dashed color-mix(in srgb, var(--accent) 40%, transparent);
+  font-size: 14px; line-height: 1.5; color: var(--text); }
+.cl-photos-zone em { display: block; font-style: normal; font-size: 11px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .1em; margin-bottom: 4px; color: var(--accent-ink); }
 
-.cl-zone.est-notes { border-style: dashed; }
+/* ---- Les notes libres de la visite ---- */
+.cl-libres { margin-top: 12px; padding: 16px 18px; border: 1px dashed var(--line-strong);
+  border-radius: 16px; background: var(--card); }
+.cl-libres .cl-lbl { margin-bottom: 8px; }
+
+/* ---- La bande « zone terminee » ---- */
+.cl-fini { display: flex; align-items: center; gap: 14px; margin-top: 14px; padding: 16px 18px;
+  border-radius: 16px; background: var(--green-soft); border: 1px solid color-mix(in srgb, var(--green) 28%, transparent);
+  animation: cl-monte .4s cubic-bezier(.2,.8,.2,1); }
+@keyframes cl-monte { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+.cl-fini-rond { width: 40px; height: 40px; border-radius: 50%; background: var(--green); color: #fff;
+  display: grid; place-content: center; font-size: 20px; flex: none; }
+.cl-fini p { margin: 0; font-size: 14px; color: var(--green); }
+.cl-fini p b { display: block; font-size: 15px; color: color-mix(in srgb, var(--green) 80%, #000); }
+
+/* ---- La barre du bas, collante -------------------------------------------
+   ⚠ `sticky`, PAS `fixed` : l'espace BTP a un menu vertical a gauche, et une
+   barre fixee aux deux bords de la fenetre passerait dessous. Collee au bas
+   de la colonne de contenu, elle suit la largeur du contenu toute seule. */
+.cl-barre { position: sticky; bottom: 0; z-index: 5; margin-top: 16px;
+  padding: 10px 16px; border-radius: 16px 16px 0 0;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(12px); border: 1px solid var(--line); border-bottom: 0;
+  box-shadow: 0 -8px 30px -18px rgba(17,21,28,.5);
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.cl-barre-etat { flex: 1 1 200px; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.cl-barre-etat b { color: var(--text); }
+
 
 /* ---- La planche, ouverte par-dessus le releve ----
    ⚠ ON NE CHANGE PLUS D'ECRAN POUR REGARDER UNE FICHE : on la pose devant, on
@@ -5639,11 +5758,14 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 .cl-planche-img .empty { padding: 30px 10px; }
 
 @media (max-width: 720px) {
+  .cl-bandeau { padding: 16px; border-radius: 18px; }
+  .cl-bandeau h2 { font-size: 21px; }
+  .cl-anneau { width: 86px; height: 86px; }
+  .cl-date-champ { margin-left: 0; }
   .cl-point-haut { align-items: stretch; }
   .cl-choix { width: 100%; }
-  .cl-b { flex: 1 1 0; min-width: 0; }
-  .cl-tete { gap: 10px; }
-  .cl-date-champ { width: 100%; }
+  .cl-b { flex: 1 1 0; min-width: 0; padding: 0; }
+  .cl-plus { margin-left: 0; }
 }
 
 /* ------------------------------------------------- Formation BTP Expertise
@@ -6200,7 +6322,7 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
    Les sections faisaient 1400 px de large sur grand ecran : une ligne de
    texte qu'on lit d'un bord a l'autre de la fenetre se relit mal, et
    c'est la remarque « trop espace » deja faite sur la check-list. */
-.rp-corps { max-width: 1000px; margin: 0 auto; }
+.rp-corps { width: 100%; max-width: 1000px; margin: 0 auto; }
 .rp-intro { max-width: 720px; margin: 0 0 16px; color: var(--muted); font-size: 13px; }
 
 /* ---- le numero EST la pastille de couleur ----------------------------
@@ -6264,98 +6386,152 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
   color: var(--amber); font-size: 12px; font-weight: 600;
 }
 
-/* ---- le bandeau du rapport ------------------------------------------ */
-.rp-tete {
-  max-width: 1000px; margin: 0 auto 16px; padding: 15px 18px 13px;
-  border: 1px solid var(--line); border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--accent-soft), var(--card) 78%);
-}
-.rp-tete-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-.rp-tete h2 { font-size: 19px; }
-.rp-tete-lieu { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
-.rp-tete-lieu span { color: var(--line-strong); margin: 0 5px; }
-.rp-tete-c { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
-.rp-tete-c b { color: var(--text); font-size: 14px; }
-.rp-tete-c .est-terne, .rp-tete-c .est-terne b { color: var(--muted-2); }
-.rp-tete-b { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 13px; }
-.rp-retour {
-  border: 0; background: none; padding: 0; cursor: pointer; font: inherit;
-  color: var(--accent-ink); font-weight: 600; font-size: 12.5px;
-}
-.rp-retour::before { content: '\2190'; margin-right: 5px; }
-.rp-retour:hover { text-decoration: underline; }
+/* ---- le bandeau du rapport ------------------------------------------
+   ⚠ HABILLAGE REFAIT LE 08/12/2026, sur la meme maquette validee que la
+   check-list : meme degrade, memes halos a la derive, meme anneau. Les trois
+   marches sont celles de la fiche projet (`.fpb-apercu`, js/pages/deal.js) a
+   la valeur pres — deux en-tetes de la meme structure qui ne montent pas de
+   la meme encre se lisent comme deux applications. */
+.rp-tete { position: relative; overflow: clip; width: 100%; max-width: 1000px; margin: 0 auto 16px;
+  padding: 20px 24px; border-radius: 22px; color: #fff;
+  --rp-a: #004B62; --rp-b: #006B88; --rp-c: #0092B8; --rp-clair: #7FE0FF;
+  background: linear-gradient(135deg, var(--rp-a) 0%, var(--rp-b) 52%, var(--rp-c) 100%);
+  box-shadow: 0 2px 4px rgba(0,30,45,.1), 0 18px 44px -20px rgba(0,30,45,.55); }
+.rp-halo { position: absolute; border-radius: 50%; pointer-events: none; filter: blur(2px); }
+.rp-halo-1 { width: 320px; height: 320px; top: -140px; right: 8%;
+  background: radial-gradient(circle, rgba(0,187,246,.55), transparent 65%);
+  animation: cl-derive 16s ease-in-out infinite; }
+.rp-halo-2 { width: 260px; height: 260px; bottom: -150px; right: 28%;
+  background: radial-gradient(circle, rgba(247,147,30,.45), transparent 65%);
+  animation: cl-derive 22s ease-in-out infinite reverse; }
+.rp-tete-corps { position: relative; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }
+.rp-tete-t { flex: 1 1 240px; min-width: 0; }
+.rp-sur { margin: 0 0 4px; font-size: 11px; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: var(--rp-clair); }
+.rp-tete h2 { margin: 0; font-family: var(--font-display); font-size: 26px; font-weight: 700;
+  letter-spacing: -.02em; color: #fff; overflow-wrap: anywhere; line-height: 1.2; }
+.rp-tete-lieu { margin: 4px 0 0; color: rgba(255,255,255,.74); font-size: 14px; }
+.rp-tete-lieu span { color: rgba(255,255,255,.4); margin: 0 5px; }
+.rp-retour { display: inline-flex; align-items: center; gap: 6px; border: 0;
+  background: rgba(255,255,255,.14); color: #fff; border-radius: 999px; padding: 7px 14px;
+  font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; margin-bottom: 10px;
+  transition: background .18s, transform .18s; }
+.rp-retour::before { content: '\2190'; margin-right: 2px; }
+.rp-retour:hover { background: rgba(255,255,255,.26); transform: translateX(-2px); text-decoration: none; }
+/* L'anneau : combien des six sections tiennent. Il part de la valeur
+   precedente et monte — `apresRendu` pose la cible apres le rendu, une
+   transition CSS ne s'anime pas sur un element qui vient de naitre. */
+.rp-anneau { position: relative; width: 104px; height: 104px; flex: none; }
+.rp-anneau svg { transform: rotate(-90deg); display: block; }
+.rp-anneau circle { fill: none; stroke-width: 9; stroke-linecap: round; }
+.rp-anneau .piste { stroke: rgba(255,255,255,.2); }
+.rp-anneau .trait { stroke: var(--rp-clair); transition: stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1); }
+.rp-anneau b { position: absolute; inset: 0; display: grid; place-content: center;
+  font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.03em; }
+.rp-anneau b span { display: block; font-size: 10px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; color: rgba(255,255,255,.66); text-align: center; }
+.rp-tete-c { position: relative; display: flex; flex-wrap: wrap; align-items: center;
+  gap: 8px; margin-top: 16px; }
+.rp-cpt { display: inline-flex; align-items: baseline; gap: 7px; background: rgba(255,255,255,.12);
+  border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 7px 14px;
+  font: inherit; font-size: 13px; font-weight: 600; color: rgba(255,255,255,.85);
+  transition: background .2s, transform .2s; }
+.rp-cpt b { font-family: var(--font-display); font-size: 16px; font-weight: 700; color: #fff; }
+.rp-cpt.est-terne, .rp-cpt.est-terne b { color: rgba(255,255,255,.6); }
+button.rp-cpt { cursor: pointer; }
+button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-1px); }
+.rp-etat { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.92);
+  color: var(--rp-a); }
+.rp-etat-finalise { background: #fff; color: var(--green); }
 
-/* ---- la frise des six sections --------------------------------------
-   ⚠ ELLE N'EST PAS DECORATIVE : un rapport se remet quand ses six
-   sections tiennent, et l'ecran doit dire laquelle manque sans qu'on
-   ait a tout relire. Chaque etape mene a sa section. */
-.rp-frise {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  margin: 14px -4px -3px; padding-top: 12px; border-top: 1px solid var(--line);
-}
-.rp-etape {
-  display: inline-flex; align-items: center; gap: 7px; cursor: pointer;
-  border: 1px solid var(--line); background: var(--card); border-radius: 999px;
-  padding: 4px 11px 4px 5px; font: inherit; font-size: 11.5px; color: var(--muted);
-  transition: border-color .12s, color .12s, background .12s;
-}
-.rp-etape:hover { border-color: var(--line-strong); color: var(--text); }
-.rp-etape-n {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 19px; height: 19px; border-radius: 50%; flex: none;
-  background: var(--muted-soft); color: var(--muted-2); font-weight: 700; font-size: 10.5px;
-}
-.rp-etape.est-faite { border-color: color-mix(in srgb, var(--green) 32%, transparent);
-  background: var(--green-soft); color: var(--green); font-weight: 600; }
-.rp-etape.est-faite .rp-etape-n { background: var(--green); color: #fff; }
-/* Le libelle s'efface sous 760 px : six intitules entiers font quatre
-   lignes de pastilles et repoussent le rapport sous la ligne de flottaison. */
-.rp-etape-t { white-space: nowrap; }
-.rp-frise-compte {
-  margin-left: auto; font-size: 11.5px; font-weight: 700; color: var(--muted-2);
-  font-variant-numeric: tabular-nums;
-}
+/* ---- le rail des six sections ---------------------------------------
+   ⚠ IL N'EST PAS DECORATIF : un rapport se remet quand ses six sections
+   tiennent, et l'ecran doit dire laquelle manque sans qu'on ait a tout
+   relire. Chaque entree mene a sa section.
+   ⚠ UNE COLONNE, PLUS UNE FRISE (08/12/2026) : la frise se lisait d'un coup
+   mais ne disait QUE fait / pas fait. Les anneaux disent « trois desordres
+   sur quatre », ce qui est l'etat reel d'un rapport en cours. */
+.rp-plan { display: grid; grid-template-columns: 268px minmax(0, 1fr); gap: 18px;
+  align-items: start; }
+.rp-rail { position: sticky; top: calc(var(--h-topnav, 116px) + 12px);
+  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 14px; box-shadow: var(--shadow); }
+.rp-rail h3 { margin: 0 0 10px; font-size: 11px; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--muted-2); font-weight: 800; }
+.rp-etape { display: flex; align-items: center; gap: 11px; width: 100%; border: 0;
+  background: none; border-radius: 11px; padding: 9px 10px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--text); margin-bottom: 2px; transition: background .18s, color .18s; }
+.rp-etape:hover { background: var(--bg); }
+.rp-etape.on { background: var(--accent-soft); color: var(--accent-ink); }
+.rp-etape-n { position: relative; width: 26px; height: 26px; flex: none; }
+.rp-etape-n svg { transform: rotate(-90deg); display: block; }
+.rp-etape-n circle { fill: none; stroke-width: 3.5; }
+.rp-etape-n .piste { stroke: var(--line); }
+.rp-etape-n .trait { stroke: var(--accent); stroke-linecap: round;
+  transition: stroke-dashoffset .5s cubic-bezier(.2,.8,.2,1); }
+.rp-etape-n em { position: absolute; inset: 0; display: grid; place-content: center;
+  font-style: normal; font-size: 11px; font-weight: 800; color: var(--accent-ink); }
+.rp-etape.est-faite .rp-etape-n .trait { stroke: var(--green); }
+.rp-etape.est-faite .rp-etape-n em { color: var(--green); }
+.rp-etape-t { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+/* Ce qu'il reste a faire, en chiffre : c'est la question qu'on se pose avant
+   de remettre le document, et elle ne se lit pas dans six pastilles. */
+.rp-reste { margin-top: 10px; padding: 10px 12px; border-radius: 11px;
+  background: var(--amber-soft); border: 1px solid color-mix(in srgb, var(--amber) 30%, transparent);
+  font-size: 13px; color: var(--amber); font-weight: 600; }
+.rp-reste b { display: block; font-family: var(--font-display); font-size: 20px; font-weight: 700;
+  letter-spacing: -.02em; }
+.rp-reste.est-complet { background: var(--green-soft); color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 30%, transparent); }
+.rp-rail .btn { width: 100%; justify-content: center; margin-top: 10px; }
 
 /* ---- une section ---------------------------------------------------- */
-.rp-sec {
-  border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
-  padding: 15px 18px 17px; margin-bottom: 12px; scroll-margin-top: 14px;
-}
-.rp-sec-h { display: flex; align-items: flex-start; gap: 11px; margin-bottom: 13px; }
-.rp-sec-n {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 27px; height: 27px; border-radius: 8px; flex: none;
-  background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: 13.5px;
-}
+.rp-sec { border: 1px solid var(--line); border-radius: var(--radius); background: var(--card);
+  padding: 18px 20px; margin-bottom: 14px; box-shadow: var(--shadow);
+  scroll-margin-top: calc(var(--h-topnav, 116px) + 14px);
+  transition: border-color .25s, box-shadow .25s; }
+/* La section vers laquelle le rail vient de mener s'allume une seconde : sans
+   cela, un defilement de huit cents pixels ne dit pas ou l'on a atterri. */
+.rp-sec.est-visee { border-color: var(--accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent), var(--shadow); }
+.rp-sec-h { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+.rp-sec-n { display: inline-flex; align-items: center; justify-content: center;
+  width: 30px; height: 30px; border-radius: 50%; flex: none;
+  background: var(--accent-soft); color: var(--accent-ink);
+  font-family: var(--font-display); font-weight: 800; font-size: 14px; }
 /* ⚠ LE h3 DU CRM EST UN INTERTITRE DE TABLEAU (11 px, gris, MAJUSCULES) :
    il faut le neutraliser sur un titre de section, piege deja rencontre
    sur les fiches de poste. */
-.rp-sec-h h3 {
-  font-size: 15px; margin: 2px 0 0; text-transform: none; letter-spacing: -.01em;
-  color: var(--text); font-weight: 700;
-}
-.rp-sec-h p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; max-width: 640px; }
+.rp-sec-h h3 { font-size: 17px; margin: 0; text-transform: none; letter-spacing: -.02em;
+  color: var(--text); font-weight: 800; }
+.rp-sec-etiq { margin-left: auto; flex: none; font-size: 11.5px; font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase; padding: 4px 10px; border-radius: 999px;
+  background: var(--amber-soft); color: var(--amber); }
+.rp-sec-etiq.est-faite { background: var(--green-soft); color: var(--green); }
+.rp-sec-aide { margin: 0 0 14px 42px; color: var(--muted); font-size: 13.5px; max-width: 640px; }
 
 /* ---- les champs ----------------------------------------------------- */
-.rp-grille { display: grid; gap: 11px; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
+.rp-grille { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); }
 .rp-champ.est-large { grid-column: 1 / -1; }
 .rp-champ, .rp-bloc { display: block; }
 .rp-champ > span, .rp-bloc > span {
-  display: flex; align-items: center; gap: 8px; margin-bottom: 4px;
-  font-size: 10.5px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .07em; color: var(--muted-2);
+  display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
+  font-size: 11px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .1em; color: var(--muted-2);
 }
 .rp-champ > span em, .rp-bloc > span em {
   font-style: normal; text-transform: none; letter-spacing: 0;
   font-weight: 600; color: var(--amber);
 }
 .rp-champ input, .rp-champ select, .rp-bloc textarea {
-  width: 100%; padding: 8px 10px; border: 1px solid var(--line-strong);
-  border-radius: 9px; font: inherit; font-size: 13.5px; background: #fff; color: var(--text);
+  width: 100%; padding: 10px 12px; border: 1px solid var(--line);
+  border-radius: 10px; font: inherit; font-size: 14.5px; background: #fff; color: var(--text);
+  transition: border-color .18s, box-shadow .18s;
 }
 .rp-champ input:focus, .rp-champ select:focus, .rp-bloc textarea:focus {
   outline: none; border-color: var(--accent);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 14%, transparent);
 }
 .rp-champ input[readonly] { background: var(--card-2); color: var(--muted); }
 .rp-bloc { margin-bottom: 12px; }
@@ -6375,23 +6551,32 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 .rp-lien:disabled { color: var(--muted-2); cursor: default; text-decoration: none; }
 .rp-lien.est-danger { color: var(--red); }
 
-/* ---- le tableau des desordres --------------------------------------- */
-.rp-ds { display: grid; gap: 8px; }
-.rp-d {
-  border: 1px solid var(--line); border-radius: 11px; background: var(--card);
-  overflow: hidden; transition: border-color .12s;
-}
+/* ---- les desordres ---------------------------------------------------
+   ⚠ DES CARTES QUI SE DEPLIENT, PLUS UN TABLEAU (08/12/2026) : chaque
+   desordre porte a gauche la barre de sa priorite — on voit les rouges sans
+   rien lire —, et son detail s'ouvre sous lui au lieu d'ouvrir un panneau. */
+.rp-ds { display: grid; gap: 10px; }
+.rp-d { position: relative; border: 1px solid var(--line); border-radius: 13px;
+  background: var(--card); overflow: hidden; transition: border-color .2s; }
+.rp-d::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px;
+  background: var(--line-strong); }
+.rp-d.est-haute::before { background: var(--red); }
+.rp-d.est-moyenne::before { background: var(--amber); }
+.rp-d.est-basse::before { background: var(--green); }
 .rp-d:hover { border-color: var(--line-strong); }
 .rp-d.est-ouverte { border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
 /* ⚠ UN DESORDRE ECARTE RESTE LISIBLE : il est pali, jamais masque — on
    doit pouvoir le remettre, et voir qu'on l'a mis de cote. */
 .rp-d.est-ecartee { background: var(--card-2); }
+.rp-d.est-ecartee::before { background: var(--muted-soft); }
 .rp-d.est-ecartee .rp-d-corps { opacity: .55; }
 .rp-d.est-ecartee .rp-d-hors { opacity: 1; }
-.rp-d-l { display: flex; align-items: flex-start; gap: 11px; padding: 11px 13px; }
+.rp-d-l { display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 18px;
+  width: 100%; border: 0; background: none; font: inherit; color: inherit; text-align: left;
+  cursor: pointer; }
 .rp-d-corps { flex: 1; min-width: 0; }
 .rp-d-t { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 9px; }
-.rp-d-t b { font-size: 13.5px; }
+.rp-d-t b { font-size: 14.5px; }
 .rp-d-piece {
   font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
   color: var(--muted-2);
@@ -6407,7 +6592,7 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
   font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
   background: var(--muted-soft); color: var(--muted); padding: 1px 6px; border-radius: 999px;
 }
-.rp-d-constat { margin: 4px 0 0; font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.rp-d-constat { margin: 4px 0 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
 .rp-d-constat em { color: var(--muted-2); }
 .rp-d-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; margin-top: 8px; }
 .rp-d-fiches { display: inline-flex; gap: 4px; }
@@ -6415,14 +6600,11 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 .rp-d-ph { color: var(--muted); }
 .rp-d-ph em { font-style: normal; color: var(--muted-2); }
 .rp-d-ok { color: var(--green); }
-.rp-d-manque { color: var(--amber); }
-.rp-d-b {
-  flex: none; border: 1px solid var(--line-strong); background: #fff; cursor: pointer;
-  font: inherit; font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 8px;
-  color: var(--text);
-}
-.rp-d-b:hover { background: var(--card-2); }
-.rp-d-detail { padding: 0 13px 13px 54px; border-top: 1px dashed var(--line); padding-top: 13px; }
+.rp-d-manque { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  padding: 3px 9px; border-radius: 999px; background: var(--amber-soft); color: var(--amber); }
+.rp-d-fl { flex: none; color: var(--muted-2); font-size: 18px; transition: transform .25s; }
+.rp-d.est-ouverte .rp-d-fl { transform: rotate(90deg); }
+.rp-d-detail { padding: 14px 14px 14px 18px; border-top: 1px dashed var(--line); }
 .rp-d-source { display: block; margin-top: 5px; font-style: normal; font-size: 11.5px; color: var(--muted-2); }
 .rp-d-actions { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 11px; }
 .rp-d-photos { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 12px; }
@@ -6435,6 +6617,44 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 }
 .rp-vign img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rp-vign-ko { font-size: 11px; color: var(--red); font-weight: 600; }
+
+/* La priorite se pose en TROIS BOUTONS, plus dans une liste deroulante : c'est
+   le meme geste que les trois etats de la check-list, et on la change en
+   relisant le rapport, pas en remplissant un formulaire.
+   ⚠ RECLIQUER CELLE QUI EST POSEE REND LA MAIN A LA FICHE : c'est ce que
+   faisait l'option vide de la liste (« celle de la fiche »), et ce chemin ne
+   devait pas disparaitre avec elle. */
+.rp-prios { display: inline-flex; gap: 4px; background: var(--card-2); border-radius: 10px;
+  padding: 4px; }
+.rp-prios button { border: 0; background: none; border-radius: 7px; padding: 7px 12px;
+  font: inherit; font-size: 12.5px; font-weight: 700; color: var(--muted); cursor: pointer;
+  transition: background .16s, color .16s; }
+.rp-prios button:hover { background: var(--card); color: var(--text); }
+.rp-prios button[aria-pressed="true"] { color: #fff; }
+.rp-prios .est-haute[aria-pressed="true"] { background: var(--red); }
+.rp-prios .est-moyenne[aria-pressed="true"] { background: var(--amber); }
+.rp-prios .est-basse[aria-pressed="true"] { background: var(--green); }
+.rp-prio-source { margin-left: 10px; font-size: 11.5px; color: var(--muted-2); font-weight: 600; }
+
+/* ---- la barre du bas, collante ---------------------------------------
+   ⚠ `sticky`, PAS `fixed` : l'espace BTP a un menu vertical a gauche, et une
+   barre fixee aux deux bords de la fenetre passerait dessous. */
+.rp-barre { position: sticky; bottom: 0; z-index: 5; margin-top: 16px;
+  padding: 10px 16px; border-radius: 16px 16px 0 0;
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(12px); border: 1px solid var(--line); border-bottom: 0;
+  box-shadow: 0 -8px 30px -18px rgba(17,21,28,.5);
+  display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.rp-barre-etat { flex: 1 1 200px; font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.rp-barre-etat b { color: var(--text); }
+
+@media (max-width: 1100px) {
+  .rp-plan { grid-template-columns: minmax(0, 1fr); }
+  .rp-rail { position: static; }
+  /* ⚠ `.rp-etapes`, PAS `.rp-rail > div` : la boite « reste a faire » est
+     elle aussi un div du rail, et la grille la coupait en deux colonnes. */
+  .rp-etapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2px; }
+}
 
 /* ---- les preconisations, par priorite ------------------------------- */
 .rp-groupe { border: 1px solid var(--line); border-radius: 11px; overflow: hidden; margin-bottom: 11px; }
@@ -6622,14 +6842,14 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
    PDF remis au client. Vu sur la feuille, jamais a l'ecran. */
 @media screen and (max-width: 760px) {
   .rp-liste { grid-template-columns: 1fr; }
-  .rp-tete, .rp-sec { padding-left: 13px; padding-right: 13px; }
-  /* Six intitules entiers faisaient quatre lignes de pastilles et
-     repoussaient le rapport sous la ligne de flottaison. */
-  .rp-etape-t { display: none; }
-  .rp-etape { padding: 4px 5px; }
-  .rp-d-l { flex-wrap: wrap; }
-  .rp-d-b { width: 100%; }
-  .rp-d-detail { padding-left: 13px; }
+  .rp-tete, .rp-sec { padding-left: 14px; padding-right: 14px; }
+  /* ⚠ LE LIBELLE DES SECTIONS RESTE (08/12/2026). Il disparaissait quand les
+     six sections etaient une frise de pastilles en travers de l'ecran ; dans
+     une colonne, un anneau sans son intitule ne designe plus rien. */
+  .rp-sec-aide { margin-left: 0; }
+  .rp-d-detail { padding-left: 14px; }
+  .rp-prios { width: 100%; }
+  .rp-prios button { flex: 1; padding: 9px 4px; }
   .rp-doc { padding: 18px 16px 22px; }
   .rp-doc-tete { flex-direction: column; gap: 8px; }
   .rp-doc-date { text-align: left; }

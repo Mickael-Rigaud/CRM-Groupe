@@ -200,55 +200,128 @@ const SECTIONS = [
     fait: (c) => !!(String(c.rap.conclusions || '').trim() && c.rap.date_signature) },
 ];
 
-function frise(ctx) {
-  const faits = SECTIONS.filter(s => s.fait(ctx)).length;
-  return `
-    <div class="rp-frise">
-      ${SECTIONS.map((s, i) => `
-        <button type="button" class="rp-etape ${s.fait(ctx) ? 'est-faite' : ''}"
-                data-aller="rp-s-${s.cle}">
-          <span class="rp-etape-n">${i + 1}</span>
-          <span class="rp-etape-t">${esc(s.titre)}</span>
-        </button>`).join('')}
-      <span class="rp-frise-compte">${faits}/6</span>
-    </div>`;
+// Ce qu'une section a d'ECRIT, en part : « trois desordres sur quatre » est
+// l'etat reel d'un rapport en cours, la que « pas faite » ne disait rien.
+function partSection(s, ctx) {
+  const retenus = ctx.d.filter(x => x.retenu);
+  if (s.cle === 'desordres') {
+    if (!retenus.length) return 1;
+    return retenus.filter(x => x.constat.trim() && x.priorite).length / retenus.length;
+  }
+  if (s.cle === 'precos') {
+    if (!retenus.length) return 1;
+    return retenus.filter(x => x.preconisation.trim()).length / retenus.length;
+  }
+  return s.fait(ctx) ? 1 : 0;
 }
+
+// ⚠ UNE COLONNE, PLUS UNE FRISE (08/12/2026, sur maquette validee). La frise
+// se lisait d'un coup mais ne disait QUE fait / pas fait, et ses six intitules
+// disparaissaient sous 760 px. Chaque entree porte desormais un anneau qui
+// montre ou en est sa section, et mene a elle.
+const CIRC_MINI = 2 * Math.PI * 11;
+function rail(ctx) {
+  const e = etatRapport(ctx.rel.id);
+  const reste = e.sansPriorite + e.sansPreconisation
+    + SECTIONS.filter(s => !s.fait(ctx)).length;
+  const fini = ctx.rap.statut === 'finalise';
+  return `
+    <nav class="rp-rail">
+      <h3>Les six sections</h3>
+      <div class="rp-etapes">
+        ${SECTIONS.map((s, i) => {
+          const part = partSection(s, ctx);
+          return `
+          <button type="button" class="rp-etape ${part === 1 ? 'est-faite' : ''}"
+                  data-aller="rp-s-${s.cle}">
+            <span class="rp-etape-n">
+              <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true">
+                <circle class="piste" cx="13" cy="13" r="11"></circle>
+                <circle class="trait" cx="13" cy="13" r="11"
+                  style="stroke-dasharray:${CIRC_MINI};stroke-dashoffset:${CIRC_MINI * (1 - part)}"></circle>
+              </svg><em>${part === 1 ? '\u2713' : i + 1}</em></span>
+            <span class="rp-etape-t">${esc(s.titre)}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      <div class="rp-reste ${reste ? '' : 'est-complet'}">
+        <b>${reste}</b> ${reste
+          ? `élément${reste > 1 ? 's' : ''} à compléter avant de remettre le rapport`
+          : 'élément manquant : le rapport peut être remis'}
+      </div>
+      <button type="button" class="btn ${fini ? 'ghost' : 'green'}" data-statut>${fini
+        ? 'Repasser en brouillon' : 'Marquer comme finalisé'}</button>
+    </nav>`;
+}
+
+// ⚠ LE BANDEAU PORTE CE QU'ON VIENT CHERCHER EN ROUVRANT UN RAPPORT : de qui
+// il est, de quelle visite, et combien de ses six sections tiennent. Le
+// degrade et les deux halos sont ceux de la fiche projet et de la check-list
+// (`.fpb-apercu`, js/pages/deal.js) : deux en-tetes de la meme structure qui
+// ne montent pas de la meme encre se lisent comme deux applications.
+const CIRC_ANNEAU = 2 * Math.PI * 45;
+const offsetAnneau = (part) => CIRC_ANNEAU * (1 - Math.min(1, Math.max(0, part)));
 
 function bandeau(rel, rap, ctx) {
   const e = etatRapport(rel.id);
+  const faites = SECTIONS.filter(s => partSection(s, ctx) === 1).length;
+  const part = faites / SECTIONS.length;
   return `
-    <div class="rp-tete">
-      <div class="rp-tete-h">
-        <button type="button" class="rp-retour" data-liste>Toutes les visites</button>
-        <span class="rp-etat rp-etat-${rap.statut}">${rap.statut === 'finalise' ? 'Finalisé' : 'Brouillon'}</span>
+    <div class="rp-tete" data-rapport="${esc(rap.id)}">
+      <span class="rp-halo rp-halo-1"></span><span class="rp-halo rp-halo-2"></span>
+      <div class="rp-tete-corps">
+        <div class="rp-tete-t">
+          <button type="button" class="rp-retour" data-liste>Toutes les visites</button>
+          <p class="rp-sur">Rapport de visite · ${rap.statut === 'finalise' ? 'finalisé' : 'brouillon'}</p>
+          <h2>${esc(ctx.t.maitreOuvrage || 'Rapport de visite')}</h2>
+          <p class="rp-tete-lieu">${esc(ctx.t.bien || 'Adresse non renseignée')}
+            <span>·</span> visite du ${esc(jour(rel.date_visite))}</p>
+        </div>
+        <div class="rp-anneau">
+          <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true">
+            <circle class="piste" cx="52" cy="52" r="45"></circle>
+            <circle class="trait" cx="52" cy="52" r="45" data-anneau="${offsetAnneau(part)}"
+              data-part="${part}"
+              style="stroke-dasharray:${CIRC_ANNEAU};stroke-dashoffset:${offsetAnneau(partVue)}"></circle>
+          </svg>
+          <b>${faites}/${SECTIONS.length}<span>sections</span></b>
+        </div>
       </div>
-      <h2>${esc(ctx.t.maitreOuvrage || 'Rapport de visite')}</h2>
-      <p class="rp-tete-lieu">${esc(ctx.t.bien || 'Adresse non renseignée')}
-        <span>·</span> visite du ${esc(jour(rel.date_visite))}</p>
+      <!-- ⚠ PLUS DE BOUTON « Aperçu » ICI : il n'est pas supprimé, il est
+           descendu dans la barre basse, qui reste sous l'oeil pendant toute
+           la relecture. Dans cette rangée de compteurs il prenait la forme
+           d'un compteur, et portait une pastille vide pour s'en distinguer. -->
       <div class="rp-tete-c">
-        <span><b>${e.desordres}</b> désordre${e.desordres > 1 ? 's' : ''} retenu${e.desordres > 1 ? 's' : ''}</span>
-        ${e.ecartes ? `<span class="est-terne"><b>${e.ecartes}</b> écarté${e.ecartes > 1 ? 's' : ''}</span>` : ''}
-        <span><b>${e.photos}</b> photo${e.photos > 1 ? 's' : ''}</span>
+        <span class="rp-cpt"><b>${e.desordres}</b> désordre${e.desordres > 1 ? 's' : ''} retenu${e.desordres > 1 ? 's' : ''}</span>
+        ${e.ecartes ? `<span class="rp-cpt est-terne"><b>${e.ecartes}</b> écarté${e.ecartes > 1 ? 's' : ''}</span>` : ''}
+        <span class="rp-cpt"><b>${e.photos}</b> photo${e.photos > 1 ? 's' : ''}</span>
+        ${rap.statut === 'finalise' ? '<span class="rp-etat rp-etat-finalise">Finalisé</span>' : ''}
       </div>
-      <div class="rp-tete-b">
-        <button type="button" class="btn primary" data-apercu>Aperçu du document</button>
-        <a class="btn ghost" href="#/btp/expertise-checklist?visite=${esc(rel.id)}">Ouvrir la check-list</a>
-        <button type="button" class="btn ghost" data-statut>${rap.statut === 'finalise'
-          ? 'Repasser en brouillon' : 'Marquer comme finalisé'}</button>
-      </div>
-      ${frise(ctx)}
     </div>`;
 }
 
-// Une section du rapport : son numéro, son titre, son corps.
-const section = (i, cle, titre, aide, corps) => `
+// La part d'anneau deja peinte : il repart de la, et non de zero, a chaque
+// redessin. Hors de `etat` : elle ne decrit pas le rapport, seulement ce que
+// l'ecran montrait il y a un instant.
+let partVue = 0;
+
+// Une section du rapport : son numéro, son titre, son corps, et l'etiquette
+// qui dit si elle tient. ⚠ L'ETIQUETTE SE LIT SUR LA SECTION ELLE-MEME, pas
+// seulement dans le rail : on relit un rapport section par section, et savoir
+// « il manque quelque chose ici » au moment ou on y est evite de remonter.
+const section = (i, cle, titre, aide, corps, ctx) => {
+  const faite = ctx ? partSection(SECTIONS[i - 1], ctx) === 1 : false;
+  return `
   <section class="rp-sec" id="rp-s-${cle}">
     <div class="rp-sec-h">
       <span class="rp-sec-n">${i}</span>
-      <div><h3>${esc(titre)}</h3>${aide ? `<p>${esc(aide)}</p>` : ''}</div>
+      <h3>${esc(titre)}</h3>
+      <span class="rp-sec-etiq ${faite ? 'est-faite' : ''}">${faite ? 'complète' : 'à compléter'}</span>
     </div>
+    ${aide ? `<p class="rp-sec-aide">${esc(aide)}</p>` : ''}
     ${corps}
   </section>`;
+};
 
 // 1. Les informations. ⚠ TOUT Y EST DÉJÀ REMPLI : les champs portent la valeur
 // déduite en filigrane, et taper dedans ne fait que corriger. Vider reprend la
@@ -276,7 +349,7 @@ function secInfos(ctx) {
       </label>
       ${l('meteo', 'Conditions météo', ctx.rap.meteo, 'Ex. : temps sec, 14 °C, après trois jours de pluie')}
     </div>
-    ${bien ? `<p class="rp-note">Le bien : ${esc(bien)}.</p>` : ''}`);
+    ${bien ? `<p class="rp-note">Le bien : ${esc(bien)}.</p>` : ''}`, ctx);
 }
 
 // 2. Objet et limites.
@@ -300,7 +373,7 @@ function secObjet(ctx) {
     </label>
     ${nv && !String(ctx.rap.limites || '').trim()
       ? `<p class="rp-avert">Le relevé compte des points non vérifiés qui ne figurent pas encore
-           dans les limites.</p>` : ''}`);
+           dans les limites.</p>` : ''}`, ctx);
 }
 
 // 3. Le tableau des désordres. Une ligne par pathologie, dans l'ordre de la
@@ -310,9 +383,15 @@ function ligneDesordre(d) {
   const fiches = d.candidates.length
     ? d.candidates.map(n => boutonFiche(n)).join('')
     : '<span class="muted small">—</span>';
+  // ⚠ TOUTE LA LIGNE OUVRE LE DETAIL, plus un bouton « Compléter » a viser au
+  // bout : on relit un rapport en ouvrant ses desordres l'un apres l'autre, et
+  // la cible etait large de quatre-vingts pixels. La barre de couleur a gauche
+  // dit la priorite sans rien lire.
   return `
-    <div class="rp-d ${d.retenu ? '' : 'est-ecartee'} ${ouvert ? 'est-ouverte' : ''}" data-cle="${esc(d.cle)}">
-      <div class="rp-d-l">
+    <div class="rp-d ${d.retenu ? '' : 'est-ecartee'} ${ouvert ? 'est-ouverte' : ''} ${d.priorite ? 'est-' + d.priorite : ''}"
+         data-cle="${esc(d.cle)}">
+      <div class="rp-d-l" role="button" tabindex="0"
+           data-deplier="${esc(d.cle)}" aria-expanded="${ouvert}">
         ${jeton(d.numero, d.code)}
         <div class="rp-d-corps">
           <div class="rp-d-t">
@@ -334,7 +413,7 @@ function ligneDesordre(d) {
               : '<span class="rp-d-manque">préconisation à écrire</span>'}
           </div>
         </div>
-        <button type="button" class="rp-d-b" data-deplier="${esc(d.cle)}">${ouvert ? 'Fermer' : 'Compléter'}</button>
+        <span class="rp-d-fl" aria-hidden="true">\u203a</span>
       </div>
       ${ouvert ? detailDesordre(d) : ''}
     </div>`;
@@ -364,15 +443,26 @@ function detailDesordre(d) {
       </label>
       <div class="rp-grille">
         ${choixFiche}
-        <label class="rp-champ">
-          <span>Priorité${d.prioriteForcee ? '' : d.code ? ' <em>selon la fiche</em>' : ''}</span>
-          <select data-priorite>
-            <option value=""${d.ligne?.priorite ? '' : ' selected'}>${d.code
-              ? esc('Celle de la fiche : ' + PRIORITES[d.priorite].mot) : '— à définir'}</option>
-            ${ORDRE_PRIORITES.map(k => `<option value="${k}"${d.ligne?.priorite === k ? ' selected' : ''}
-              >${esc(PRIORITES[k].mot)} — ${esc(PRIORITES[k].faire)}</option>`).join('')}
-          </select>
-        </label>
+      </div>
+      <!-- ⚠ LA PRIORITE SE POSE EN TROIS BOUTONS, plus dans une liste
+           deroulante (08/12/2026) : c'est le meme geste que les trois etats de
+           la check-list, et on la change en RELISANT le rapport.
+           ⚠ RECLIQUER CELLE QUI EST POSEE REND LA MAIN A LA FICHE. L'option
+           vide de la liste (« celle de la fiche : urgent ») faisait ce
+           chemin-la, et il ne devait pas disparaitre avec elle : une priorite
+           deduite de l'atlas vaut mieux qu'une priorite posee a la main et
+           oubliee. -->
+      <div class="rp-bloc">
+        <span>Priorité${d.prioriteForcee ? '' : d.code ? ' <em>selon la fiche</em>' : ''}</span>
+        <div class="rp-prios" role="group" aria-label="Priorité">
+          ${ORDRE_PRIORITES.map(k => `
+            <button type="button" class="est-${k}" data-priorite="${k}"
+              aria-pressed="${d.priorite === k}"
+              title="${esc(PRIORITES[k].faire)}">${esc(PRIORITES[k].mot)}</button>`).join('')}
+        </div>
+        ${d.prioriteForcee && d.code
+          ? '<span class="rp-prio-source">Posée à la main : recliquez-la pour revenir à celle de la fiche.</span>'
+          : ''}
       </div>
       <label class="rp-bloc">
         <span>Préconisation</span>
@@ -404,7 +494,7 @@ function secDesordres(ctx) {
   return section(3, 'desordres', 'Désordres constatés',
     `${retenus} retenu${retenus > 1 ? 's' : ''} pour le document, dans l'ordre de la visite.`,
     corps + `<div class="form-actions">
-      <button type="button" class="btn ghost" data-ajouter>Ajouter un désordre</button></div>`);
+      <button type="button" class="btn ghost" data-ajouter>Ajouter un désordre</button></div>`, ctx);
 }
 
 // 4. Les hypothèses.
@@ -413,14 +503,14 @@ const secHypotheses = (ctx) => section(4, 'hypotheses', 'Hypothèses sur les cau
   <label class="rp-bloc">
     <textarea data-champ="hypotheses" rows="6"
       placeholder="Ex. : la fissuration en pied de façade sud est compatible avec un retrait-gonflement des argiles, aggravé par…">${esc(ctx.rap.hypotheses || '')}</textarea>
-  </label>`);
+  </label>`, ctx);
 
 // 5. Les préconisations, regroupées par priorité — les rouges d'abord.
 function secPrecos(ctx) {
   const groupes = parPriorite(ctx.d).filter(g => g.lignes.length);
   if (!groupes.length) {
     return section(5, 'precos', 'Préconisations',
-      'Par ordre de priorité.', '<div class="empty">Aucun désordre retenu : rien à préconiser.</div>');
+      'Par ordre de priorité.', '<div class="empty">Aucun désordre retenu : rien à préconiser.</div>', ctx);
   }
   return section(5, 'precos', 'Préconisations',
     'Par ordre de priorité, les plus graves d’abord. Écrivez ici ou depuis chaque désordre.',
@@ -438,7 +528,7 @@ function secPrecos(ctx) {
             <textarea data-preco-groupe rows="2"
               placeholder="Ce qu'il faut faire">${esc(d.preconisation)}</textarea>
           </div>`).join('')}
-      </div>`).join(''));
+      </div>`).join(''), ctx);
 }
 
 // 6. Conclusions et signature.
@@ -463,7 +553,31 @@ const secConclusions = (ctx) => section(6, 'conclusions', 'Conclusions et signat
       <input type="text" value="${esc(ctx.t.intervenant || '')}" readonly
              title="L'intervenant se corrige dans la section 1">
     </label>
-  </div>`);
+  </div>`, ctx);
+
+// ⚠ LA BARRE RESTE SOUS L'OEIL (`sticky`, voir css/app.css) : on relit un
+// rapport en defilant, et les deux gestes qui suivent - revoir le document,
+// retourner au releve - n'ont pas a se chercher en haut de page.
+function barreBasse(rel, rap) {
+  return `
+    <div class="rp-barre">
+      <span class="rp-barre-etat">${rap.statut === 'finalise'
+        ? 'Rapport <b>finalisé</b>' : 'Brouillon <b>enregistré</b>'} · visite du ${esc(jour(rel.date_visite))}</span>
+      <a class="btn ghost" href="#/btp/expertise-checklist?visite=${esc(rel.id)}">Ouvrir la check-list</a>
+      <button type="button" class="btn" data-apercu>Aperçu du document</button>
+    </div>`;
+}
+
+// ⚠ CE QUI NE PEUT SE FAIRE QU'APRES LE RENDU : l'anneau part de sa valeur
+// precedente et monte. Une transition CSS ne s'anime pas sur un element qui
+// vient de naitre - la valeur cible doit lui etre posee une image plus tard.
+function apresRendu(root) {
+  const anneau = root.querySelector('[data-anneau]');
+  if (!anneau) return;
+  const cible = anneau.dataset.anneau;
+  requestAnimationFrame(() => { anneau.style.strokeDashoffset = cible; });
+  partVue = Number(anneau.dataset.part) || 0;
+}
 
 // ------------------------------------------------------------ le document
 
@@ -705,15 +819,22 @@ export const btpRapportPage = {
       root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Rapport expertise', `
         ${bandeau(rel, rap, ctx)}
         <div class="rp-corps">
-          ${secInfos(ctx)}
-          ${secObjet(ctx)}
-          ${secDesordres(ctx)}
-          ${secHypotheses(ctx)}
-          ${secPrecos(ctx)}
-          ${secConclusions(ctx)}
+          <div class="rp-plan">
+            ${rail(ctx)}
+            <div class="rp-secs">
+              ${secInfos(ctx)}
+              ${secObjet(ctx)}
+              ${secDesordres(ctx)}
+              ${secHypotheses(ctx)}
+              ${secPrecos(ctx)}
+              ${secConclusions(ctx)}
+            </div>
+          </div>
+          ${barreBasse(rel, rap)}
         </div>`);
       brancherRapport(ctx);
       chargerPhotos(root);
+      apresRendu(root);
     }
 
     // ------------------------------------------------------ les branchements
@@ -744,20 +865,33 @@ export const btpRapportPage = {
         if (quoi) toast(quoi, 'ok');
       };
 
-      // La frise et les compteurs bougent à chaque saisie ; on ne réécrit qu'eux.
+      // ⚠ LE RAIL ET LE BANDEAU, LES DEUX : ils disent tous deux ou en est le
+      // rapport, et n'en rafraichir qu'un laissait l'autre sur l'etat d'avant
+      // la saisie. On ne réécrit qu'eux — réécrire l'écran entier à chaque
+      // caractère ferait perdre le curseur au milieu d'une phrase.
       const rafraichirTete = () => {
         const frais = contexte(ctx.rel, rapportDe(ctx.rel.id));
         const tete = root.querySelector('.rp-tete');
         if (!tete) return;
         tete.outerHTML = bandeau(frais.rel, frais.rap, frais);
+        const r = root.querySelector('.rp-rail');
+        if (r) r.outerHTML = rail(frais);
         brancherTete(frais);
+        apresRendu(root);
       };
 
       const brancherTete = (c) => {
         q('[data-apercu]').forEach(b => b.onclick = () => apercu(contexte(c.rel, rapportDe(c.rel.id))));
         q('[data-liste]').forEach(b => b.onclick = () => { etat.ouvert = null; etat.affaire = null; etat.deplie = null; dessine(); });
+        // ⚠ LA SECTION VISEE S'ALLUME UNE SECONDE : un defilement de huit cents
+        // pixels ne dit pas, a l'arrivee, ou l'on a atterri.
         q('[data-aller]').forEach(b => b.onclick = () => {
-          root.querySelector('#' + b.dataset.aller)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          const cible = root.querySelector('#' + b.dataset.aller);
+          if (!cible) return;
+          q('.rp-etape').forEach(x => x.classList.toggle('on', x === b));
+          cible.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          cible.classList.add('est-visee');
+          setTimeout(() => cible.classList.remove('est-visee'), 1400);
         });
         q('[data-statut]').forEach(b => b.onclick = async () => {
           const r = rapportDe(c.rel.id);
@@ -808,9 +942,23 @@ export const btpRapportPage = {
       };
       const parCle = (cle) => ctx.d.find(x => x.cle === cle);
 
-      q('[data-deplier]').forEach(b => b.onclick = () => {
-        etat.deplie = etat.deplie === b.dataset.deplier ? null : b.dataset.deplier;
-        dessine();
+      // ⚠ CETTE LIGNE N'EST PAS UN <button> ET NE PEUT PAS L'ETRE : elle porte
+      // les jetons de fiche, qui sont eux-memes des boutons. Un <button> dans
+      // un <button> est recoupe par l'analyseur HTML — la moitie de la carte
+      // partait alors hors de la colonne, sans la moindre erreur (08/12/2026).
+      // D'ou role/tabindex a la main, et un clic qui laisse passer les jetons.
+      q('[data-deplier]').forEach(b => {
+        const basculer = (e) => {
+          if (e.target.closest('[data-planche], a, input, textarea, select')) return;
+          etat.deplie = etat.deplie === b.dataset.deplier ? null : b.dataset.deplier;
+          dessine();
+        };
+        b.onclick = basculer;
+        b.onkeydown = (e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return;
+          e.preventDefault();
+          basculer(e);
+        };
       });
 
       q('.rp-d.est-ouverte').forEach(bloc => {
@@ -822,8 +970,11 @@ export const btpRapportPage = {
           ecrire(d, { desordre: e.target.value.trim() || null }).then(() => dessine());
         t('[data-preco]').onchange = (e) =>
           ecrire(d, { preconisation: e.target.value.trim() || null }).then(() => dessine());
-        t('[data-priorite]').onchange = (e) =>
-          ecrire(d, { priorite: e.target.value || null }).then(() => dessine());
+        bloc.querySelectorAll('[data-priorite]').forEach(p => p.onclick = () => {
+          // Recliquer celle qui est posee a la main rend la main a la fiche.
+          const vers = d.ligne?.priorite === p.dataset.priorite ? null : p.dataset.priorite;
+          ecrire(d, { priorite: vers }).then(() => dessine());
+        });
         t('[data-fiche]')?.addEventListener('change', (e) =>
           ecrire(d, { fiche_numero: e.target.value ? Number(e.target.value) : null }).then(() => dessine()));
         t('[data-retenu]').onclick = async () => {

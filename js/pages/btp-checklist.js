@@ -29,6 +29,12 @@ import { cadreBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js'
 // verrait que sur une fiche. Aucun cycle : `btp-atlas.js` ne connaît pas ce
 // fichier.
 import { ALERTE, ouvrirImage } from './btp-atlas.js';
+// ⚠ EMPRUNTEE AU RAPPORT, PAS RECOPIEE : `informations()` sait deduire de la
+// fiche projet l'adresse du bien et l'intervenant. Les rededuire ici aurait
+// donne deux en-tetes - celui du releve et celui du document - qui finissent
+// par ne plus dire la meme chose. Aucun cycle : `data/btp-rapport.js` ne
+// connait que `db`, `scope` et `btp-releve.js`.
+import { informations } from '../data/btp-rapport.js';
 import {
   ETATS, SEAU_RELEVES, zones, pointsDe, tousLesPoints,
   releves, releveDeLAffaire, reponsesDe, bilan, creerReleve, majReleve, repondre, deposerPhoto,
@@ -62,8 +68,13 @@ const lireAdresse = () => {
   // ou creation avec l'affaire deja remplie - puis l'adresse reprend sa forme
   // normale (`?visite=`). `ecrireAdresse` ne le recopie donc pas : un
   // rechargement doit retomber sur la visite, pas redemander laquelle creer.
+  // ⚠ `fermes` ET `visee` NE SONT PAS DANS L'ADRESSE, et c'est voulu. Le
+  // tiroir d'une anomalie s'ouvre tout seul : un pli fait a la main est une
+  // preference de l'instant, pas un etat a partager par lien. Et `visee` ne
+  // dure qu'une seconde - le temps que le point suivant s'allume.
   return { ouvert: p.get('visite') || null, affaire: p.get('affaire') || null,
-    zone: n(p.get('zone')) ?? 1, point: n(p.get('point')) };
+    zone: n(p.get('zone')) ?? 1, point: n(p.get('point')),
+    fermes: new Set(), visee: null, partVue: 0 };
 };
 
 // ⚠ `replaceState`, PAS `pushState` : cocher quinze points empilerait quinze
@@ -255,78 +266,154 @@ function vueListe() {
 
 // ------------------------------------------------------------- Un relevé
 //
-// ⚠ UNE SEULE ZONE DÉPLIÉE À LA FOIS, et ce n'est pas pour faire joli : on
+// ⚠ UNE SEULE ZONE MONTRÉE À LA FOIS, et ce n'est pas pour faire joli : on
 // suit le parcours de la visite — extérieur vers intérieur, haut vers bas —
 // et les 54 points affichés d'un coup font une page de trois mètres où l'on
 // ne sait plus où l'on en est. La zone ouverte est celle qu'on est en train
 // de faire.
+//
+// ⚠ UNE FRISE, PLUS UN ACCORDÉON (08/12/2026, sur maquette validée). Le repli
+// de l'accordéon ne servait qu'à une chose : revoir les huit zones d'un coup
+// pour savoir où l'on en était. La frise les montre EN PERMANENCE, chacune
+// avec sa jauge — le geste n'a plus d'objet, et on ne peut plus se retrouver
+// devant un écran sans aucun point.
 function vueReleve(r, etat) {
   const zs = zones();
   const b = bilan(r.id);
-  const pct = b.total ? Math.round(b.repondus / b.total * 100) : 0;
-  const rep = reponsesDe(r.id);
-  const parPoint = new Map(rep.map(x => [x.point_id, x]));
+  const parPoint = new Map(reponsesDe(r.id).map(x => [x.point_id, x]));
+  // La zone montrée : celle de l'adresse si elle existe encore, la première
+  // sinon — un rang disparu à l'import ne doit pas vider l'écran.
+  const zone = zs.find(z => z.rang === etat.zone) || zs[0] || null;
+  const pts = zone ? pointsDe(zone.rang) : [];
+  const faits = pts.filter(p => parPoint.has(p.id)).length;
+  const suivante = zone ? zs.find(z => z.rang > zone.rang) : null;
+  const reste = Math.max(0, b.total - b.repondus);
 
   return `
-    <div class="card">
-      <div class="cl-tete">
-        <button type="button" class="at-retour" data-liste="1">← Toutes les visites</button>
-        <div class="cl-tete-nom">
-          <b>${esc(nomAffaire(r.deal_id))}</b>
-          <span>${esc(adresseAffaire(r.deal_id) || 'Adresse non renseignée')}</span>
+    <div class="cl-releve">
+      ${bandeauReleve(r, b, etat)}
+      <div class="cl-frise">${zs.map(z => chipZone(z, parPoint, etat)).join('')}</div>
+      <div class="cl-points">
+        ${pts.length
+          ? pts.map(p => unPoint(p, parPoint.get(p.id), etat)).join('')
+          : '<div class="empty">Cette zone ne porte aucun point de contrôle.</div>'}
+        ${zone?.photos_a_prendre ? `
+          <!-- ⚠ LES PHOTOS À PRENDRE SONT EN PIED DE ZONE, pas en tête : on
+               les lit au moment de quitter la zone, quand il est encore temps
+               d'y retourner. En tête, on les aurait oubliées huit points plus
+               bas. -->
+          <p class="cl-photos-zone"><em>Photos à rapporter</em>${esc(zone.photos_a_prendre)}</p>` : ''}
+      </div>
+      ${pts.length && faits === pts.length ? bandeFinie(suivante) : ''}
+
+      <div class="cl-libres">
+        <p class="cl-lbl">Notes de visite</p>
+        <textarea class="cl-notes" data-notes="1" rows="3"
+          placeholder="Ce qui ne rentre dans aucun point : l'accès, la météo, qui était présent…">${esc(r.notes || '')}</textarea>
+      </div>
+
+      ${barreBasse(r, zone, faits, pts.length, reste, suivante)}
+    </div>`;
+}
+
+// ⚠ LE BANDEAU PORTE CE QU'ON VIENT CHERCHER EN ROUVRANT UNE VISITE : de qui
+// elle est, où, quand, et ce qu'il reste à faire. Le dégradé et les deux halos
+// à la dérive sont ceux de la fiche projet (`.fpb-apercu`, js/pages/deal.js) :
+// deux en-têtes de la même structure qui ne montent pas de la même encre se
+// lisent comme deux applications.
+//
+// ⚠ L'ANNEAU PART DE LA VALEUR PRÉCÉDENTE, pas de zéro : il se remplit sous
+// l'œil quand on coche. `lier` pose la valeur cible après le rendu — une
+// transition CSS ne s'anime pas sur un élément qui vient de naître.
+const CIRCONFERENCE = 2 * Math.PI * 45;
+const offsetAnneau = (part) => CIRCONFERENCE * (1 - Math.min(1, Math.max(0, part)));
+
+function bandeauReleve(r, b, etat) {
+  const i = informations(r);
+  const part = b.total ? b.repondus / b.total : 0;
+  const reste = Math.max(0, b.total - b.repondus);
+  const cpt = (cle, n, mot) => `<span class="cl-cpt" data-cpt="${cle}" data-n="${n}"><i>${n}</i> ${mot}</span>`;
+  const sous = [i.bien || adresseAffaire(r.deal_id) || 'Adresse non renseignée', i.intervenant]
+    .filter(Boolean).join(' · ');
+  return `
+    <div class="cl-bandeau" data-releve="${esc(r.id)}">
+      <span class="cl-halo cl-halo-1"></span><span class="cl-halo cl-halo-2"></span>
+      <div class="cl-bandeau-corps">
+        <div class="cl-bandeau-t">
+          <button type="button" class="cl-retour" data-liste="1">← Toutes les visites</button>
+          <p class="cl-sur">Check-list de visite</p>
+          <h2>${esc(nomAffaire(r.deal_id))}</h2>
+          <p class="cl-bandeau-lieu">${esc(sous)}</p>
         </div>
-        <span class="grow"></span>
+        <div class="cl-anneau">
+          <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true">
+            <circle class="piste" cx="52" cy="52" r="45"></circle>
+            <circle class="trait" cx="52" cy="52" r="45" data-anneau="${offsetAnneau(part)}" data-part="${part}"
+              style="stroke-dasharray:${CIRCONFERENCE};stroke-dashoffset:${offsetAnneau(etat.partVue ?? 0)}"></circle>
+          </svg>
+          <b>${Math.round(part * 100)} %<span>relevé</span></b>
+        </div>
+      </div>
+      <div class="cl-cpts">
+        ${cpt('ok', b.ok, 'OK')}
+        ${cpt('anomalie', b.anomalies, b.anomalies > 1 ? 'anomalies' : 'anomalie')}
+        ${cpt('nv', b.nv, b.nv > 1 ? 'non vérifiables' : 'non vérifiable')}
+        ${cpt('photos', b.photos, b.photos > 1 ? 'photos' : 'photo')}
+        ${cpt('reste', reste, 'à voir')}
         <label class="cl-date-champ">Visite du
           <input type="date" value="${esc(r.date_visite || '')}" data-date="1">
         </label>
       </div>
+    </div>`;
+}
 
-      <div class="cl-bandeau">
-        <div class="cl-jauge grande"><span style="width:${pct}%"></span></div>
-        <div class="cl-compte">
-          <b>${b.repondus} / ${b.total}</b> points relevés
-          <span class="cl-pastille est-ok">${b.ok} OK</span>
-          <span class="cl-pastille est-anomalie">${b.anomalies} anomalie${b.anomalies > 1 ? 's' : ''}</span>
-          <span class="cl-pastille est-nv">${b.nv} non vérifiable${b.nv > 1 ? 's' : ''}</span>
-          ${b.photos ? `<span class="cl-pastille">${b.photos} photo${b.photos > 1 ? 's' : ''}</span>` : ''}
-        </div>
-      </div>
+// Une zone dans la frise : son rang, son avancement, et le point rouge qui dit
+// qu'elle porte des anomalies — c'est elle qu'on rouvrira pour le rapport.
+function chipZone(z, parPoint, etat) {
+  const pts = pointsDe(z.rang);
+  const faits = pts.filter(p => parPoint.has(p.id)).length;
+  const anos = pts.filter(p => parPoint.get(p.id)?.etat === 'anomalie').length;
+  const finie = pts.length > 0 && faits === pts.length;
+  const pct = pts.length ? Math.round(faits / pts.length * 100) : 0;
+  return `
+    <button type="button" class="cl-zone${z.rang === etat.zone ? ' on' : ''}${finie ? ' est-finie' : ''}${anos ? ' a-des-anomalies' : ''}"
+            data-zone="${z.rang}" aria-pressed="${z.rang === etat.zone}">
+      <span class="cl-zone-n">${finie ? '✓' : z.rang}</span>
+      <span class="cl-zone-dit">
+        <span class="cl-zone-t">${esc(z.titre)}</span>
+        <span class="cl-zone-avance">${faits}/${pts.length} relevés${anos ? ` · ${anos} anomalie${anos > 1 ? 's' : ''}` : ''}</span>
+        <span class="cl-zone-jauge"><i style="width:${pct}%"></i></span>
+      </span>
+    </button>`;
+}
 
-      ${zs.map(z => {
-        const pts = pointsDe(z.rang);
-        const faits = pts.filter(p => parPoint.has(p.id)).length;
-        const anos = pts.filter(p => parPoint.get(p.id)?.etat === 'anomalie').length;
-        const ouverte = etat.zone === z.rang;
-        return `
-        <section class="cl-zone${ouverte ? ' est-ouverte' : ''}${anos ? ' a-des-anomalies' : ''}">
-          <button type="button" class="cl-zone-tete" data-zone="${z.rang}" aria-expanded="${ouverte}">
-            <span class="cl-zone-n">${z.rang}</span>
-            <span class="cl-zone-t">${esc(z.titre)}</span>
-            <span class="grow"></span>
-            ${anos ? `<span class="cl-pastille est-anomalie">${anos}</span>` : ''}
-            <span class="cl-zone-avance${faits === pts.length ? ' est-complet' : ''}">${faits}/${pts.length}</span>
-            <span class="cl-chevron" aria-hidden="true">${ouverte ? '▾' : '▸'}</span>
-          </button>
-          ${ouverte ? `
-            <div class="cl-points">
-              ${pts.map(p => unPoint(p, parPoint.get(p.id), etat)).join('')}
-              ${z.photos_a_prendre ? `
-                <!-- ⚠ LES PHOTOS À PRENDRE SONT EN PIED DE ZONE, pas en tête :
-                     on les lit au moment de quitter la zone, quand il est
-                     encore temps d'y retourner. En tête, on les aurait
-                     oubliées huit points plus bas. -->
-                <p class="cl-photos-zone"><em>Photos à rapporter</em>${esc(z.photos_a_prendre)}</p>` : ''}
-            </div>` : ''}
-        </section>`;
-      }).join('')}
+const bandeFinie = (suivante) => `
+  <div class="cl-fini">
+    <span class="cl-fini-rond" aria-hidden="true">✓</span>
+    <p><b>Zone terminée</b>${suivante
+      ? `Zone suivante : ${esc(suivante.titre)}.`
+      : 'Toutes les zones sont relevées. Le rapport peut être rédigé.'}</p>
+  </div>`;
 
-      <section class="cl-zone est-notes">
-        <div class="cl-zone-tete sans-clic"><span class="cl-zone-t">Notes de visite</span></div>
-        <div class="cl-points">
-          <textarea class="cl-notes" data-notes="1" rows="3"
-            placeholder="Ce qui ne rentre dans aucun point : l'accès, la météo, qui était présent…">${esc(r.notes || '')}</textarea>
-        </div>
-      </section>
+// ⚠ LA BARRE RESTE SOUS LE POUCE (`sticky`, voir css/app.css) : on renseigne
+// une zone en défilant, et les deux gestes qui suivent — passer à la zone
+// d'après, écrire le rapport — n'ont pas à se chercher en haut de page.
+//
+// ⚠ « RÉDIGER LE RAPPORT » N'EST JAMAIS VERROUILLÉ, même visite incomplète :
+// la maquette le grisait, mais le rapport s'ouvre déjà depuis le menu et
+// depuis la fiche projet — un bouton grisé ici n'empêcherait rien et ferait
+// croire à un passage obligé. Il passe en vert quand tout est relevé : le
+// signal reste, la porte ne ferme pas.
+function barreBasse(r, zone, faits, total, reste, suivante) {
+  const tout = reste === 0;
+  return `
+    <div class="cl-barre">
+      <span class="cl-barre-etat">
+        ${zone ? `Zone ${zone.rang} · <b>${faits}/${total}</b> relevés · ` : ''}
+        <b>${reste}</b> point${reste > 1 ? 's' : ''} restant${reste > 1 ? 's' : ''} sur la visite
+      </span>
+      ${suivante ? `<button type="button" class="btn ghost" data-suivante="${suivante.rang}">Zone suivante →</button>` : ''}
+      <a class="btn${tout ? ' green' : ''}" href="#/btp/expertise-rapport?visite=${esc(r.id)}">Rédiger le rapport</a>
     </div>`;
 }
 
@@ -335,13 +422,41 @@ function vueReleve(r, etat) {
 // ⚠ TROIS BOUTONS, PAS UNE LISTE DÉROULANTE. On tape ça debout devant un mur,
 // parfois avec des gants : un menu à ouvrir puis une option à viser, 54 fois,
 // est le meilleur moyen pour que la check-list reste dans la voiture.
+//
+// ⚠ LE TIROIR S'OUVRE TOUT SEUL QUAND IL SERT (08/12/2026) : « Anomalie » et
+// « N.V. » appellent tous deux une explication, et il fallait avant un second
+// geste pour l'écrire. Il reste fermable à la main, et demandable sur un point
+// OK — on garde parfois la preuve de ce qui est conforme.
+const tiroirOuvert = (p, rep, etat) => {
+  if (etat.fermes.has(p.id)) return false;
+  return etat.point === p.id || rep?.etat === 'anomalie' || rep?.etat === 'nv'
+    || !!rep?.note || !!rep?.photos?.length;
+};
+
 function unPoint(p, rep, etat) {
-  const ouvert = etat.point === p.id;
   const e = rep?.etat;
+  const ouvert = tiroirOuvert(p, rep, etat);
+  const nv = e === 'nv';
   return `
-    <div class="cl-point${e ? ' est-' + e : ''}">
+    <article class="cl-point${e ? ' est-' + e : ''}${etat.visee === p.id ? ' est-visee' : ''}" data-pt="${p.id}">
       <div class="cl-point-haut">
-        <span class="cl-point-t">${esc(p.libelle)}</span>
+        <div class="cl-point-t">
+          <b>${esc(p.libelle)}</b>
+          <div class="cl-point-bas">
+            <!-- ⚠ LES FICHES SONT VISIBLES DÈS LE DÉBUT, sur tous les points et
+                 sans rien avoir coché (30/09/2026, demandé par Mickael). Elles
+                 ne s'affichaient qu'une fois « Anomalie » posé, au motif que 54
+                 renvois permanents ne se liraient plus. C'ÉTAIT LE MAUVAIS
+                 RAISONNEMENT : on ouvre la fiche AVANT de trancher, pour savoir
+                 si ce qu'on voit en est une. -->
+            ${p.fiches?.length ? `<span class="cl-fiches">${p.fiches.map(boutonFiche).join('')}</span>` : ''}
+            ${rep?.note ? '<span class="cl-a-note">note</span>' : ''}
+            ${rep?.photos?.length ? `<span class="cl-a-note">${rep.photos.length} photo${rep.photos.length > 1 ? 's' : ''}</span>` : ''}
+            <button type="button" class="cl-plus" data-detail="${p.id}" aria-expanded="${ouvert}">
+              ${ouvert ? 'Fermer' : 'Note et photos'}
+            </button>
+          </div>
+        </div>
         <div class="cl-choix" role="group" aria-label="${esc(p.libelle)}">
           ${Object.entries(ETATS).map(([cle, o]) => `
             <button type="button" class="cl-b cl-b-${cle}${e === cle ? ' on' : ''}"
@@ -350,47 +465,35 @@ function unPoint(p, rep, etat) {
         </div>
       </div>
 
-      <div class="cl-point-bas">
-        <!-- ⚠ LES FICHES SONT VISIBLES DÈS LE DÉBUT, sur tous les points et
-             sans rien avoir coché (30/09/2026, demandé par Mickael). Elles
-             ne s'affichaient qu'une fois « Anomalie » posé, au motif que 54
-             renvois permanents ne se liraient plus. C'ÉTAIT LE MAUVAIS
-             RAISONNEMENT : on ouvre la fiche AVANT de trancher, pour savoir
-             si ce qu'on voit en est une — les cacher jusqu'après le clic les
-             rendait inutiles au moment précis où elles servent. Le document
-             papier les imprime d'ailleurs sur chaque ligne, sans rien à
-             cocher. -->
-        ${p.fiches?.length ? `
-          <span class="cl-fiches">${p.fiches.map(boutonFiche).join('')}</span>` : ''}
-        <span class="grow"></span>
-        ${rep?.note ? `<span class="cl-a-note" title="${esc(rep.note)}">note</span>` : ''}
-        ${rep?.photos?.length ? `<span class="cl-a-note">${rep.photos.length} photo${rep.photos.length > 1 ? 's' : ''}</span>` : ''}
-        <button type="button" class="cl-plus" data-detail="${p.id}" aria-expanded="${ouvert}">
-          ${ouvert ? 'Fermer' : 'Note et photos'}
-        </button>
-      </div>
-
-      ${ouvert ? `
-        <div class="cl-detail">
-          <textarea class="cl-note" data-note="${p.id}" rows="2"
-            placeholder="Ce qu'on a mesuré, où exactement, depuis quand…">${esc(rep?.note || '')}</textarea>
-          <div class="cl-photos">
-            ${(rep?.photos || []).map((c, i) => `
-              <figure class="cl-vignette" data-photo="${esc(c)}" data-point="${p.id}" data-rang="${i}">
-                <div class="cl-vignette-img">Chargement…</div>
-                <button type="button" class="cl-retirer" data-retirer="${p.id}" data-rang="${i}"
-                  title="Retirer cette photo">×</button>
-              </figure>`).join('')}
-            <label class="cl-ajout">
-              <span>+ Photo</span>
-              <!-- capture ouvre l'appareil photo sur un téléphone, et reste
-                   sans effet sur un ordinateur : la visite se fait dehors. -->
-              <input type="file" accept="image/*" capture="environment" multiple hidden
-                     data-ajout="${p.id}">
-            </label>
-          </div>
-        </div>` : ''}
-    </div>`;
+      <!-- ⚠ LE TIROIR EST TOUJOURS DANS LE DOM, c'est sa hauteur qui s'anime
+           (grid-template-rows 0fr → 1fr). Le plier et le déplier ne redessine
+           donc PAS l'écran : la note en cours de frappe reste, et le geste
+           s'anime au lieu de sauter.
+           ⚠ LES VIGNETTES, ELLES, NE SE DEMANDENT QU'À L'OUVERTURE : leur
+           adresse est signée côté serveur, et 54 tiroirs fermés auraient lancé
+           autant de requêtes pour des images que personne ne regarde. -->
+      <div class="cl-detail${ouvert ? ' est-ouvert' : ''}"><div><div class="cl-detail-c">
+        <p class="cl-lbl">${nv ? 'Pourquoi ce point n’a pas pu être vérifié' : 'Ce que vous constatez'}</p>
+        <textarea class="cl-note" data-note="${p.id}" rows="2"
+          placeholder="${nv ? 'Toit inaccessible, cave fermée, meuble devant le mur…'
+            : 'Ce qu\'on a mesuré, où exactement, depuis quand…'}">${esc(rep?.note || '')}</textarea>
+        <div class="cl-photos">
+          ${(rep?.photos || []).map((c, i) => `
+            <figure class="cl-vignette" data-photo="${esc(c)}" data-point="${p.id}" data-rang="${i}">
+              <div class="cl-vignette-img">Chargement…</div>
+              <button type="button" class="cl-retirer" data-retirer="${p.id}" data-rang="${i}"
+                title="Retirer cette photo">×</button>
+            </figure>`).join('')}
+          <label class="cl-ajout" title="Ajouter une photo">
+            <span aria-hidden="true">+</span>
+            <!-- capture ouvre l'appareil photo sur un téléphone, et reste
+                 sans effet sur un ordinateur : la visite se fait dehors. -->
+            <input type="file" accept="image/*" capture="environment" multiple hidden
+                   data-ajout="${p.id}">
+          </label>
+        </div>
+      </div></div></div>
+    </article>`;
 }
 
 // ---------------------------------------------------------------- Le liage
@@ -406,16 +509,35 @@ function lier(root, etat, dessine) {
   const neuve = root.querySelector('[data-neuve]');
   if (neuve) neuve.onclick = () => nouvelleVisite(etat, dessine);
 
-  // ⚠ RECLIQUER LA ZONE OUVERTE LA REFERME : c'est le geste attendu d'un
-  // accordéon, et sans lui on ne peut plus voir la liste des huit zones d'un
-  // coup pour savoir où l'on en est.
+  // ⚠ LA ZONE CHOISIE NE SE REFERME PLUS (08/12/2026). Le repli servait a
+  // revoir les huit zones d'un coup ; la frise les montre en permanence, et un
+  // ecran sans aucun point n'apprend rien a personne.
   q('[data-zone]').forEach(b => b.onclick = () => {
-    etat.zone = etat.zone === Number(b.dataset.zone) ? null : Number(b.dataset.zone);
-    etat.point = null; dessine();
+    etat.zone = Number(b.dataset.zone);
+    etat.point = null; etat.visee = null; etat.fermes.clear(); dessine();
   });
+  const suivante = root.querySelector('[data-suivante]');
+  if (suivante) suivante.onclick = () => {
+    etat.zone = Number(suivante.dataset.suivante);
+    etat.point = null; etat.visee = null; etat.fermes.clear(); dessine();
+    root.querySelector('.cl-frise')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  // ⚠ PLIER UN TIROIR NE REDESSINE PAS L'ECRAN : on bascule la classe sur le
+  // DOM en place. Deux raisons, et la seconde est la vraie : la note en cours
+  // de frappe survit, et la transition de hauteur S'ANIME - sur un element
+  // qui vient de naitre, une transition CSS ne part jamais.
   q('[data-detail]').forEach(b => b.onclick = () => {
-    etat.point = etat.point === Number(b.dataset.detail) ? null : Number(b.dataset.detail);
-    dessine();
+    const id = Number(b.dataset.detail);
+    const carte = b.closest('[data-pt]');
+    const tiroir = carte.querySelector('.cl-detail');
+    const ouvre = !tiroir.classList.contains('est-ouvert');
+    tiroir.classList.toggle('est-ouvert', ouvre);
+    b.textContent = ouvre ? 'Fermer' : 'Note et photos';
+    b.setAttribute('aria-expanded', String(ouvre));
+    if (ouvre) { etat.fermes.delete(id); etat.point = id; vignettesDe(carte); }
+    else { etat.fermes.add(id); if (etat.point === id) etat.point = null; }
+    ecrireAdresse(etat);
   });
 
   // ⚠ RECLIQUER L'ÉTAT DÉJÀ CHOISI L'EFFACE. On se trompe de bouton en
@@ -427,6 +549,20 @@ function lier(root, etat, dessine) {
     try {
       if (rep && rep.etat === b.dataset.etat) await db.remove('btp_releve_reponses', rep.id);
       else await repondre(etat.ouvert, pointId, { etat: b.dataset.etat });
+      // ⚠ L'AUTO-AVANCE EST CE QUI CHANGE LA VISITE : on renseigne un point,
+      // le suivant vient se placer sous le pouce et s'allume une seconde.
+      // Sans elle il faut viser la ligne d'apres a chaque fois, debout, avec
+      // des gants. Elle ne se declenche QUE sur une premiere reponse : en
+      // corrigeant un point deja releve, on veut rester dessus.
+      if (!rep) {
+        const pts = pointsDe(etat.zone);
+        const dejaRepondu = new Set(reponsesDe(etat.ouvert).map(x => x.point_id));
+        const i = pts.findIndex(p => p.id === pointId);
+        etat.visee = pts.slice(i + 1).find(p => !dejaRepondu.has(p.id))?.id ?? null;
+        // Un tiroir qu'on vient de plier se rouvre si la reponse l'appelle :
+        // « Anomalie » pose sur un point referme doit redemander le constat.
+        etat.fermes.delete(pointId);
+      }
       dessine();
     } catch (e) { toast('Enregistrement refusé : ' + e.message, 'warn'); }
   });
@@ -467,10 +603,71 @@ function lier(root, etat, dessine) {
   });
   q('[data-retirer]').forEach(b => b.onclick = () => retirerPhoto(etat, b, dessine));
 
-  // Les vignettes demandent leur URL signée après le rendu : le rendu est
-  // synchrone, il ne peut pas l'attendre.
-  q('[data-photo]').forEach(f => montrerVignette(f));
+  // ⚠ SEULEMENT LES TIROIRS OUVERTS. Les vignettes demandent leur URL signee
+  // au serveur apres le rendu ; les 54 tiroirs etant desormais tous dans le
+  // DOM, les demander toutes aurait lance cinquante requetes pour des images
+  // que personne ne regarde. `vignettesDe` reprend la main a l'ouverture.
+  q('.cl-detail.est-ouvert').forEach(vignettesDe);
+
+  apresRendu(root, etat);
 }
+
+// Les vignettes d'un tiroir, demandees une seule fois : une image deja chargee
+// ne se redemande pas quand on replie puis redeplie.
+function vignettesDe(dans) {
+  dans.querySelectorAll('[data-photo]').forEach((f) => {
+    if (f.dataset.chargee) return;
+    f.dataset.chargee = '1';
+    montrerVignette(f);
+  });
+}
+
+// ⚠ CE QUI NE PEUT SE FAIRE QU'APRES LE RENDU, et qui fait tout le mouvement
+// de l'ecran : l'anneau part de sa valeur precedente et monte, les compteurs
+// qui ont bouge battent une fois, et le point suivant se place sous le pouce.
+// Aucun de ces trois gestes ne peut s'ecrire dans le gabarit - une transition
+// CSS ne s'anime pas sur un element qui vient de naitre.
+function apresRendu(root, etat) {
+  const anneau = root.querySelector('[data-anneau]');
+  if (anneau) {
+    const cible = anneau.dataset.anneau;
+    requestAnimationFrame(() => { anneau.style.strokeDashoffset = cible; });
+  }
+
+  const bandeau = root.querySelector('[data-releve]');
+  if (bandeau) {
+    const neuf = {};
+    root.querySelectorAll('[data-cpt]').forEach(el => { neuf[el.dataset.cpt] = el.dataset.n; });
+    // Le battement ne vaut que pour LA MEME visite : en ouvrant une autre
+    // fiche, tous les chiffres changent et tout se mettrait a battre.
+    if (compteAvant && compteAvant.id === bandeau.dataset.releve) {
+      for (const cle of Object.keys(neuf)) {
+        if (compteAvant.n[cle] === undefined || compteAvant.n[cle] === neuf[cle]) continue;
+        const el = root.querySelector(`[data-cpt="${cle}"]`);
+        el.classList.add('pulse');
+        setTimeout(() => el.classList.remove('pulse'), 260);
+      }
+    }
+    compteAvant = { id: bandeau.dataset.releve, n: neuf };
+  }
+
+  // La part qui vient d'etre peinte devient le point de depart de la suivante.
+  if (anneau) etat.partVue = Number(anneau.dataset.part) || 0;
+
+  if (etat.visee) {
+    const el = root.querySelector(`[data-pt="${etat.visee}"]`);
+    etat.visee = null;
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setTimeout(() => el.classList.remove('est-visee'), 1400);
+    }
+  }
+}
+
+// La derniere valeur affichee des compteurs, pour savoir lesquels ont bouge.
+// Hors de `etat` : elle ne decrit pas la visite, seulement ce que l'ecran
+// montrait il y a un instant.
+let compteAvant = null;
 
 // ------------------------------------------------------- Les gestes lourds
 async function nouvelleVisite(etat, dessine, affairePrete) {
