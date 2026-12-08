@@ -1090,7 +1090,7 @@ const outilComplexiteAmo = (scores, travaux, tauxChoisi) => {
         return `<li class="mx-q${n === null ? '' : ' fait'}">
           <div class="mx-q-tete"><span class="mx-num">${n === null ? i + 1 : '✓'}</span>
             <b>${esc(q ? q[0] : c.label)}</b>
-            ${c.aide ? `<span class="mx-aide" tabindex="0" title="${esc(c.aide)}">?</span>` : ''}</div>
+            ${c.aide ? `<span class="mx-aide bulle-aide" tabindex="0" role="button" aria-label="${esc(c.aide)}" data-aide="${esc(c.aide)}">?</span>` : ''}</div>
           <div class="mx-choix" role="radiogroup" aria-label="${esc(c.label)}">${c.valeurs.map((v, k) =>
             `<button type="button" class="${n === k ? 'on' : ''}" data-crit="${i}" data-score="${k}" role="radio" aria-checked="${n === k}" title="${esc(v)}">
               <span>${esc(q ? q[1][k] : v)}</span><i>${k} pt${k > 1 ? 's' : ''}</i></button>`).join('')}</div>
@@ -1514,7 +1514,7 @@ function carteObjectifs(e) {
              ${e.decalage ? '<button type="button" class="lien" data-oq="0">aujourd\'hui</button>' : ''}
            </span>`}
       <span class="grow"></span>
-      ${r ? `<span class="mi-obj-aide" tabindex="0" title="${esc(`Le repère de période est à ${pourcent(part)} % : un objectif au-dessus est en avance. Les leads, les qualifiés et les RDV suivent la même cohorte — les affaires arrivées ${libellePlage(e, r)} —, sans quoi les taux de passage ne voudraient rien dire. Le CA, lui, est celui signé sur la période, quelle que soit la date d'arrivée du dossier.${dates ? " Sur des dates choisies à la main, l'objectif est ramené au prorata de la durée." : ''}`)}">?</span>` : ''}
+      ${r ? `<span class="mi-obj-aide bulle-aide gauche" tabindex="0" role="button" data-aide="${esc(`Le repère de période est à ${pourcent(part)} % : un objectif au-dessus est en avance. Les leads, les qualifiés et les RDV suivent la même cohorte — les affaires arrivées ${libellePlage(e, r)} —, sans quoi les taux de passage ne voudraient rien dire. Le CA, lui, est celui signé sur la période, quelle que soit la date d'arrivée du dossier.${dates ? " Sur des dates choisies à la main, l'objectif est ramené au prorata de la durée." : ''}`)}">?</span>` : ''}
       ${regle ? '<button class="btn ghost sm" id="obj-regler">Régler</button>' : ''}
     </div>
     ${!r ? `<div class="empty">Choisissez une date de début et une date de fin${
@@ -3665,6 +3665,20 @@ const STYLE_MISSIONS_BTP = `<style>
 .mx-calc .hono-sug { color: #262C42; }
 @media screen and (max-width: 980px) { .mx-corps { grid-template-columns: 1fr; } .mx-res { position: static; } }
 @media screen and (max-width: 520px) { .mx-choix button span { font-size: 13px; } }
+/* ⚠ LES « ? » OUVRENT UNE BULLE, PLUS UNE INFOBULLE DU NAVIGATEUR (08/12/2026,
+   Élodie : « sur les points d'interrogation je voudrais un texte qui explique
+   la nature de ce champ »). L'attribut « title » ne s'affiche qu'après une
+   longue attente au survol, et jamais au doigt : la bulle s'ouvre au survol,
+   au clavier et au toucher (focus), avec le texte de « data-aide ». */
+.bulle-aide { position: relative; outline: none; }
+.bulle-aide::after { content: attr(data-aide); position: absolute; z-index: 30; top: calc(100% + 8px); left: -10px; width: max-content; max-width: 300px;
+  padding: 10px 12px; border-radius: 12px; background: #262C42; color: #fff; font-size: 12.5px; font-weight: 500; line-height: 1.45;
+  letter-spacing: 0; text-transform: none; text-align: left; white-space: normal; box-shadow: 0 14px 30px -12px rgba(0,0,0,.45);
+  opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity .15s, transform .15s, visibility .15s; pointer-events: none; }
+.bulle-aide.gauche::after { left: auto; right: -10px; }
+.bulle-aide:hover::after, .bulle-aide:focus::after { opacity: 1; visibility: visible; transform: none; }
+.bulle-aide:hover, .bulle-aide:focus { background: var(--vif); color: #fff; box-shadow: none; }
+@media screen and (max-width: 520px) { .bulle-aide::after { max-width: 240px; } }
 .bd-anim.mi .btp-metier { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) both; }
 .bd-anim.mi .btp-metier + .btp-metier { animation-delay: .07s; }
 .bd-anim.mi .bd-corps > .card, .bd-anim.mi .bd-corps > .btp-duo { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .15s both; }
