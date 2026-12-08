@@ -4558,12 +4558,74 @@ const texteVersListe = (t) => String(t || '').split('\n').map(l => l.trim()).fil
 const asListe = (v) => Array.isArray(v) ? v : [];
 const enClair = (t) => esc(t).replace(/\n/g, '<br>');
 
+// 08/12/2026 : la liste passe sur le gabarit des autres écrans BTP (bandeau,
+// tuiles, carte blanche). Elle empilait 17 chapitres pleine largeur pour 34
+// fiches : il fallait défiler longtemps pour en voir peu. Les domaines vivent
+// désormais dans une colonne à gauche ; « Tous » garde le rangement par
+// chapitre, en plus serré. La fiche ouverte, le formulaire et l'export PDF ne
+// changent pas.
+const ONGLETS_DTU = [
+  { key: 'toutes', label: 'Toutes les fiches', puce: '#0BBBF6', test: () => true },
+  { key: 'top', label: 'Top 10', puce: '#F7931E', test: f => !!f.essential },
+  { key: 'acompleter', label: 'Sans contrôle du cabinet', puce: '#C9D6E3', test: f => !String(f.checkpoints || '').trim() },
+];
+const STYLE_DTU = `<style>
+.dt-corps { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: start; }
+.dt-nav { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 16px; border-right: 1px solid #EEF1F5; }
+.dt-nav > span { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9AA3B2; margin: 0 0 6px 10px; }
+.dt-dom { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 9px;
+  padding: 6px 8px; border-radius: 11px; font-size: 13px; font-weight: 600; color: #4A5868; transition: background .2s, color .2s, transform .2s;
+  animation: bd-monte .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--i); }
+.dt-dom em { font-style: normal; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dt-dom i { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-style: normal; font-size: 14px; background: color-mix(in srgb, var(--t) 14%, #fff); }
+.dt-dom b { min-width: 24px; padding: 2px 7px; box-sizing: border-box; border-radius: 99px; text-align: center; font-size: 11.5px; font-family: var(--font-display); background: #F4F6F9; color: #9AA3B2; }
+.dt-dom:hover, .dt-dom:focus-visible { background: color-mix(in srgb, var(--t) 9%, #fff); color: #262C42; transform: translateX(3px); }
+.dt-dom.on { background: color-mix(in srgb, var(--t) 14%, #fff); color: #262C42; font-weight: 800; box-shadow: inset 3px 0 0 var(--t); }
+.dt-dom.on b { background: var(--t); color: #fff; }
+.dt-dom.vide { opacity: .45; }
+.dt-fiches { padding: 6px 20px 22px; min-width: 0; }
+.dt-chap { display: flex; align-items: center; gap: 12px; margin: 16px 0 10px; }
+.dt-chap i { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; font-style: normal; font-size: 17px; background: color-mix(in srgb, var(--t) 16%, #fff); flex: none; }
+.dt-chap h2 { margin: 0; font-family: var(--font-display); font-size: 17px; color: #262C42; }
+.dt-chap p { margin: 1px 0 0; font-size: 12.5px; color: #9AA3B2; }
+.dt-chap.grand { margin: 18px 0 14px; padding: 16px 18px; border-radius: 16px; background: linear-gradient(120deg, color-mix(in srgb, var(--t) 16%, #fff), #fff 80%); }
+.dt-chap.grand i { width: 48px; height: 48px; font-size: 24px; border-radius: 14px; background: #fff; box-shadow: 0 8px 20px -14px rgba(0,0,0,.4); }
+.dt-chap.grand h2 { font-size: 22px; }
+.dt-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 12px; }
+.dt-carte { all: unset; box-sizing: border-box; cursor: pointer; position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px 16px 12px 18px;
+  border-radius: 16px; background: #fff; border: 1px solid #EEF1F5; overflow: hidden; transition: transform .25s, box-shadow .25s, border-color .25s;
+  animation: bd-monte .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--i); }
+.dt-carte::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--t); transform-origin: top; transform: scaleY(.35); transition: transform .3s; }
+.dt-carte:hover, .dt-carte:focus-visible { transform: translateY(-3px); border-color: color-mix(in srgb, var(--t) 40%, #fff); box-shadow: 0 18px 34px -24px rgba(0,40,60,.5); }
+.dt-carte:hover::before, .dt-carte:focus-visible::before { transform: scaleY(1); }
+.dt-tete { display: flex; align-items: center; gap: 8px; }
+.dt-code { font-family: var(--font-display); font-size: 14px; font-weight: 700; color: var(--t); white-space: nowrap; }
+.dt-top { padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 800; background: #FEF1E2; color: #9A5600; white-space: nowrap; }
+.dt-titre { font-size: 14px; font-weight: 700; line-height: 1.3; color: #262C42; }
+.dt-res { font-size: 12.5px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dt-pied { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; border-top: 1px solid #F1F3F6; }
+.dt-pied span { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 99px; font-size: 11.5px; font-weight: 700; }
+.dt-pied .ok { background: #E3F6EE; color: #0E7A55; } .dt-pied .err { background: var(--red-soft); color: var(--red); }
+.dt-pied .ctl { background: #E3F4FC; color: #00729F; } .dt-pied .manque { background: #F4F6F9; color: #9AA3B2; font-weight: 600; }
+.dt-pied em { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 700; color: var(--t); opacity: 0; transform: translateX(-6px); transition: opacity .25s, transform .25s; }
+.dt-carte:hover .dt-pied em, .dt-carte:focus-visible .dt-pied em { opacity: 1; transform: none; }
+.dt-dom-sel { display: none; }
+@media screen and (max-width: 900px) {
+  .dt-corps { grid-template-columns: minmax(0, 1fr); }
+  .dt-nav { display: none; }
+  .dt-dom-sel { display: block; max-width: 220px; }
+  .dt-fiches { padding: 4px 14px 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .dt-dom, .dt-carte { animation: none; } }
+</style>`;
+
 export const btpDtuPage = {
   title: () => 'BTP Expertise — DTU',
   render(root) {
     if (guard(root)) return {};
     const coquille = poser(root);
-    const state = { q: '', domaine: '', essentiels: false, fiche: null, focus: null };
+    const state = { q: '', domaine: '', onglet: 'toutes', fiche: null, focus: null };
+    let premierDessin = true;
 
     const editer = (f, apres) => {
       const valeurs = f ? { ...f, key_points: listeVersTexte(f.key_points), common_errors: listeVersTexte(f.common_errors) } : {};
@@ -4687,26 +4749,6 @@ export const btpDtuPage = {
         </article>`;
     };
 
-    // ---- La liste, en chapitres par domaine
-    const carte = (f) => {
-      const meta = domaineMeta(f.domain);
-      const pts = asListe(f.key_points).length, errs = asListe(f.common_errors).length;
-      const perso = (f.checkpoints || '').split('\n').filter(Boolean).length;
-      return `<button type="button" class="fiche-card" data-f="${f.id}" style="--tint:${meta.tint}">
-        <span class="fiche-card-accent"></span>
-        <div class="fiche-card-head">
-          <span class="fiche-card-code">${esc(f.code)}</span>
-          ${f.essential ? '<span class="fiche-card-badge">★ Top 10</span>' : ''}
-        </div>
-        <div class="fiche-card-title">${esc(f.title)}</div>
-        ${f.summary ? `<div class="fiche-card-resume">${esc(f.summary)}</div>` : ''}
-        <div class="fiche-card-foot">
-          <span class="muted small">${pts ? `${pts} point${pts > 1 ? 's' : ''} clé${pts > 1 ? 's' : ''}` : 'à documenter'}${errs ? ` · ${errs} erreur${errs > 1 ? 's' : ''}` : ''}${perso ? ` · ${perso} contrôle${perso > 1 ? 's' : ''}` : ''}</span>
-          <span class="fiche-card-arrow">Lire la fiche →</span>
-        </div>
-      </button>`;
-    };
-
     // Export : mise en page reprise de l'export PDF du tableau de bord RGD Renova.
     // Chaque fiche est un tableau : le thead et le tfoot se répètent sur chaque page
     // (seule méthode fiable en impression), d'où le bandeau de pied sur toutes les
@@ -4801,47 +4843,83 @@ export const btpDtuPage = {
       }
 
       const ts = terms(state.q);
-      const domaines = [...new Set(toutes.map(f => f.domain).filter(Boolean))];
-      const liste = toutes
-        .filter(f => !state.domaine || f.domain === state.domaine)
-        .filter(f => !state.essentiels || f.essential)
+      const onglet = ONGLETS_DTU.find(o => o.key === state.onglet) || ONGLETS_DTU[0];
+      // Les domaines dans l'ordre des fiches (position), comme les anciens chapitres.
+      const domaines = [...new Set(toutes.map(f => f.domain || 'Sans domaine'))];
+      const avantDomaine = toutes.filter(onglet.test)
         .filter(f => hit([f.code, f.title, f.domain, f.summary, f.checkpoints, f.notes,
           listeVersTexte(f.key_points), listeVersTexte(f.common_errors)], ts));
-      const parDomaine = domaines
-        .map(d => [d, liste.filter(f => f.domain === d)])
-        .concat([['Sans domaine', liste.filter(f => !f.domain)]])
-        .filter(([, l]) => l.length);
+      const domOf = (f) => f.domain || 'Sans domaine';
+      if (state.domaine && !domaines.includes(state.domaine)) state.domaine = '';
+      const liste = avantDomaine.filter(f => !state.domaine || domOf(f) === state.domaine);
+      const nbDom = (d) => avantDomaine.filter(f => domOf(f) === d).length;
 
-      root.innerHTML = cadre('#/btp/dtu', 'DTU', `
-        <div class="toolbar">
-          ${searchInput('b-q', state, 'Rechercher un numéro, un mot du titre, un point de contrôle…')}
-          <select id="b-dom"><option value="">Tous les domaines</option>${domaines.slice().sort().map(d => `<option ${state.domaine === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
-          <button type="button" class="btn ghost sm ${state.essentiels ? 'on' : ''}" id="b-ess" aria-pressed="${state.essentiels}">★ Top 10</button>
-          <span class="muted small">${liste.length} fiche${liste.length > 1 ? 's' : ''}</span>
-          <span class="grow"></span>
-          <button class="btn ghost sm" id="b-pdf">⬇ Exporter en PDF</button>
-          <button class="btn" id="b-new">+ Fiche</button>
-        </div>
-        ${parDomaine.map(([d, l], i) => {
-          const meta = domaineMeta(d);
-          return `<section class="domaine-section">
-            <div class="domaine-chapter" style="background:linear-gradient(135deg,${meta.tint}12 0%,${meta.tint}03 100%)">
-              <div class="domaine-chapter-num" style="color:${meta.tint}">${String(i + 1).padStart(2, '0')}</div>
-              <div class="domaine-chapter-icon" style="background:${meta.tint}22;color:${meta.tint}">${meta.icon}</div>
-              <div class="domaine-chapter-body">
-                <div class="domaine-chapter-kicker" style="color:${meta.tint}">CHAPITRE ${String(i + 1).padStart(2, '0')}</div>
-                <h2>${esc(d)}</h2>
-                <p>${esc(meta.tagline)}</p>
+      let n = 0;
+      const carteDtu = (f) => {
+        const meta = domaineMeta(f.domain);
+        const pts = asListe(f.key_points).length, errs = asListe(f.common_errors).length;
+        const ctl = (f.checkpoints || '').split('\n').filter(l => l.trim()).length;
+        return `<button type="button" class="dt-carte" data-f="${f.id}" style="--t:${meta.tint};--i:${Math.min(n++, 14) * 0.03}s">
+          <span class="dt-tete"><span class="dt-code">${esc(f.code)}</span>${f.essential ? '<span class="dt-top">★ Top 10</span>' : ''}</span>
+          <span class="dt-titre">${esc(f.title)}</span>
+          ${f.summary ? `<span class="dt-res">${esc(f.summary)}</span>` : ''}
+          <span class="dt-pied">${pts ? `<span class="ok">✓ ${pts}</span>` : '<span class="manque">à documenter</span>'}${errs ? `<span class="err">⚠ ${errs}</span>` : ''}${ctl ? `<span class="ctl">☑ ${ctl}</span>` : ''}<em>Lire →</em></span>
+        </button>`;
+      };
+      const chapitre = (d, grand) => {
+        const meta = domaineMeta(d === 'Sans domaine' ? '' : d);
+        return `<div class="dt-chap${grand ? ' grand' : ''}" style="--t:${meta.tint}"><i>${meta.icon}</i><div><h2>${esc(d)}</h2><p>${esc(meta.tagline)}</p></div></div>`;
+      };
+      const contenu = !liste.length
+        ? `<div class="bb-vide">${toutes.length ? 'Aucune fiche ne correspond.' : 'Aucune fiche. Lancez <code>supabase/lot7-btp-dtu.sql</code> pour charger le référentiel, ou créez la première.'}</div>`
+        : state.domaine
+          ? `${chapitre(state.domaine, true)}<div class="dt-grille">${liste.map(carteDtu).join('')}</div>`
+          : domaines.filter(d => nbDom(d)).map(d => `${chapitre(d)}<div class="dt-grille">${liste.filter(f => domOf(f) === d).map(carteDtu).join('')}</div>`).join('');
+
+      root.innerHTML = cadre('#/btp/dtu', 'DTU', `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_BASE_BTP}${STYLE_DTU}
+        <div class="bd ca bb dt${premierDessin ? ' bd-anim' : ''}">
+          <section class="bd-bandeau">
+            <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+            <div class="bd-entete">
+              <div>
+                <p class="bd-sur">BTP Expertise &middot; documentation</p>
+                <h1>Fiches DTU</h1>
               </div>
-              <div class="domaine-chapter-count" style="background:${meta.tint}">${l.length}</div>
+              <div class="bd-cmd">
+                <button type="button" class="bd-date" id="b-pdf" style="border:0;cursor:pointer">⬇ Exporter en PDF</button>
+                <button type="button" class="ca-nouveau" id="b-new">+ Fiche</button>
+              </div>
             </div>
-            <div class="fiches-grid">${l.map(carte).join('')}</div>
-          </section>`;
-        }).join('') || '<div class="card"><div class="empty">Aucune fiche. Lancez <code>supabase/lot7-btp-dtu.sql</code> pour charger le référentiel, ou créez la première.</div></div>'}`);
+            <div class="bb-onglets">${ONGLETS_DTU.map(o => `<button type="button" class="bb-onglet${state.onglet === o.key ? ' on' : ''}" data-onglet="${o.key}"
+              aria-pressed="${state.onglet === o.key}" style="--p:${o.puce}">
+              <span class="bb-onglet-nom"><i></i>${esc(o.label)}</span><b>${toutes.filter(o.test).length}</b>
+            </button>`).join('')}</div>
+          </section>
+          <div class="bd-corps">
+            <div class="card bd-carte bb-carte">
+              <div class="bb-barre">
+                ${searchInput('b-q', state, 'Rechercher un numéro, un mot du titre, un point de contrôle…')}
+                <select id="b-dom" class="dt-dom-sel"><option value="">Tous les domaines</option>${domaines.map(d => `<option ${state.domaine === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+                <span class="grow"></span>
+                <span class="bb-cpt">${liste.length} fiche${liste.length > 1 ? 's' : ''}</span>
+              </div>
+              <div class="dt-corps">
+                <nav class="dt-nav" aria-label="Domaines">
+                  <span>Domaines</span>
+                  <button type="button" class="dt-dom${!state.domaine ? ' on' : ''}" data-dom="" style="--t:#0BBBF6;--i:0s"><i>📚</i><em>Tous les domaines</em><b>${avantDomaine.length}</b></button>
+                  ${domaines.map((d, i) => { const meta = domaineMeta(d === 'Sans domaine' ? '' : d); const k = nbDom(d); return `<button type="button" class="dt-dom${state.domaine === d ? ' on' : ''}${k ? '' : ' vide'}" data-dom="${esc(d)}" style="--t:${meta.tint};--i:${0.03 + i * 0.02}s"><i>${meta.icon}</i><em>${esc(d)}</em><b>${k}</b></button>`; }).join('')}
+                </nav>
+                <div class="dt-fiches">${contenu}</div>
+              </div>
+            </div>
+          </div>
+        </div>`);
+      premierDessin = false;
 
       bindSearch(root, 'b-q', state, draw); restoreFocus(root, state);
       root.querySelector('#b-dom').onchange = e => { state.domaine = e.target.value; draw(); };
-      root.querySelector('#b-ess').onclick = () => { state.essentiels = !state.essentiels; draw(); };
+      root.querySelectorAll('[data-dom]').forEach(b => b.onclick = () => { state.domaine = b.dataset.dom; draw(); });
+      root.querySelectorAll('[data-onglet]').forEach(b => b.onclick = () => { state.onglet = b.dataset.onglet; draw(); });
       root.querySelector('#b-new').onclick = () => editer(null, draw);
       root.querySelector('#b-pdf').onclick = () => exporter(liste);
       root.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { state.fiche = b.dataset.f; draw(); });
