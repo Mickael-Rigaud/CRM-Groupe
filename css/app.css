@@ -11666,3 +11666,18 @@ button.u-tab { border: 0; background: transparent; }
 .fp-dz-ajout input:focus { outline: none; border-color: var(--m);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--m) 18%, transparent); }
 .fp-dz-ajout .btn { flex: 0 0 auto; }
+
+/* L'appartement d'un immeuble : une case du plan dans laquelle ON ENTRE
+   (08/12/2026, Élodie : « si l'on sélectionne immeuble je voudrais que l'on
+   puisse sélectionner un appartement et après avoir le plan de l'appartement »).
+   ⚠ ELLE NE REMPLIT PAS LE FOND : `.a-desordre` doit continuer à teinter un
+   appartement qui porte des désordres, et une couleur posée ici, plus bas dans
+   la feuille, l'aurait recouverte. Seuls le trait et le nom changent. */
+.pl-z.pl-lot rect { stroke-width: 2.2; }
+.pl-z.pl-lot .pl-nom { font-weight: 800; }
+.pl-z.pl-lot .pl-sub { font-weight: 600; }
+
+/* La barre de l'appartement ouvert : la sortie, son nom, son nombre de pièces.
+   Elle se pose AU-DESSUS du dessin -- un retour sous un plan long se cherche. */
+.fp-lot-barre { margin: 0 0 10px; flex-wrap: wrap; }
+.fp-lot-barre .mail-champ { flex: 1 1 150px; min-width: 0; }

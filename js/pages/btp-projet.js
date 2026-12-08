@@ -24,7 +24,7 @@ import {
   FICHE_EXPERTISE, FICHE_AMO, CRITERES_V5, coteBudget, coteDuree, coteLots,
   tauxSuggere, honorairesAmo, niveauSuggere, controleTaux, cleNiveau,
   tarifExpertise, TVA_TAUX, couleurMission, stagesDe,
-  espacesDuBien, resumeEspaces, GRAVITES, nombreLu,
+  espacesDuBien, espacesDuLot, SANS_PIECES_PROPRES, resumeEspaces, GRAVITES, nombreLu,
   MOIS, anneesApparition, litApparition,
   motifsDeLEspace, DOCUMENTS_MISSION,
 } from '../data/schema.js';
@@ -131,6 +131,21 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // atterrissent dans un espace « Non localisé », qui DIT que l'information
     // manque au lieu de l'inventer à un endroit plausible.
     espaces: d.espaces || null,
+    // ⚠ DEUX NIVEAUX, ET SEULEMENT POUR L'IMMEUBLE (08/12/2026, Élodie :
+    // « si l'on sélectionne immeuble je voudrais que l'on puisse sélectionner un
+    // appartement et après avoir le plan de l'appartement »). Un immeuble n'a
+    // pas de pièces à lui : il a une façade, une toiture, des parties communes,
+    // et des LOTS qui en ont chacun les leurs. Ils arrivent UN PAR UN, au fil
+    // de la visite, chacun nommé par l'expert (« 3e gauche », « Lot 12 ») :
+    // numéroter d'avance aurait demandé un plan de copropriété qu'on n'a pas.
+    //
+    // ⚠ `v.espaces` RESTE UNE LISTE À PLAT, chaque espace portant `lot` :
+    // l'imbriquer aurait cassé d'un coup `compteEspaces`, `motifsDesEspaces`,
+    // `resumeEspaces`, le tarif, la fiche imprimée et toutes les fiches
+    // enregistrées. Le niveau n'est qu'un FILTRE à l'affichage.
+    lots: Array.isArray(d.lots) ? d.lots : [],
+    // L'appartement dont on regarde le plan, ou `null` pour l'immeuble lui-même.
+    lotOuvert: null,
     // ⚠ UNE LISTE D'ESPACES OUVERTS, PAS UN SEUL (08/12/2026, Élodie :
     // « quand on sélectionne une autre partie de la maison, je veux que ça
     // s'affiche en dessous du désordre juste avant comme une liste »).
@@ -389,7 +404,12 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         <select id="fp-type"><option value="">—</option>${TYPES_BIEN.map(t => `<option ${t === v.type_bien ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select></label>
       ${champ('fp-annee', 'Année de construction', v.annee, 'placeholder="1972"')}
       ${champ('fp-surface', 'Surface approximative', v.surface, 'placeholder="95 m²"')}
-      ${champ('fp-pieces', 'Nombre de pièces', v.pieces, 'placeholder="4" inputmode="numeric"')}
+      ${/* ⚠ PAS DE NOMBRE DE PIÈCES POUR UN IMMEUBLE : il se saisit dans CHAQUE
+            appartement (08/12/2026). Un seul nombre ici aurait dû vouloir dire
+            soit un appartement type, soit le total du bâtiment, et les deux
+            auraient donné un schéma faux. */ ''}
+      ${SANS_PIECES_PROPRES.includes(v.type_bien) ? ''
+        : champ('fp-pieces', 'Nombre de pièces', v.pieces, 'placeholder="4" inputmode="numeric"')}
       <label class="mail-champ"><span>${v.mission === 'amo' ? 'Occupation pendant travaux' : 'Occupation actuelle'}</span>
         <select id="fp-occupation"><option value="">—</option>${(v.mission === 'amo' ? FICHE_AMO.occupation : FICHE_EXPERTISE.occupation)
           .map(o => `<option ${o === v.occupation ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
@@ -421,8 +441,31 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   // effacerait ce désordre sans un mot — et une faute de frappe dans un champ
   // numérique est vite arrivée. Un espace VIDE en trop disparaît, lui : il n'y
   // a rien à perdre, et laisser des chambres fantômes allonge le schéma.
+  // ------------------------------------------------------- les deux niveaux
+  const parLots = () => SANS_PIECES_PROPRES.includes(v.type_bien);
+  const leLot = (id) => v.lots.find(l => l.id === id) || null;
+  const nomDuLot = (id) => leLot(id)?.nom || '';
+  // ⚠ LE NOM DU LOT NE SE RECOPIE PAS DANS L'ESPACE, il se relit à chaque
+  // affichage : renommer « Appartement 1 » en « 3e gauche » doit suivre partout,
+  // et une copie figée dans dix espaces aurait gardé l'ancien nom.
+  const libelleEspace = (e) => (e.lot && nomDuLot(e.lot)
+    ? `${nomDuLot(e.lot)} · ${e.nom}` : e.nom);
+  const auNiveau = (e) => (e.lot || null) === (v.lotOuvert || null);
+  const nouvelIdLot = () => {
+    // Un identifiant qui ne se déduit PAS du rang : supprimer un lot
+    // renuméroterait les suivants et déplacerait les désordres de leurs pièces.
+    const pris = new Set(v.lots.map(l => l.id));
+    let n = v.lots.length + 1;
+    while (pris.has(`l${n}`)) n += 1;
+    return `l${n}`;
+  };
+
   const espacesAJour = () => {
-    const voulus = espacesDuBien({ pieces: v.pieces, type_bien: v.type_bien });
+    const voulus = [
+      ...espacesDuBien({ pieces: v.pieces, type_bien: v.type_bien }),
+      // Les pièces de chaque appartement, avec SON nombre de pièces à lui.
+      ...(parLots() ? v.lots.flatMap(l => espacesDuLot(l)) : []),
+    ];
     if (!v.espaces) {
       v.espaces = voulus;
       // La reprise des anciennes saisies : voir le commentaire de `espaces`.
@@ -432,9 +475,13 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       }
       return v.espaces;
     }
-    const parNom = new Map(v.espaces.map(e => [e.nom, e]));
+    // ⚠ LA CLÉ EST << LOT | NOM >>, PAS LE NOM SEUL : dix appartements ont
+    // chacun une « Cuisine », et apparier sur le nom aurait fait porter à toutes
+    // les cuisines de l'immeuble le désordre de la première.
+    const cle = e => `${e.lot || ''}|${e.nom}`;
+    const parNom = new Map(v.espaces.map(e => [cle(e), e]));
     const garde = e => e.desordres?.length || e.note?.trim() || e.ajoute || e.repris;
-    const suite = voulus.map(e => parNom.get(e.nom) || e);
+    const suite = voulus.map(e => parNom.get(cle(e)) || e);
     v.espaces.forEach(e => { if (!suite.includes(e) && garde(e)) suite.push(e); });
     v.espaces = suite;
     return v.espaces;
@@ -503,7 +550,10 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   // la reprise au passage (`detail`) : c'est voulu, c'est ce qui fait qu'une
   // ancienne fiche rouverte garde sa date d'apparition sur chaque désordre.
   const tousLesDesordres = () => (v.espaces || []).flatMap(e =>
-    (e.desordres || []).map(mo => ({ espace: e.nom, desordre: mo, ...detail(e, mo) })));
+    // ⚠ `libelleEspace` ET PAS `e.nom` : la fiche imprimée lit ce tableau hors
+    // du schéma, et trois lignes « Salle de bains » sans dire dans quel
+    // appartement n'indiquent plus rien.
+    (e.desordres || []).map(mo => ({ espace: libelleEspace(e), desordre: mo, ...detail(e, mo) })));
 
   const rangApparition = (lbl) => {
     const a = litApparition(lbl);
@@ -545,12 +595,28 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     const touches = (v.espaces || []).filter(e => e.desordres?.length);
     return { espaces: touches.length, desordres: touches.reduce((n, e) => n + e.desordres.length, 0) };
   };
+  // ⚠ LE COMPTE AFFICHÉ EST CELUI DU NIVEAU, LE TARIF GARDE LE TOTAL. Dans un
+  // appartement ouvert, l'en-tête du schéma parle de CET appartement -- annoncer
+  // les 14 désordres de l'immeuble au-dessus du plan d'un seul logement se lit
+  // comme 14 désordres chez lui. `compteEspaces()`, lui, ne change pas : c'est
+  // la mission qui se facture, pas le lot.
+  const compteDuNiveau = () => {
+    const touches = (v.espaces || []).filter(e => auNiveau(e) && e.desordres?.length);
+    return { espaces: touches.length, desordres: touches.reduce((n, e) => n + e.desordres.length, 0) };
+  };
+  const desordresDuLot = (id) => (v.espaces || [])
+    .filter(e => e.lot === id)
+    .reduce((n, e) => n + (e.desordres?.length || 0), 0);
 
   const carteEspace = (e, i) => {
     const n = e.desordres?.length || 0;
     return `<button type="button" class="fp-espace ${n ? 'a-desordre' : ''} ${espaceEstOuvert(i) ? 'ouvert' : ''}"
       data-espace="${i}" aria-expanded="${espaceEstOuvert(i)}">
-      <span class="fp-espace-nom">${e.nom ? esc(e.nom) : 'Pièce sans nom'}</span>
+      ${/* Le nom de l'appartement en tête quand on ne le regarde pas : trois
+            cartes « Cuisine » côte à côte ne disent plus laquelle. */ ''}
+      <span class="fp-espace-nom">${e.nom
+        ? esc((e.lot && (e.lot || null) !== (v.lotOuvert || null)) ? libelleEspace(e) : e.nom)
+        : 'Pièce sans nom'}</span>
       ${n ? `<span class="fp-espace-pastille">${n}</span>` : ''}
       ${n ? `<span class="fp-espace-liste">${esc(e.desordres.join(', '))}</span>` : ''}
       ${e.gravite ? `<span class="fp-espace-grav g-${esc(e.gravite.toLowerCase())}">${esc(e.gravite)}</span>` : ''}
@@ -763,36 +829,94 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   // inventer une le poserait à un endroit que personne n'a dit.
   const blocPlan = () => {
     const espaces = espacesAJour();
-    const c = compteEspaces();
-    const dessines = DESSINES(v.type_bien);
+    // ⚠ LE TYPE DE BIEN PEUT CHANGER APRÈS COUP, et il change à l'étape
+    // d'avant. Passer d'Immeuble à Maison laissait l'écran DANS l'appartement :
+    // un plan de maison filtré sur les pièces d'un lot (une seule case), et un
+    // bouton « Revenir à l'immeuble » alors qu'il n'y a plus d'immeuble.
+    if (!parLots()) v.lotOuvert = null;
+    const lotO = v.lotOuvert ? leLot(v.lotOuvert) : null;
+    // Un indice d'appartement qui ne désigne plus rien ne doit pas laisser
+    // l'écran sur un plan vide.
+    if (v.lotOuvert && !lotO) v.lotOuvert = null;
+    // ⚠ DEUX NIVEAUX, DEUX COMPTES, ET AUCUN DES DEUX NE MENT. Dans un
+    // appartement ouvert, l'en-tête parle de CET appartement. Sur le plan de
+    // l'immeuble il parle de TOUTE la mission : s'en tenir au niveau y aurait
+    // affiché « Aucun désordre repéré » juste au-dessus d'une case
+    // « 3e gauche · 1 désordre » -- deux chiffres côte à côte qui se contredisent.
+    const c = v.lotOuvert ? compteDuNiveau() : compteEspaces();
+    // ⚠ DANS UN APPARTEMENT, AUCUNE ANNEXE N'EST DESSINÉE : la façade, la
+    // toiture et la cave appartiennent à l'immeuble et sont déjà sur SON plan.
+    // Les redessiner ici ferait saisir deux fois le même désordre.
+    const dessines = v.lotOuvert ? [] : DESSINES(v.type_bien);
     // ⚠ LES PRINCIPALES ET LES SERVICES SONT DESSINÉS PAR LEUR GROUPE, les
     // annexes par leur NOM : un filtre sur le seul nom aurait fait tomber TOUTES
     // les pièces dans « hors du schéma », c'est-à-dire le dessin vide et la
     // liste entière en dessous.
+    // ⚠ UN ESPACE DONT L'APPARTEMENT N'EST PLUS UN NIVEAU NE DOIT PAS
+    // DISPARAÎTRE DE L'ÉCRAN EN RESTANT DANS LA DONNÉE. C'est exactement le piège
+    // déjà écrit plus bas pour un motif coché absent de sa liste : invisible,
+    // impossible à décocher, et il continue de compter dans le tarif et de
+    // sortir dans `problematique`. Le bien repassé d'Immeuble à Maison, ses
+    // pièces d'appartement tombent donc ici, sous leur nom complet.
+    // (Un orphelin VIDE, lui, a déjà été balayé par `espacesAJour`.)
+    const orphelin = (e) => !!e.lot && !parLots();
     const hors = espaces.map((e, i) => ({ e, i }))
-      .filter(({ e }) => e.groupe === 'annexe' && !dessines.includes(e.nom));
+      .filter(({ e }) => (orphelin(e)
+        || (auNiveau(e) && e.groupe === 'annexe' && !dessines.includes(e.nom))));
+    // Les cases des appartements, sur le plan de l'immeuble seulement.
+    const cases = (parLots() && !v.lotOuvert) ? v.lots.map(l => {
+      const n = desordresDuLot(l.id);
+      return {
+        nom: l.nom || 'Appartement sans nom', lotId: l.id, n,
+        sous: n ? `${n} désordre${n > 1 ? 's' : ''}`
+          : (l.pieces ? `${esc(l.pieces)} pièce${nombreLu(l.pieces) > 1 ? 's' : ''}` : 'à décrire'),
+      };
+    }) : [];
+    const pieces = (p) => `${esc(p)} pièce${nombreLu(p) > 1 ? 's' : ''}`;
     return `
     <div class="fp-plan-tete">
-      <span>${v.pieces ? `${esc(v.pieces)} pièce${nombreLu(v.pieces) > 1 ? 's' : ''}` : 'Nombre de pièces non renseigné'}${
-        v.surface ? ` · ${esc(v.surface)}` : ''} · ${esc(v.type_bien || 'type de bien non renseigné')}</span>
+      <span>${lotO
+        ? `${esc(lotO.nom || 'Appartement sans nom')} · ${lotO.pieces ? pieces(lotO.pieces) : 'nombre de pièces non renseigné'}`
+        : `${parLots() ? (v.lots.length
+            ? `${v.lots.length} appartement${v.lots.length > 1 ? 's' : ''}`
+            : 'Aucun appartement décrit')
+          : (v.pieces ? pieces(v.pieces) : 'Nombre de pièces non renseigné')}${
+          v.surface ? ` · ${esc(v.surface)}` : ''} · ${esc(v.type_bien || 'type de bien non renseigné')}`}</span>
       <span class="fp-plan-compte">${c.desordres
         ? `${c.desordres} désordre${c.desordres > 1 ? 's' : ''} dans ${c.espaces} espace${c.espaces > 1 ? 's' : ''}`
         : 'Aucun désordre repéré'}</span>
     </div>
-    <div class="fp-dessin" style="${teinte()}">${planSvg(espaces, v.type_bien, v.espacesOuverts)}</div>
+    ${/* ⚠ LA SORTIE AVANT LE DESSIN, PAS APRÈS : le plan d'un appartement est
+          long, et un retour tout en bas se cherche. */ ''}
+    ${lotO ? `
+      <div class="fp-plan-pied fp-lot-barre">
+        <button type="button" class="btn ghost" id="fp-retour-immeuble">← Revenir à l’immeuble</button>
+        <label class="mail-champ"><span>Nom de l’appartement</span>
+          <input id="fp-lot-nom" value="${esc(lotO.nom || '')}" placeholder="3e gauche"></label>
+        <label class="mail-champ"><span>Nombre de pièces</span>
+          <input id="fp-lot-pieces" value="${esc(lotO.pieces || '')}" placeholder="3" inputmode="numeric"></label>
+      </div>` : ''}
+    <div class="fp-dessin" style="${teinte()}">${planSvg(espaces, v.type_bien, v.espacesOuverts,
+      { lots: cases, lotOuvert: v.lotOuvert })}</div>
     ${hors.length ? `
       <div class="fp-plan-groupe">Hors du schéma</div>
       <div class="fp-plan" style="${teinte()}">${hors.map(({ e, i }) => carteEspace(e, i)).join('')}</div>` : ''}
     <div class="fp-plan-pied">
+      ${parLots() && !v.lotOuvert
+        ? '<button type="button" class="btn ghost" id="fp-ajout-lot">+ Appartement</button>' : ''}
       <button type="button" class="btn ghost" id="fp-ajout-espace">+ Ajouter un espace</button>
-      <em class="mf-champ-aide">${v.pieces
-        ? 'Schéma de repérage : il situe les désordres, il ne représente pas le plan du bien.'
-        : 'Renseignez le nombre de pièces à l’étape Mission pour que les chambres apparaissent.'}</em>
+      <em class="mf-champ-aide">${parLots() && !v.lotOuvert
+        ? 'Ajoutez les appartements visités un par un, puis ouvrez-en un pour décrire ses pièces.'
+        : (v.lotOuvert || v.pieces
+          ? 'Schéma de repérage : il situe les désordres, il ne représente pas le plan du bien.'
+          : 'Renseignez le nombre de pièces à l’étape Mission pour que les chambres apparaissent.')}</em>
     </div>
     ${/* ⚠ TOUS LES ESPACES OUVERTS, DANS L'ORDRE DES CLICS (08/12/2026) : le
           panneau suivant se pose SOUS le précédent au lieu de le remplacer.
-          `filter` écarte un indice qui ne désigne plus rien. */ ''}
-    ${v.espacesOuverts.filter(i => v.espaces[i]).map(i => panneauEspace(i)).join('')}`;
+          `filter` écarte un indice qui ne désigne plus rien -- ET un espace d'un
+          AUTRE niveau : sans ça, revenir à l'immeuble laissait sous son plan les
+          panneaux des pièces de l'appartement qu'on vient de quitter. */ ''}
+    ${v.espacesOuverts.filter(i => v.espaces[i] && auNiveau(v.espaces[i])).map(i => panneauEspace(i)).join('')}`;
   };
 
   // ------------------------------------------------ le dépôt de documents
@@ -1341,7 +1465,14 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       });
       poser('#fp-annee', 'annee'); poser('#fp-surface', 'surface'); poser('#fp-pieces', 'pieces');
       poser('#fp-bien-rue', 'adresse'); poser('#fp-bien-cp', 'code_postal'); poser('#fp-bien-ville', 'ville');
-      choisir('#fp-type', 'type_bien'); choisir('#fp-occupation', 'occupation');
+      // ⚠ LE TYPE DE BIEN REDESSINE, les autres listes non : lui seul change
+      // L'ÉCRAN -- choisir « Immeuble » retire le champ « Nombre de pièces » (il
+      // se saisit dans chaque appartement) et change le schéma de l'étape
+      // suivante. Sans ça le champ restait là jusqu'au prochain redessin, et on
+      // pouvait y taper un nombre qui n'allait nulle part.
+      const selType = corps.querySelector('#fp-type');
+      if (selType) selType.onchange = () => { v.type_bien = selType.value; dessine(); };
+      choisir('#fp-occupation', 'occupation');
       choisir('#fp-visite', 'date_visite');
       choisir('#fp-stage', 'stage'); choisir('#fp-owner', 'owner_id');
       return;
@@ -1374,7 +1505,62 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         corps.querySelectorAll('[data-dz-libre]').forEach(ch => {
           v.dzLibre[ch.dataset.dzLibre] = ch.value;
         });
+        // ⚠ LE NOM ET LES PIÈCES DE L'APPARTEMENT AUSSI : taper « 3e gauche » puis
+        // cliquer une pièce redessine, et sans cette reprise le nom repartait à
+        // « Appartement 1 » sans un mot. C'est la même raison que `data-nom-espace`
+        // juste au-dessus.
+        const lo = v.lotOuvert && leLot(v.lotOuvert);
+        if (lo) {
+          const nm = corps.querySelector('#fp-lot-nom');
+          const pc = corps.querySelector('#fp-lot-pieces');
+          if (nm) lo.nom = nm.value;
+          if (pc) lo.pieces = pc.value;
+        }
       };
+
+      // ⚠ ON ENTRE DANS L'APPARTEMENT, ON N'OUVRE PAS UN PANNEAU : la case d'un
+      // lot n'est pas un espace, elle n'a pas d'indice dans `v.espaces`, et son
+      // clic CHANGE DE PLAN (08/12/2026, Élodie : « sélectionner un appartement
+      // et après avoir le plan de l'appartement »).
+      corps.querySelectorAll('[data-lot]').forEach(b => b.onclick = () => {
+        avantRedessin();
+        v.lotOuvert = b.dataset.lot;
+        // Les panneaux ouverts à l'étage du dessus ne concernent plus ce qu'on
+        // regarde : les garder aurait affiché la façade sous le plan d'un salon.
+        v.espacesOuverts = [];
+        dessine();
+      });
+      corps.querySelector('#fp-retour-immeuble')?.addEventListener('click', () => {
+        avantRedessin();
+        v.lotOuvert = null;
+        v.espacesOuverts = [];
+        dessine();
+      });
+      corps.querySelector('#fp-ajout-lot')?.addEventListener('click', () => {
+        avantRedessin();
+        // ⚠ ON L'OUVRE TOUT DE SUITE : l'expert vient de dire qu'il visite cet
+        // appartement, et la case vide sur le plan de l'immeuble demanderait un
+        // clic de plus pour commencer à le décrire -- « trop de clics » est l'un
+        // des quatre griefs que cet écran doit corriger.
+        const id = nouvelIdLot();
+        v.lots = [...v.lots, { id, nom: `Appartement ${v.lots.length + 1}`, pieces: '' }];
+        v.lotOuvert = id;
+        v.espacesOuverts = [];
+        dessine();
+        corps.querySelector('#fp-lot-nom')?.focus();
+      });
+      // Le nom et le nombre de pièces de l'appartement ouvert. Le nombre
+      // REDESSINE (il crée les chambres), le nom non : il se retaperait à chaque
+      // lettre, et `avantRedessin` le garde de toute façon.
+      const lotNom = corps.querySelector('#fp-lot-nom');
+      if (lotNom) lotNom.oninput = () => {
+        const l = leLot(v.lotOuvert); if (l) l.nom = lotNom.value;
+      };
+      const lotPieces = corps.querySelector('#fp-lot-pieces');
+      if (lotPieces) {
+        lotPieces.oninput = () => { const l = leLot(v.lotOuvert); if (l) l.pieces = lotPieces.value; };
+        lotPieces.onchange = () => { avantRedessin(); dessine(); };
+      }
 
       corps.querySelectorAll('[data-espace]').forEach(b => b.onclick = () => {
         avantRedessin();
@@ -1524,7 +1710,10 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         // lui qui ouvre le champ de nom et le champ libre de désordre.
         // ⚠ SANS NOM, exprès : le champ reçoit le focus juste après, et un
         // « Espace 7 » à effacer d'abord est un geste de plus.
-        v.espaces.push({ nom: '', groupe: 'annexe',
+        // ⚠ `lot` : UN ESPACE AJOUTÉ DANS UN APPARTEMENT LUI APPARTIENT. Sans
+        // cette marque il se serait posé au niveau de l'immeuble, donc
+        // invisible depuis l'appartement où on vient de le créer.
+        v.espaces.push({ nom: '', groupe: 'annexe', lot: v.lotOuvert || undefined,
           ajoute: true, desordres: [], gravite: '', note: '' });
         const i = v.espaces.length - 1;
         v.espacesOuverts = [...v.espacesOuverts, i];
@@ -1627,7 +1816,8 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     occupation: v.occupation,
     adresse: [v.adresse, v.code_postal, v.ville].filter(Boolean).join(', '),
     motifs: motifsDesEspaces(), description: v.description,
-    espaces: v.espaces || [], espaces_resume: resumeEspaces(v.espaces || []),
+    lots: v.lots,
+    espaces: v.espaces || [], espaces_resume: resumeEspaces(v.espaces || [], v.lots),
     // La liste à plat des désordres, avec leur espace et leur détail. ⚠ C'est
     // ELLE que lit la fiche imprimée : `espaces` garde la forme du schéma,
     // celle-ci se lit en tableau sans connaître les espaces.

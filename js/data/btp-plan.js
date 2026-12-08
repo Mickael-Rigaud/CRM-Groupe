@@ -25,14 +25,23 @@ const pastille = (n, cx, cy) => (n
   : '');
 
 // Une zone cliquable rectangulaire : le cas courant.
+// ⚠ `opt.attr` REMPLACE `data-espace` QUAND LA CASE DESIGNE AUTRE CHOSE : sur
+// le plan d'un immeuble, une case est un APPARTEMENT (`data-lot`), pas un
+// espace. Dupliquer la fonction aurait fait diverger deux dessins de case.
 function zone(e, x, y, w, h, opt = {}) {
-  const n = e.desordres?.length || 0;
+  // ⚠ `opt.n` EST LE COMPTE D'UNE CASE QUI N'EST PAS UN ESPACE : un
+  // appartement d'immeuble totalise les désordres de SES pièces, et il n'a pas
+  // de liste `desordres` à lui -- lui en fabriquer une ferait un second
+  // décompte à côté de `compteEspaces()`, qui finirait par le contredire.
+  const n = opt.n ?? (e.desordres?.length || 0);
   const petit = w < 124 || h < 46;
   const cls = ['pl-z', n ? 'a-desordre' : '', e.ouvert ? 'ouvert' : '', opt.cls || ''].filter(Boolean).join(' ');
-  return `<g class="${cls}" data-espace="${e.i}" tabindex="0" role="button" aria-label="${esc(e.nom)}">
+  const attr = opt.attr || `data-espace="${e.i}"`;
+  const sous = opt.sous || (n ? `${n} désordre${n > 1 ? 's' : ''}` : '');
+  return `<g class="${cls}" ${attr} tabindex="0" role="button" aria-label="${esc(e.nom)}">
     <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${opt.rx ?? 5}"/>
-    <text class="pl-nom ${petit ? 'pl-nom-p' : ''}" x="${x + w / 2}" y="${y + (n && !petit ? h / 2 - 3 : h / 2 + 4)}">${esc(e.nom)}</text>
-    ${n && !petit ? `<text class="pl-sub" x="${x + w / 2}" y="${y + h / 2 + 14}">${e.desordres.length} désordre${n > 1 ? 's' : ''}</text>` : ''}
+    <text class="pl-nom ${petit ? 'pl-nom-p' : ''}" x="${x + w / 2}" y="${y + (sous && !petit ? h / 2 - 3 : h / 2 + 4)}">${esc(e.nom)}</text>
+    ${sous && !petit ? `<text class="pl-sub" x="${x + w / 2}" y="${y + h / 2 + 14}">${esc(sous)}</text>` : ''}
     ${pastille(n, x + w - 12, y + 12)}
   </g>`;
 }
@@ -69,7 +78,8 @@ function bandes(liste, x, y, w, h, gap = 6) {
   for (let i = 0; i < r; i += 1) {
     const bout = liste.slice(k, k + parRangee);
     k += parRangee;
-    svg += bout.map((e, j) => zone(e, x + j * (lw + gap), y + i * (h + gap), lw, h)).join('');
+    svg += bout.map((e, j) => zone(e, x + j * (lw + gap), y + i * (h + gap), lw, h,
+      e.lotId ? { attr: `data-lot="${e.lotId}"`, cls: 'pl-lot', sous: e.sous, n: e.n } : {})).join('');
   }
   return { svg, hauteur: r * h + (r - 1) * gap };
 }
@@ -105,16 +115,28 @@ export const DESSINES = (type) => ANNEXES_DESSINEES[type] || ANNEXES_DESSINEES.d
 // ⚠ `ouvert` EST DEVENU UNE LISTE (08/12/2026) : plusieurs espaces se
 // remplissent maintenant côte à côte, en liste sous le dessin. Un seul index
 // est encore accepté, pour les appels qui n'ont pas bougé.
-export function planSvg(espaces, type, ouvert = null) {
+// ⚠ `opt.lots` SONT LES APPARTEMENTS D'UN IMMEUBLE, et `opt.lotOuvert` dit
+// qu'on regarde le plan de l'un d'eux. Le module ne porte toujours aucun etat :
+// les deux lui viennent de `btp-projet.js`, qui les detient.
+export function planSvg(espaces, type, ouvert = null, opt = {}) {
   // ⚠ Les principales et les services entrent par leur GROUPE, les annexes par
   // leur NOM : c'est pourquoi `DESSINES` ne liste que les secondes.
   const ouverts = Array.isArray(ouvert) ? ouvert : (ouvert == null ? [] : [ouvert]);
-  const E = espaces.map((e, i) => ({ ...e, i, ouvert: ouverts.includes(i) }));
+  // ⚠ L'INDICE RESTE CELUI DE LA LISTE COMPLETE, et c'est pour ça que le tri
+  // se fait ICI et pas chez l'appelant : `data-espace` sert à retrouver
+  // `v.espaces[i]` au clic. Filtrer avant l'appel aurait décalé tous les
+  // indices dès qu'un appartement est ouvert, et le clic aurait ouvert le
+  // panneau d'un autre espace.
+  const E = espaces.map((e, i) => ({ ...e, i, ouvert: ouverts.includes(i) }))
+    .filter(e => (e.lot || null) === (opt.lotOuvert || null));
   const par = nom => E.find(e => e.nom === nom);
   const principales = E.filter(e => e.groupe === 'principal');
   const service = E.filter(e => e.groupe === 'service');
-  const dessin = { Appartement: appart, Immeuble: immeuble, 'Local pro': local }[type] || maison;
-  const { svg, hauteur } = dessin({ par, principales, service });
+  // ⚠ UN LOT OUVERT PREND LE PAS SUR LE TYPE DE BIEN : on regarde le plan de
+  // l'appartement, pas celui de l'immeuble qui le contient.
+  const dessin = opt.lotOuvert ? logement
+    : ({ Appartement: appart, Immeuble: immeuble, 'Local pro': local }[type] || maison);
+  const { svg, hauteur } = dessin({ par, principales, service, lots: opt.lots || [] });
   return `<svg class="pl-svg" viewBox="0 0 ${W} ${hauteur}" xmlns="http://www.w3.org/2000/svg">
     ${svg}
   </svg>`;
@@ -175,14 +197,20 @@ function appart({ par, principales, service }) {
 }
 
 // --------------------------------------------------------------- IMMEUBLE
-function immeuble({ par, principales, service }) {
+function immeuble({ par, principales, service, lots }) {
   const toit = par('Toiture'), fac = par('Façade'), pc = par('Parties communes');
   const ss = par('Sous-sol / cave'), ext = par('Extérieur');
   const X = 190, Wm = 520, mur = 28, D = X + Wm;
-  const bp = bandes(principales, X, 88, Wm, 82);
-  const yServ = 88 + bp.hauteur + 8;
+  // ⚠ UN IMMEUBLE N'A PLUS DE PIECES A SON NIVEAU (08/12/2026) : a leur place,
+  // ses APPARTEMENTS. `principales` et `service` restent pris en compte pour les
+  // fiches enregistrées AVANT ce jour, qui en portent encore -- les ignorer
+  // aurait fait disparaître leurs désordres du schéma.
+  const bl = bandes(lots, X, 88, Wm, 64);
+  const yPr = 88 + bl.hauteur + (lots.length ? 8 : 0);
+  const bp = bandes(principales, X, yPr, Wm, 82);
+  const yServ = yPr + bp.hauteur + (principales.length ? 8 : 0);
   const bs = bandes(service, X, yServ, Wm, 64);
-  const yPc = yServ + bs.hauteur + 8;
+  const yPc = yServ + bs.hauteur + (service.length ? 8 : 0);
   const TERRE = yPc + 48 + 22;
   const svg = `
   ${ext ? forme(ext, `<rect x="36" y="${TERRE}" width="${W - 72}" height="96" rx="8"/>`,
@@ -191,12 +219,32 @@ function immeuble({ par, principales, service }) {
   ${fac ? forme(fac,
     `<rect x="${X - mur}" y="84" width="${mur}" height="${TERRE - 84}"/><rect x="${D}" y="84" width="${mur}" height="${TERRE - 84}"/>`,
     X - mur / 2, (84 + TERRE) / 2, { rotation: true, px: X - mur / 2, py: 106 }) : ''}
+  ${bl.svg}
   ${bp.svg}
   ${bs.svg}
   ${pc ? zone(pc, X, yPc, Wm, 48) : ''}
   <line class="pl-terre" x1="36" y1="${TERRE}" x2="${W - 36}" y2="${TERRE}"/>
   ${ss ? zone(ss, X, TERRE + 20, Wm, 52, { cls: 'pl-creuse' }) : ''}`;
   return { svg, hauteur: TERRE + 116 };
+}
+
+// ------------------------------------------------- UN APPARTEMENT D'IMMEUBLE
+// ⚠ CE N'EST PAS `appart()` : celui-là dessine un appartement COMME BIEN, avec
+// sa façade, les parties communes et la cave de son immeuble. Ici l'immeuble est
+// déjà décrit sur son propre plan, et les redessiner ferait saisir deux fois le
+// même désordre à deux endroits qui finiraient par se contredire.
+function logement({ principales, service }) {
+  const X = 130, Wm = 640;
+  const bp = bandes(principales, X, 76, Wm, 86);
+  const yServ = 76 + bp.hauteur + 8;
+  const bs = bandes(service, X, yServ, Wm, 68);
+  const bas = yServ + bs.hauteur + 24;
+  const svg = `
+  <rect class="pl-cadre" x="96" y="28" width="716" height="${bas - 28}" rx="12"/>
+  <text class="pl-etiq" x="114" y="54">L’appartement</text>
+  ${bp.svg}
+  ${bs.svg}`;
+  return { svg, hauteur: bas + 18 };
 }
 
 // -------------------------------------------------------------- LOCAL PRO

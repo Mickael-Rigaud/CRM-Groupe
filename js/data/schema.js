@@ -574,7 +574,16 @@ export const GRAVITES = ['Léger', 'Moyen', 'Grave'];
 
 // Fabrique la liste des espaces d'un bien. `pieces` est le nombre au sens
 // immobilier ; sans lui on ne pose que le séjour, et l'écran dit pourquoi.
+// ⚠ LES PIECES D'UN IMMEUBLE N'EXISTENT PAS A SON NIVEAU (08/12/2026) : il ne
+// rend que son bâti (façade, toiture, parties communes, sous-sol, extérieur).
+// Les pièces vivent dans ses appartements, fabriqués par `espacesDuLot`.
+export const SANS_PIECES_PROPRES = ['Immeuble'];
+
 export function espacesDuBien({ pieces, type_bien } = {}) {
+  if (SANS_PIECES_PROPRES.includes(type_bien)) {
+    return (ESPACES_ANNEXES[type_bien] || ESPACES_ANNEXES.defaut)
+      .map(nom => ({ nom, groupe: 'annexe', desordres: [], gravite: '', note: '' }));
+  }
   const n = nombreLu(pieces);
   const liste = [{ nom: 'Séjour', groupe: 'principal' }];
   // n pièces = un séjour + (n-1) chambres. Plafonné à douze : au-delà c'est une
@@ -588,14 +597,37 @@ export function espacesDuBien({ pieces, type_bien } = {}) {
   return liste.map(e => ({ ...e, desordres: [], gravite: '', note: '' }));
 }
 
+// Les espaces d'UN appartement d'immeuble. Même découpe qu'un appartement
+// ordinaire -- pièces principales puis pièces de service --, moins ce qui
+// appartient au bâtiment : ni façade, ni parties communes, ni cave, qui sont
+// déjà sur le plan de l'immeuble et n'ont pas à y figurer deux fois.
+// ⚠ `lot` EST L'IDENTIFIANT DE L'APPARTEMENT, PAS SON NOM : il se renomme, et
+// un nom changé ne doit pas détacher ses pièces.
+export function espacesDuLot(lot = {}) {
+  const n = nombreLu(lot.pieces);
+  const liste = [{ nom: 'Séjour', groupe: 'principal' }];
+  for (let i = 1; i <= Math.min(Math.max((n || 1) - 1, 0), 11); i += 1) {
+    liste.push({ nom: `Chambre ${i}`, groupe: 'principal' });
+  }
+  servicesDuBien('Appartement').forEach(nom => liste.push({ nom, groupe: 'service' }));
+  return liste.map(e => ({ ...e, lot: lot.id, desordres: [], gravite: '', note: '' }));
+}
+
 // Ce que le schéma dit en une phrase, pour la fiche d'affaire et la feuille
 // imprimée. ⚠ Il est CALCULÉ à l'enregistrement et rangé dans la copie : la
 // fiche ne sait pas lire un tableau d'objets, et lui demander de le rendre
 // aurait mis la mise en forme à deux endroits.
-export const resumeEspaces = (espaces = []) => espaces
-  .filter(e => e.desordres?.length)
-  .map(e => `${e.nom} : ${e.desordres.join(', ')}${e.gravite ? ` (${e.gravite.toLowerCase()})` : ''}`)
-  .join(' · ');
+// ⚠ `lots` EST OPTIONNEL, ET C'EST VOULU : un résumé d'immeuble doit dire DANS
+// QUEL appartement se trouve la salle de bains (08/12/2026), mais les fiches
+// enregistrées avant ce jour n'ont pas de lots -- les exiger aurait rendu leur
+// résumé vide. Sans la liste, on retombe sur le nom seul, comme avant.
+export const resumeEspaces = (espaces = [], lots = []) => {
+  const nomLot = (id) => lots.find(l => l.id === id)?.nom || '';
+  return espaces
+    .filter(e => e.desordres?.length)
+    .map(e => `${e.lot && nomLot(e.lot) ? `${nomLot(e.lot)} · ` : ''}${e.nom} : ${e.desordres.join(', ')}${e.gravite ? ` (${e.gravite.toLowerCase()})` : ''}`)
+    .join(' · ');
+};
 
 export const OFFRE_EXPERTISE_NOTE = "Tarifs TTC « à partir de », établis selon la nature de la mission, la surface du bien, la complexité du dossier et le lieu d'intervention. Un devis est établi avant toute intervention.";
 
