@@ -169,6 +169,11 @@ const STYLE_FICHE_BTP = `<style>
 .fpb-tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .fpb-tete h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
 .fpb-tete .pill-tabs { margin: 0 0 0 auto; }
+/* ⚠ LES DEUX OUTILS SONT COLLES AU TITRE, PAS POUSSES A DROITE (08/12/2026,
+   Elodie : « en haut entre fiche projet et le dossier et facturation »). Ce
+   sont les onglets qui portent la marge automatique : poser la meme ici
+   enverrait les deux groupes se toucher au milieu. */
+.fpb-outils { display: flex; gap: 6px; flex-wrap: wrap; }
 .fpb-fermer { border: 0; background: transparent; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 8px; }
 .fpb-fermer:hover { background: #EEF2F8; }
 /* ⚠ PAS DE CAPITALES : le CRM pose un h3 en majuscules et en lettres
@@ -911,6 +916,25 @@ export function openDeal(id, onChange) {
         <div class="fpb-form">
           <div class="fpb-tete">
             <h2>Fiche projet</h2>
+            ${/* ⚠ CHECK-LIST ET RAPPORT PORTENT L'AFFAIRE OUVERTE (08/12/2026).
+                  Ils vivaient dans l'en-tête du pipeline, où ils ouvraient la
+                  LISTE de toutes les visites : il fallait y retrouver son
+                  client à la main, alors qu'on venait de sa fiche. D'ici, le
+                  lien dit DE QUEL dossier il s'agit, et l'écran ouvre la
+                  check-list ou le rapport de ce dossier — ou propose de créer
+                  la visite, l'affaire déjà remplie.
+                  ⚠ LES DEUX MÉTIERS N'ONT PAS LES MÊMES ÉCRANS : l'expertise
+                  travaille par VISITE (`?affaire=`, l'écran remonte au relevé),
+                  l'AMO par MISSION (`?mission=`, déjà l'identifiant de
+                  l'affaire). Un seul paramètre pour les deux aurait ouvert un
+                  écran vide d'un côté. */ ''}
+            <div class="fpb-outils">${(missionDe(d) === 'amo' ? [
+    ['Check-list', `#/btp/amo-checklist?mission=${encodeURIComponent(id)}`],
+    ['Rapport', '#/btp/amo-rapport'],
+  ] : [
+    ['Check-list', `#/btp/expertise-checklist?affaire=${encodeURIComponent(id)}`],
+    ['Rapport', `#/btp/expertise-rapport?affaire=${encodeURIComponent(id)}`],
+  ]).map(([mot, href]) => `<a class="btn ghost sm" data-outil href="${href}">${esc(mot)}</a>`).join('')}</div>
             <!-- ⚠ LA FACTURATION RESTE DERRIERE SON ONGLET (25/09/2026) : six
                  lignes de chiffres et le bloc Henrri au milieu du dossier
                  noyaient le projet. L'onglet n'était pas dans la maquette ;
@@ -1246,6 +1270,17 @@ export function openDeal(id, onChange) {
     // rubriques numérotées, tout en `fpb-` dans `STYLE_FICHE_BTP`.
     m.classList.toggle('fpb', d.activity === 'btp');
     const refresh = () => { render(); onChange?.(); };
+
+    // ⚠ UN OUTIL FERME LA FENÊTRE AVANT DE NAVIGUER. Rien ne ferme la modale
+    // sur un changement d'adresse : le lien seul aurait affiché la check-list
+    // DERRIÈRE la fiche projet, backdrop compris, et le corps de la page serait
+    // resté bloqué au défilement (`no-scroll`).
+    m.querySelectorAll('[data-outil]').forEach(a => a.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const ou = a.getAttribute('href');
+      closeModal();
+      location.hash = ou;
+    }));
 
     // ⚠ LES ONGLETS NE RECHARGENT RIEN : ils montrent et cachent deux blocs
     // déjà rendus. Redessiner à chaque clic perdrait la note en cours de

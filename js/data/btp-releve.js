@@ -45,6 +45,19 @@ export const releves = () => scope.canBtp
       .sort((a, b) => String(b.date_visite).localeCompare(String(a.date_visite)))
   : [];
 
+// La visite d'une affaire, pour les deux ecrans qu'on ouvre DEPUIS une fiche
+// projet (check-list et rapport, 08/12/2026).
+// ⚠ UNE AFFAIRE PEUT EN PORTER PLUSIEURS : contre-visite, second passage, une
+// visite ouverte par erreur. On rend la PLUS RECENTE - `releves()` trie deja
+// par date de visite decroissante -, jamais « la premiere trouvee », qui serait
+// la plus ancienne et qui changerait de sens le jour d'une contre-visite.
+// ⚠ ELLE PASSE PAR `releves()`, DONC PAR LE PERIMETRE : une affaire qu'on n'a
+// pas le droit de voir rend null, comme si elle n'avait pas de visite. Lire
+// `btp_releves` en direct aurait rendu une ligne que la base refuserait
+// ensuite d'ouvrir.
+export const releveDeLAffaire = (dealId) =>
+  (dealId ? releves().find(r => r.deal_id === dealId) : null) || null;
+
 export const reponsesDe = (releveId) =>
   db.t('btp_releve_reponses').filter(r => r.releve_id === releveId);
 

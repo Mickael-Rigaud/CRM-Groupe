@@ -31,7 +31,7 @@ import { cadreBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js'
 import { ALERTE, ouvrirImage } from './btp-atlas.js';
 import {
   ETATS, SEAU_RELEVES, zones, pointsDe, tousLesPoints,
-  releves, reponsesDe, bilan, creerReleve, majReleve, repondre, deposerPhoto,
+  releves, releveDeLAffaire, reponsesDe, bilan, creerReleve, majReleve, repondre, deposerPhoto,
 } from '../data/btp-releve.js';
 
 const KEY = 'btp';
@@ -56,7 +56,14 @@ const num = (n) => String(n).padStart(2, '0');
 const lireAdresse = () => {
   const p = new URLSearchParams(location.hash.split('?')[1] || '');
   const n = (v) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : null; };
-  return { ouvert: p.get('visite') || null, zone: n(p.get('zone')) ?? 1, point: n(p.get('point')) };
+  // ⚠ `affaire` EST UN POINT D'ENTREE, PAS UN ETAT (08/12/2026) : il arrive
+  // de l'en-tete de la fiche projet, qui sait de quel dossier elle parle mais
+  // pas s'il a deja une visite. L'ecran le resout une fois - visite existante,
+  // ou creation avec l'affaire deja remplie - puis l'adresse reprend sa forme
+  // normale (`?visite=`). `ecrireAdresse` ne le recopie donc pas : un
+  // rechargement doit retomber sur la visite, pas redemander laquelle creer.
+  return { ouvert: p.get('visite') || null, affaire: p.get('affaire') || null,
+    zone: n(p.get('zone')) ?? 1, point: n(p.get('point')) };
 };
 
 // ⚠ `replaceState`, PAS `pushState` : cocher quinze points empilerait quinze
@@ -178,7 +185,23 @@ export const btpChecklistPage = {
       lier(root, etat, dessine);
     };
 
+    // ⚠ VENU D'UNE FICHE PROJET : on ouvre SA visite, pas la liste de toutes
+    // les visites du cabinet. C'est tout l'interet du bouton - avant, il
+    // fallait retrouver a la main le client dont on sortait de la fiche.
+    if (etat.affaire && !etat.ouvert) {
+      const r = releveDeLAffaire(etat.affaire);
+      if (r) { etat.ouvert = r.id; etat.affaire = null; }
+    }
+
     dessine();
+
+    // Aucune visite sur cette affaire : on propose de la creer, l'affaire deja
+    // remplie. APRES `dessine()`, pour que la fenetre s'ouvre par-dessus un
+    // ecran deja peint et qu'annuler laisse quelque chose d'utilisable.
+    if (etat.affaire) {
+      const cible = etat.affaire; etat.affaire = null;
+      nouvelleVisite(etat, dessine, cible);
+    }
     return { refresh: dessine, destroy: coquille.retirer };
   },
 };
@@ -450,7 +473,7 @@ function lier(root, etat, dessine) {
 }
 
 // ------------------------------------------------------- Les gestes lourds
-async function nouvelleVisite(etat, dessine) {
+async function nouvelleVisite(etat, dessine, affairePrete) {
   const l = affairesBtp();
   if (!l.length) return toast('Aucune affaire BTP \u00e0 laquelle rattacher une visite', 'warn');
 
@@ -474,6 +497,13 @@ async function nouvelleVisite(etat, dessine) {
     return `${nomAffaire(d.id)}${a ? ' \u00b7 ' + a : ''}`;
   };
   const parLibelle = new Map(l.map(d => [libelle(d), d.id]));
+  // ⚠ L'AFFAIRE PEUT ARRIVER DEJA CHOISIE (depuis une fiche projet) : on
+  // prerempli EXACTEMENT le libelle du `datalist`, sinon la soumission ne le
+  // retrouverait pas dans `parLibelle`. On ne verrouille pas le champ : on peut
+  // etre parti de la mauvaise fiche, et un champ grise ne se corrige pas. Si
+  // l'affaire n'est pas dans la liste - perimetre, autre metier -, on ne
+  // prerempli rien plutot que d'ecrire un nom faux.
+  const dejaChoisie = affairePrete ? l.find(d => d.id === affairePrete) : null;
   const aujourdhui = new Date().toISOString().slice(0, 10);
 
   openModal('Nouvelle visite', `
@@ -481,6 +511,7 @@ async function nouvelleVisite(etat, dessine) {
       <div class="field">
         <label>Client ou affaire *</label>
         <input id="cl-affaire" list="cl-affaires" autocomplete="off" required
+               value="${dejaChoisie ? esc(libelle(dejaChoisie)) : ''}"
                placeholder="Tapez les premi\u00e8res lettres du nom\u2026">
         <datalist id="cl-affaires">
           ${l.map(d => `<option value="${esc(libelle(d))}"></option>`).join('')}

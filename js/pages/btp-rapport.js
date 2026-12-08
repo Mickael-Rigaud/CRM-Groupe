@@ -32,7 +32,7 @@ import { ALERTE } from './btp-atlas.js';
 // de se ressembler au premier réglage. Aucun cycle : le rapport descend de la
 // check-list, jamais l'inverse.
 import { boutonFiche, ouvrirPlanche } from './btp-checklist.js';
-import { SEAU_RELEVES, bilan } from '../data/btp-releve.js';
+import { SEAU_RELEVES, bilan, releveDeLAffaire } from '../data/btp-releve.js';
 import {
   PRIORITES, ORDRE_PRIORITES, OBJET_PROPOSE,
   rapportDe, creerRapport, majRapport, ecrireLigne, ajouterLigneLibre,
@@ -61,7 +61,13 @@ const jour = (d) => {
 // qu'on attend de lui.
 const lireAdresse = () => {
   const p = new URLSearchParams(location.hash.split('?')[1] || '');
-  return { ouvert: p.get('visite') || null, deplie: p.get('d') || null };
+  // ⚠ `affaire` EST UN POINT D'ENTREE, comme sur la check-list (08/12/2026) :
+  // l'en-tete de la fiche projet sait de quel dossier elle parle, pas quelle
+  // visite le porte. On remonte de l'affaire a sa visite une fois, puis
+  // l'adresse reprend sa forme normale - `ecrireAdresse` ne recopie pas
+  // `affaire`.
+  return { ouvert: p.get('visite') || null, affaire: p.get('affaire') || null,
+    deplie: p.get('d') || null };
 };
 
 // `replaceState`, jamais `pushState` : sinon chaque ouverture de section
@@ -98,13 +104,39 @@ const pastillePriorite = (p) => p
 
 function vueListe() {
   const liste = visites();
+  // Le renvoi vers la check-list emporte l'affaire quand on vient d'une fiche
+  // projet : sinon on arrive sur la liste des visites et il faut retaper le nom
+  // du client dont on sort.
+  const versCheck = '#/btp/expertise-checklist'
+    + (etat.affaire ? '?affaire=' + encodeURIComponent(etat.affaire) : '');
+  // ⚠ VENU D'UNE FICHE PROJET SANS VISITE : on le DIT, on ne deverse pas la
+  // liste des visites des autres dossiers (08/12/2026). On cliquait « Rapport »
+  // sur la fiche de M. Faure et on arrivait sur les visites de Garnier et de
+  // Petit, sans un mot pour expliquer pourquoi : l'ecran avait l'air de
+  // repondre, et c'est le pire des cas.
+  if (etat.affaire) {
+    const dd = db.t('deals').find(x => x.id === etat.affaire);
+    const ct = dd?.contact_id && db.t('contacts').find(x => x.id === dd.contact_id);
+    const qui = ct ? [ct.first_name, ct.last_name].filter(Boolean).join(' ').trim() : '';
+    const nom = qui || dd?.title || 'ce dossier';
+    return `<div class="card"><div class="card-head"><h2>Rapport de visite</h2></div>
+      <div class="empty">Aucune visite relevée sur&nbsp;: <b>${esc(nom)}</b><br>
+        <span class="small muted">Un rapport part toujours d'une check-list de visite.
+        Remplissez-en une sur ce dossier, et le rapport reprendra tout seul ce
+        qu'elle a relevé.</span>
+        <div class="form-actions" style="justify-content:center">
+          <a class="btn primary" href="${versCheck}">Ouvrir sa check-list</a>
+          <button type="button" class="btn ghost" data-liste>Toutes les visites</button>
+        </div></div></div>`;
+  }
+
   if (!liste.length) {
     return `<div class="card"><div class="card-head"><h2>Rapports de visite</h2></div>
       <div class="empty">Aucune visite relevée pour l'instant.<br>
         <span class="small muted">Un rapport part toujours d'une check-list de visite&nbsp;:
         remplissez-en une, elle apparaîtra ici.</span>
         <div class="form-actions" style="justify-content:center">
-          <a class="btn primary" href="#/btp/expertise-checklist">Ouvrir la check-list</a>
+          <a class="btn primary" href="${versCheck}">Ouvrir la check-list</a>
         </div></div></div>`;
   }
 
@@ -607,6 +639,14 @@ export const btpRapportPage = {
     if (guard(root)) return {};
     const coquille = poserEspace(root);
     Object.assign(etat, lireAdresse());
+    // ⚠ VENU D'UNE FICHE PROJET : on ouvre LE rapport de cette affaire, pas la
+    // liste de toutes les visites. Sans visite, la liste s'affiche avec son
+    // message - et son bouton renvoie a la check-list DE CETTE AFFAIRE, pour ne
+    // pas perdre le dossier en route.
+    if (etat.affaire && !etat.ouvert) {
+      const r = releveDeLAffaire(etat.affaire);
+      if (r) { etat.ouvert = r.id; etat.affaire = null; }
+    }
 
     // Le contexte : tout ce dont les sections ont besoin, calculé une fois.
     const contexte = (rel, rap) => ({
@@ -654,7 +694,10 @@ export const btpRapportPage = {
               : brut, 'err');
           }
         });
-        q('[data-liste]').forEach(b => b.onclick = () => { etat.ouvert = null; dessine(); });
+        // ⚠ ET L'AFFAIRE AVEC : `etat.affaire` fixe le rendu sur « aucune visite
+        // sur ce dossier ». Sans cette ligne, « Toutes les visites » redessinait
+        // le meme ecran et le bouton avait l'air casse.
+        q('[data-liste]').forEach(b => b.onclick = () => { etat.ouvert = null; etat.affaire = null; dessine(); });
         return;
       }
 
@@ -676,6 +719,11 @@ export const btpRapportPage = {
     // ------------------------------------------------------ les branchements
 
     function brancherListe() {
+      // ⚠ LA LISTE AUSSI PORTE UN `data-liste` DEPUIS LE 08/12/2026 : l'ecran
+      // « aucune visite sur ce dossier » offre d'elargir a toutes les visites.
+      // Sans cette ligne le bouton existait et ne faisait rien - les deux
+      // autres branchements de `data-liste` sont dans les vues de detail.
+      q('[data-liste]').forEach(b => b.onclick = () => { etat.affaire = null; dessine(); });
       q('[data-ouvrir]').forEach(c => {
         const aller = () => { etat.ouvert = c.dataset.ouvrir; etat.deplie = null; dessine(); };
         c.onclick = aller;
@@ -707,7 +755,7 @@ export const btpRapportPage = {
 
       const brancherTete = (c) => {
         q('[data-apercu]').forEach(b => b.onclick = () => apercu(contexte(c.rel, rapportDe(c.rel.id))));
-        q('[data-liste]').forEach(b => b.onclick = () => { etat.ouvert = null; etat.deplie = null; dessine(); });
+        q('[data-liste]').forEach(b => b.onclick = () => { etat.ouvert = null; etat.affaire = null; etat.deplie = null; dessine(); });
         q('[data-aller]').forEach(b => b.onclick = () => {
           root.querySelector('#' + b.dataset.aller)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         });

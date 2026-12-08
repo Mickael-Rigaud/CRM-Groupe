@@ -94,8 +94,11 @@ const ONGLETS = [
   // missions avec deux onglets "expertise" et "AMO" pour alléger le menu »).
   // Elle en remplaçait SIX : les deux métiers et leurs quatre outils.
   // ⚠ LES QUATRE OUTILS NE SONT PAS PERDUS : la check-list et le rapport sont
-  // deux boutons dans la page, qui suivent le métier affiché (choix d'Élodie le
-  // même jour : « dans la page, à côté des onglets »). Un clic au lieu de deux.
+  // deux boutons de L'EN-TÊTE DE LA FICHE PROJET depuis le 08/12/2026 (Élodie :
+  // « je voudrais retrouver ces boutons en haut entre fiche projet et le
+  // dossier »). Ils ont d'abord vécu dans l'en-tête du pipeline, du 07 au
+  // 08/12 : là-bas ils ouvraient la LISTE des visites, et il fallait retrouver
+  // son client dedans. Sur la fiche, ils portent l'affaire.
   // ⚠ LEURS ADRESSES VIVENT TOUJOURS, `#/btp/expertise` et `#/btp/amo`
   // comprises : des liens déjà partis les portent, et elles ouvrent la page
   // Missions sur le bon onglet.
@@ -594,17 +597,12 @@ const HASHS_MISSIONS = [HASH_MISSIONS, '#/btp/expertise', '#/btp/amo',
   '#/btp/expertise-checklist', '#/btp/expertise-rapport',
   '#/btp/amo-checklist', '#/btp/amo-rapport'];
 
-// Les deux outils d'un métier, ceux que le menu portait avant le 07/12/2026.
-const OUTILS = {
-  expertise: [
-    { hash: '#/btp/expertise-checklist', label: 'Check-list' },
-    { hash: '#/btp/expertise-rapport', label: 'Rapport' },
-  ],
-  amo: [
-    { hash: '#/btp/amo-checklist', label: 'Check-list' },
-    { hash: '#/btp/amo-rapport', label: 'Rapport' },
-  ],
-};
+// ⚠ `OUTILS` A ÉTÉ SUPPRIMÉ LE 08/12/2026, et c'est voulu : la table des deux
+// outils d'un métier n'avait plus qu'un lecteur, l'en-tête du pipeline, et les
+// boutons sont partis sur la fiche projet. Une table que plus personne ne lit
+// se fait rebrancher par mégarde à la première relecture. Les adresses, elles,
+// restent dans `HASHS_MISSIONS` au-dessus : le menu doit toujours s'allumer
+// quand on ouvre un de ces écrans.
 
 // L'onglet ouvert est une préférence d'écran, comme la période des objectifs
 // juste en dessous : localStorage, propre à ce navigateur. On ne veut pas
@@ -1813,16 +1811,18 @@ const pageMissions = () => ({
         }).join('')}</div>
         </section>
         <div class="bd-corps btp-page-mission">
-        ${/* ⚠ CHECK-LIST ET RAPPORT SONT DANS L'EN-TÊTE DU PIPELINE, pas sur une
-              ligne à eux (07/12/2026). Élodie : « on va mettre check list et rapport
-              ailleurs », puis ce coin-là devant quatre emplacements proposés. La
-              ligne qu'ils occupaient seuls coûtait environ 50 px pour deux boutons.
-              Ils suivent toujours le métier affiché : `OUTILS[mission]`. */ ''}
+        ${/* ⚠ CHECK-LIST ET RAPPORT NE SONT PLUS ICI (08/12/2026). Ils ont tenu
+              un jour dans cet en-tête, et le défaut est apparu à l'usage : d'ici
+              ils ouvraient la LISTE de toutes les visites, où il fallait
+              retrouver son client à la main. Ils sont partis dans l'en-tête de
+              la fiche projet (`deal.js`), où ils portent l'affaire ouverte et
+              mènent DIRECTEMENT à sa check-list et à son rapport.
+              Élodie : « je voudrais retrouver ces boutons en haut entre fiche
+              projet et le dossier ». Ne pas les remettre là : un bouton qui
+              dépend d'un dossier n'a rien à faire au-dessus de tous. */ ''}
         <div class="card">
           <div class="card-head"><h2>Pipeline ${esc(MISSIONS[mission].titre)}</h2>
             <span class="btp-tete-outils">
-              ${OUTILS[mission].map(o =>
-                `<a class="btn ghost sm" href="${o.hash}">${esc(o.label)}</a>`).join('')}
               ${/* ⚠ « + Projet », PAS « + Fiche découverte » (07/12/2026, Élodie).
                     Le bouton ouvre `btp-projet.js`, la fiche projet unique qui a
                     remplacé les deux fiches découverte le 25/09/2026 ; le libellé
