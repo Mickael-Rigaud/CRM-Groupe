@@ -11597,3 +11597,31 @@ button.u-tab { border: 0; background: transparent; }
 .fp-dz-bloc .fa-chips { margin-bottom: 0; }
 .fp-dz-lbl { display: block; margin-bottom: 5px; font-size: 10.5px; font-weight: 700;
   letter-spacing: .06em; text-transform: uppercase; color: var(--muted-2); }
+
+/* Plusieurs espaces ouverts à la fois, et la pièce qu'on nomme soi-même
+   (08/12/2026, Élodie). ⚠ `.fp-dz-tete` ÉTAIT LE BOUTON, IL EST DEVENU SON
+   CONTENEUR : le « × » qui retire un désordre ne peut pas vivre dans un
+   bouton -- un bouton dans un bouton n'est pas du HTML valide, et le clic
+   partirait aux deux. Ces règles passent après les précédentes et gagnent. */
+.fp-dz-tete { display: flex; align-items: center; gap: 0; padding: 0; flex-wrap: nowrap; }
+.fp-dz-ouvrir { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  flex: 1 1 auto; min-width: 0; padding: 10px 13px; border: 0; background: none;
+  font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+.fp-dz-x { flex: 0 0 auto; border: 0; background: none; cursor: pointer; font-size: 19px;
+  line-height: 1; color: var(--muted-2); padding: 0 11px 0 4px; }
+.fp-dz-x:hover { color: var(--red); }
+
+.fp-panneau + .fp-panneau { margin-top: 10px; }
+.fp-panneau-nom { flex: 1 1 auto; min-width: 0; margin-right: 8px; padding: 6px 9px;
+  font: inherit; font-size: 14px; font-weight: 700; color: var(--m-encre);
+  background: var(--card); border: 1px solid var(--m); border-radius: 8px; }
+.fp-panneau-nom:focus { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--m) 22%, transparent); }
+.fp-panneau-nom::placeholder { font-weight: 600; color: var(--muted-2); }
+
+.fp-dz-ajout { display: flex; align-items: center; gap: 8px; margin-bottom: 2px; }
+.fp-dz-ajout input { flex: 1 1 auto; min-width: 0; padding: 8px 10px; font: inherit;
+  font-size: 13.5px; border: 1px solid var(--line); border-radius: 8px;
+  background: var(--card); color: var(--text); }
+.fp-dz-ajout input:focus { outline: none; border-color: var(--m);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--m) 18%, transparent); }
+.fp-dz-ajout .btn { flex: 0 0 auto; }

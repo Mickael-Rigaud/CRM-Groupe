@@ -131,12 +131,20 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // atterrissent dans un espace « Non localisé », qui DIT que l'information
     // manque au lieu de l'inventer à un endroit plausible.
     espaces: d.espaces || null,
-    espaceOuvert: null,
-    // ⚠ LE NOM DU DÉSORDRE OUVERT, pas son rang : les motifs se cochent et se
+    // ⚠ UNE LISTE D'ESPACES OUVERTS, PAS UN SEUL (08/12/2026, Élodie :
+    // « quand on sélectionne une autre partie de la maison, je veux que ça
+    // s'affiche en dessous du désordre juste avant comme une liste »).
+    // L'ORDRE EST CELUI DES CLICS : le nouveau panneau se pose EN FIN de liste,
+    // pas à la place du précédent.
+    espacesOuverts: [],
+    // ⚠ LE NOM DU DÉSORDRE OUVERT, PAR ESPACE : les motifs se cochent et se
     // décochent, un indice désignerait le voisin au premier décochage. `null`
-    // veut dire « aucun déplié », et c'est un ÉTAT, pas une absence : sans
-    // cette distinction, refermer la première fiche la rouvrait aussitôt.
-    desordreOuvert: null,
+    // veut dire « aucun déplié dans cet espace », et c'est un ÉTAT, pas une
+    // absence : sans cette distinction, refermer la première fiche la rouvrait.
+    desordresOuverts: {},
+    // Ce qui est tapé dans le champ libre d'un espace ajouté à la main, par
+    // espace : il survit au redessin que provoque le clic sur une autre zone.
+    dzLibre: {},
     // ⚠ LES FICHIERS ATTENDENT L'ENREGISTREMENT, TOUJOURS, même sur une affaire
     // qui existe déjà. Les téléverser au dépôt donnerait deux comportements
     // selon qu'on crée ou qu'on modifie, et laisserait des fichiers rattachés à
@@ -461,10 +469,33 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     if (!e.details[mo]) e.details[mo] = detailVierge(e);
     return e.details[mo];
   };
-  // `null` = aucune fiche dépliée. Un motif décoché pendant qu'il était ouvert
-  // ne désigne plus rien : on ne le rouvre pas à la place d'un autre.
-  const desordreOuvert = (e) => ((e.desordres || []).includes(v.desordreOuvert) ? v.desordreOuvert : null);
+  const espaceEstOuvert = (i) => v.espacesOuverts.includes(i);
+  // `null` = aucune fiche dépliée dans cet espace. Un motif décoché pendant
+  // qu'il était ouvert ne désigne plus rien : on ne le rouvre pas à la place
+  // d'un autre.
+  const desordreOuvert = (i) => {
+    const mo = v.desordresOuverts[i];
+    return (v.espaces[i]?.desordres || []).includes(mo) ? mo : null;
+  };
   const categorieDoc = (e, mo) => `${e.nom} · ${mo}`;
+  // ⚠ RENOMMER UN ESPACE DÉPLACE AUSSI SES PIÈCES EN ATTENTE : la catégorie
+  // d'un document porte le nom de l'espace (« Garage · fissure »). Sans ce
+  // report, un fichier déposé avant que la pièce soit nommée tomberait dans
+  // « Autres documents » et disparaîtrait de la fiche de son désordre.
+  // ⚠ CE QUI EST DÉJÀ ENREGISTRÉ NE SUIT PAS : un document rattaché à
+  // l'affaire garde sa catégorie en base. Renommer une pièce longtemps après
+  // coup laisse ses anciens documents derrière -- à traiter le jour où le cas
+  // se présente, il demande une écriture en base.
+  const renommeEspace = (e, nom) => {
+    const avant = e.nom;
+    if (avant === nom) return;
+    e.nom = nom;
+    if (!avant) return;
+    const prefixe = `${avant} · `;
+    v.fichiers.forEach(f => {
+      if (f.categorie?.startsWith(prefixe)) f.categorie = `${nom} · ${f.categorie.slice(prefixe.length)}`;
+    });
+  };
   const jourFr = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '')
     ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : (iso || ''));
 
@@ -517,9 +548,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
 
   const carteEspace = (e, i) => {
     const n = e.desordres?.length || 0;
-    return `<button type="button" class="fp-espace ${n ? 'a-desordre' : ''} ${v.espaceOuvert === i ? 'ouvert' : ''}"
-      data-espace="${i}" aria-expanded="${v.espaceOuvert === i}">
-      <span class="fp-espace-nom">${esc(e.nom)}</span>
+    return `<button type="button" class="fp-espace ${n ? 'a-desordre' : ''} ${espaceEstOuvert(i) ? 'ouvert' : ''}"
+      data-espace="${i}" aria-expanded="${espaceEstOuvert(i)}">
+      <span class="fp-espace-nom">${e.nom ? esc(e.nom) : 'Pièce sans nom'}</span>
       ${n ? `<span class="fp-espace-pastille">${n}</span>` : ''}
       ${n ? `<span class="fp-espace-liste">${esc(e.desordres.join(', '))}</span>` : ''}
       ${e.gravite ? `<span class="fp-espace-grav g-${esc(e.gravite.toLowerCase())}">${esc(e.gravite)}</span>` : ''}
@@ -530,26 +561,45 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   // celle qui est ouverte avant d'ouvrir la suivante, donc une fenêtre par
   // espace ferait disparaître le formulaire entier au premier clic. Le piège
   // est déjà écrit trois fois dans ce dépôt.
-  const panneauEspace = () => {
-    const i = v.espaceOuvert;
+  // ⚠ UN ESPACE AJOUTÉ À LA MAIN N'A PAS DE LISTE DE MOTIFS, et c'est voulu
+  // (08/12/2026 : « je voudrais pouvoir personnaliser le nom de cette pièce et
+  // juste un champ pour écrire le désordre »). La grille de `schema.js` est
+  // indexée par le NOM de la pièce ; un nom que personne n'avait prévu n'y
+  // figure pas, et lui servir les dix-sept motifs reposerait la question à
+  // laquelle elle vient de répondre en nommant la pièce.
+  const champLibreDesordre = (i) => `
+    <div class="fp-dz-ajout">
+      <input data-dz-libre="${i}" value="${esc(v.dzLibre[i] || '')}"
+        placeholder="Quel désordre ? (ex. : fissure au-dessus de la porte)"
+        aria-label="Désordre à ajouter">
+      <button type="button" class="btn ghost sm" data-dz-ajouter="${i}">Ajouter</button>
+    </div>`;
+
+  const grilleMotifs = (i, e) => `
+    ${/* ⚠ PAS LES DIX-SEPT MOTIFS, CEUX DE CET ESPACE (07/12/2026, Élodie :
+          « si l'on sélectionne "toiture" ; toiture, façade, plomberie/évacuation,
+          électricité etc n'ont rien à faire ici »). La grille vit dans
+          `schema.js`, validée case par case ; `motifsDeLEspace` y ajoute ce qui
+          est DÉJÀ coché ici, sans quoi un motif d'avant ce tri resterait dans la
+          donnée sans plus pouvoir être décoché. */ ''}
+    <div class="fa-chips" data-desordres="${i}">
+      ${motifsDeLEspace(e.nom, e.desordres).map(m => `
+        <button type="button" class="fa-chip ${e.desordres.includes(m) ? 'on' : ''}" data-val="${esc(m)}">${esc(m)}</button>`).join('')}
+    </div>`;
+
+  const panneauEspace = (i) => {
     const e = v.espaces[i];
     if (!e) return '';
     return `
-    <div class="fp-panneau" style="${teinte()}">
+    <div class="fp-panneau" data-panneau="${i}" style="${teinte()}">
       <div class="fp-panneau-tete">
-        <b>${esc(e.nom)}</b>
-        <button type="button" class="fp-panneau-x" data-fermer-espace aria-label="Fermer">×</button>
+        ${e.ajoute
+          ? `<input class="fp-panneau-nom" data-nom-espace="${i}" value="${esc(e.nom)}"
+              placeholder="Nom de la pièce (ex. : Garage, Escalier)" aria-label="Nom de la pièce">`
+          : `<b>${esc(e.nom)}</b>`}
+        <button type="button" class="fp-panneau-x" data-fermer-espace="${i}" aria-label="Fermer">×</button>
       </div>
-      ${/* ⚠ PAS LES DIX-SEPT MOTIFS, CEUX DE CET ESPACE (07/12/2026, Élodie :
-            « si l'on sélectionne "toiture" ; toiture, façade, plomberie/évacuation,
-            électricité etc n'ont rien à faire ici »). La grille vit dans
-            `schema.js`, validée case par case ; `motifsDeLEspace` y ajoute ce qui
-            est DÉJÀ coché ici, sans quoi un motif d'avant ce tri resterait dans la
-            donnée sans plus pouvoir être décoché. */ ''}
-      <div class="fa-chips" data-desordres="${i}">
-        ${motifsDeLEspace(e.nom, e.desordres).map(m => `
-          <button type="button" class="fa-chip ${e.desordres.includes(m) ? 'on' : ''}" data-val="${esc(m)}">${esc(m)}</button>`).join('')}
-      </div>
+      ${e.ajoute ? champLibreDesordre(i) : grilleMotifs(i, e)}
       ${/* ⚠ LA GRAVITÉ ET « CE QU'ON OBSERVE » ÉTAIENT ICI, COMMUNS À L'ESPACE.
             Ils descendent dans la fiche de chaque désordre avec le reste : une
             infiltration grave et une isolation tassée dans la même toiture ne
@@ -557,9 +607,10 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
             ne sont PAS effacés pour autant -- ils nourrissent la reprise
             (`detailVierge`) et `resumeEspaces`, qui les lit encore. */ ''}
       ${e.desordres.length
-        ? `<div class="fp-dz-liste">${e.desordres.map(mo => carteDesordre(e, mo)).join('')}</div>`
-        : `<p class="mf-champ-aide">Cochez un désordre ci-dessus pour le détailler : sa gravité,
-            depuis quand, son urgence et ses pièces.</p>`}
+        ? `<div class="fp-dz-liste">${e.desordres.map(mo => carteDesordre(e, i, mo)).join('')}</div>`
+        : `<p class="mf-champ-aide">${e.ajoute
+            ? 'Écrivez le désordre constaté ci-dessus : sa fiche s’ouvre en dessous.'
+            : 'Cochez un désordre ci-dessus pour le détailler : sa gravité, depuis quand, son urgence et ses pièces.'}</p>`}
     </div>`;
   };
 
@@ -587,9 +638,14 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       : '<i class="fp-dz-vide">à détailler</i>';
   };
 
-  const carteDesordre = (e, mo) => {
+  // ⚠ PLUS AUCUN `id` DANS CETTE CARTE (08/12/2026). Plusieurs espaces sont
+  // ouverts en même temps, donc plusieurs fiches peuvent l'être aussi :
+  // `#fp-dz-note` aurait désigné la première, et la frappe serait partie dans
+  // le mauvais désordre. Tout passe par la carte, qui porte son espace
+  // (`data-i`) et son motif (`data-mo`).
+  const carteDesordre = (e, i, mo) => {
     const d = detail(e, mo);
-    const ouvert = desordreOuvert(e) === mo;
+    const ouvert = desordreOuvert(i) === mo;
     const ap = litApparition(d.apparition);
     const cat = categorieDoc(e, mo);
     // ⚠ L'INDICE DU FICHIER EN ATTENTE EST CELUI DE `v.fichiers`, pas celui de
@@ -597,24 +653,31 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // tout l'écran. Un indice local retirerait le fichier d'un autre désordre.
     const attente = v.fichiers.map((f, n) => ({ f, n })).filter(({ f }) => f.categorie === cat);
     const dejaLa = existing ? docsOf('deals', existing.id).filter(x => x.category === cat) : [];
-    if (!ouvert) {
-      return `
-      <div class="fp-dz">
-        <button type="button" class="fp-dz-tete" data-desordre="${esc(mo)}" aria-expanded="false">
+    // ⚠ LE × N'EXISTE QUE SUR UN ESPACE AJOUTÉ À LA MAIN : ailleurs, on retire
+    // un désordre en décochant sa pastille, et deux gestes pour la même chose
+    // au même endroit se contrediraient. ⚠ ET IL EST À CÔTÉ DU BOUTON, PAS
+    // DEDANS : un bouton dans un bouton n'est pas du HTML valide, et le clic
+    // partirait aux deux.
+    const tete = (ouv) => `
+      <div class="fp-dz-tete">
+        <button type="button" class="fp-dz-ouvrir" data-desordre="1" aria-expanded="${ouv}">
           <span class="fp-dz-pt"></span>
           <span class="fp-dz-nom">${esc(mo)}</span>
-          <span class="fp-dz-resume">${resumeDesordre(e, mo)}</span>
+          ${ouv ? '' : `<span class="fp-dz-resume">${resumeDesordre(e, mo)}</span>`}
           <span class="fp-dz-fleche">▸</span>
         </button>
+        ${e.ajoute ? `<button type="button" class="fp-dz-x" data-dz-retirer="1"
+          aria-label="Retirer ce désordre">×</button>` : ''}
+      </div>`;
+    if (!ouvert) {
+      return `
+      <div class="fp-dz" data-i="${i}" data-mo="${esc(mo)}">
+        ${tete(false)}
       </div>`;
     }
     return `
-    <div class="fp-dz est-ouvert">
-      <button type="button" class="fp-dz-tete" data-desordre="${esc(mo)}" aria-expanded="true">
-        <span class="fp-dz-pt"></span>
-        <span class="fp-dz-nom">${esc(mo)}</span>
-        <span class="fp-dz-fleche">▸</span>
-      </button>
+    <div class="fp-dz est-ouvert" data-i="${i}" data-mo="${esc(mo)}">
+      ${tete(true)}
       <div class="fp-dz-corps">
         <div class="fp-dz-rangee">
           <div class="fp-dz-bloc"><span class="fp-dz-lbl">Gravité</span>
@@ -625,24 +688,24 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
           </div>
           <label class="mail-champ"><span>Apparu en</span>
             <div class="fp-duo">
-              <select id="fp-dz-mois">
+              <select data-dz-mois="1">
                 <option value="">Mois</option>
                 ${MOIS.map(x => `<option ${ap?.mois === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
               </select>
-              <select id="fp-dz-annee">
+              <select data-dz-annee="1">
                 <option value="">Année</option>
                 ${anneesApparition().map(a => `<option ${ap?.annee === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
               </select>
             </div>
             ${ap ? '' : repris(d.apparition)}</label>
           <label class="mail-champ"><span>À traiter avant le</span>
-            <input type="date" id="fp-dz-butoir" value="${esc(d.butoir)}">
+            <input type="date" data-dz-butoir="1" value="${esc(d.butoir)}">
             <em class="mf-champ-aide">Une date rend CE désordre urgent.</em></label>
         </div>
 
         <div class="fp-dz-rangee">
           <label class="mail-champ est-large"><span>Ce qu'on observe</span>
-            <input id="fp-dz-note" value="${esc(d.note)}"
+            <input data-dz-note="1" value="${esc(d.note)}"
               placeholder="Fissure en escalier au-dessus de la fenêtre, 1,5 m"></label>
         </div>
 
@@ -655,7 +718,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
           </div>
           ${d.sinistre === 'Oui' ? `
             <label class="mail-champ"><span>À qui ?</span>
-              <select id="fp-dz-aupres">
+              <select data-dz-aupres="1">
                 <option value="">—</option>
                 ${FICHE_EXPERTISE.sinistre_aupres.map(a => `
                   <option ${a === d.sinistre_aupres ? 'selected' : ''}>${esc(a)}</option>`).join('')}
@@ -716,7 +779,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         ? `${c.desordres} désordre${c.desordres > 1 ? 's' : ''} dans ${c.espaces} espace${c.espaces > 1 ? 's' : ''}`
         : 'Aucun désordre repéré'}</span>
     </div>
-    <div class="fp-dessin" style="${teinte()}">${planSvg(espaces, v.type_bien, v.espaceOuvert)}</div>
+    <div class="fp-dessin" style="${teinte()}">${planSvg(espaces, v.type_bien, v.espacesOuverts)}</div>
     ${hors.length ? `
       <div class="fp-plan-groupe">Hors du schéma</div>
       <div class="fp-plan" style="${teinte()}">${hors.map(({ e, i }) => carteEspace(e, i)).join('')}</div>` : ''}
@@ -726,7 +789,10 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         ? 'Schéma de repérage : il situe les désordres, il ne représente pas le plan du bien.'
         : 'Renseignez le nombre de pièces à l’étape Mission pour que les chambres apparaissent.'}</em>
     </div>
-    ${v.espaceOuvert !== null ? panneauEspace() : ''}`;
+    ${/* ⚠ TOUS LES ESPACES OUVERTS, DANS L'ORDRE DES CLICS (08/12/2026) : le
+          panneau suivant se pose SOUS le précédent au lieu de le remplacer.
+          `filter` écarte un indice qui ne désigne plus rien. */ ''}
+    ${v.espacesOuverts.filter(i => v.espaces[i]).map(i => panneauEspace(i)).join('')}`;
   };
 
   // ------------------------------------------------ le dépôt de documents
@@ -1285,56 +1351,126 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       // ⚠ OUVRIR UN ESPACE REDESSINE L'ÉCRAN, donc on relit d'abord la note en
       // cours de frappe : `poser` n'écrit qu'au `input`, mais le panneau
       // disparaît avec le redessin et la saisie partirait avec lui.
-      const espaceCourant = () => v.espaces[v.espaceOuvert] || null;
-      const noteCourante = () => {
-        const e = espaceCourant(); if (!e) return;
-        const ch = corps.querySelector('#fp-dz-note');
-        const mo = desordreOuvert(e);
-        if (ch && mo) detail(e, mo).note = ch.value;
+      // ⚠ TOUT EST AU PLURIEL ICI (08/12/2026) : plusieurs espaces sont
+      // ouverts à la fois, donc plusieurs grilles de motifs, plusieurs champs
+      // de nom et plusieurs fiches dépliées coexistent. Un `querySelector` au
+      // singulier n'aurait branché que le premier panneau.
+      //
+      // ⚠ CE QUI EST TAPÉ SE RELIT AVANT CHAQUE REDESSIN. Les champs qui
+      // n'entraînent pas de redessin à la frappe — le constat, le nom d'une
+      // pièce ajoutée, le désordre en cours de saisie — disparaîtraient avec
+      // l'ancien HTML, et la saisie partirait avec eux.
+      const avantRedessin = () => {
+        corps.querySelectorAll('[data-dz-note]').forEach(ch => {
+          const c = ch.closest('.fp-dz'); if (!c) return;
+          const e = v.espaces[Number(c.dataset.i)];
+          if (e) detail(e, c.dataset.mo).note = ch.value;
+        });
+        corps.querySelectorAll('[data-nom-espace]').forEach(ch => {
+          const i = Number(ch.dataset.nomEspace);
+          const e = v.espaces[i];
+          if (e) renommeEspace(e, ch.value);
+        });
+        corps.querySelectorAll('[data-dz-libre]').forEach(ch => {
+          v.dzLibre[ch.dataset.dzLibre] = ch.value;
+        });
       };
+
       corps.querySelectorAll('[data-espace]').forEach(b => b.onclick = () => {
-        noteCourante();
+        avantRedessin();
         const i = Number(b.dataset.espace);
-        v.espaceOuvert = v.espaceOuvert === i ? null : i;
-        // ⚠ OUVRIR UN ESPACE DÉPLIE SON PREMIER DÉSORDRE. Laisser les fiches
+        if (espaceEstOuvert(i)) {
+          v.espacesOuverts = v.espacesOuverts.filter(x => x !== i);
+          return dessine();
+        }
+        // ⚠ EN FIN DE LISTE, PAS À LA PLACE DU PRÉCÉDENT : « quand on
+        // sélectionne une autre partie de la maison, je veux que ça s'affiche
+        // en dessous du désordre juste avant comme une liste » (08/12/2026).
+        v.espacesOuverts = [...v.espacesOuverts, i];
+        // Ouvrir un espace déplie son premier désordre : laisser les fiches
         // toutes fermées ajouterait un clic à chaque espace, et « trop de
         // clics » est l'un des quatre griefs que cet écran doit corriger.
-        v.desordreOuvert = v.espaces[v.espaceOuvert]?.desordres?.[0] || null;
+        v.desordresOuverts[i] = v.espaces[i]?.desordres?.[0] || null;
         dessine();
       });
-      corps.querySelector('[data-fermer-espace]')?.addEventListener('click', () => {
-        noteCourante(); v.espaceOuvert = null; v.desordreOuvert = null; dessine();
+      corps.querySelectorAll('[data-fermer-espace]').forEach(b => b.onclick = () => {
+        avantRedessin();
+        const i = Number(b.dataset.fermerEspace);
+        v.espacesOuverts = v.espacesOuverts.filter(x => x !== i);
+        dessine();
       });
-      const grille = corps.querySelector('[data-desordres]');
-      if (grille) {
-        const e = v.espaces[Number(grille.dataset.desordres)];
+
+      corps.querySelectorAll('[data-desordres]').forEach(grille => {
+        const i = Number(grille.dataset.desordres);
+        const e = v.espaces[i];
         grille.querySelectorAll('.fa-chip').forEach(b => b.onclick = () => {
-          noteCourante();
+          avantRedessin();
           const m = b.dataset.val;
           const avait = e.desordres.includes(m);
           e.desordres = avait ? e.desordres.filter(x => x !== m) : [...e.desordres, m];
           // Cocher un motif, c'est vouloir le décrire : sa fiche s'ouvre. Le
           // décocher referme la sienne sans en ouvrir une autre à sa place.
-          if (!avait) v.desordreOuvert = m;
-          else if (v.desordreOuvert === m) v.desordreOuvert = null;
+          if (!avait) v.desordresOuverts[i] = m;
+          else if (v.desordresOuverts[i] === m) v.desordresOuverts[i] = null;
           dessine();
         });
-      }
+      });
+
+      // ------------------- le désordre écrit à la main, dans un espace ajouté
+      const ajouteDesordreLibre = (i) => {
+        const ch = corps.querySelector(`[data-dz-libre="${i}"]`);
+        const m = (ch?.value || '').trim();
+        if (!m) return ch?.focus();
+        const e = v.espaces[i];
+        // ⚠ PAS DEUX FOIS LE MÊME NOM DANS UN ESPACE : `e.details` est indexé
+        // par le nom du motif, un doublon écrirait dans la même fiche et la
+        // seconde saisie effacerait la première sans rien dire.
+        if (e.desordres.includes(m)) return toast('Ce désordre est déjà dans cet espace', 'warn');
+        avantRedessin();
+        e.desordres = [...e.desordres, m];
+        v.desordresOuverts[i] = m;
+        v.dzLibre[i] = '';
+        dessine();
+      };
+      corps.querySelectorAll('[data-dz-ajouter]').forEach(b => b.onclick = () => {
+        ajouteDesordreLibre(Number(b.dataset.dzAjouter));
+      });
+      corps.querySelectorAll('[data-dz-libre]').forEach(ch => ch.onkeydown = (ev) => {
+        if (ev.key !== 'Enter') return;
+        ev.preventDefault();
+        ajouteDesordreLibre(Number(ch.dataset.dzLibre));
+      });
 
       // ------------------------------------ la fiche dépliée d'un désordre
       corps.querySelectorAll('[data-desordre]').forEach(b => b.onclick = () => {
-        noteCourante();
-        const mo = b.dataset.desordre;
-        v.desordreOuvert = v.desordreOuvert === mo ? null : mo;
+        avantRedessin();
+        const c = b.closest('.fp-dz');
+        const i = Number(c.dataset.i);
+        v.desordresOuverts[i] = v.desordresOuverts[i] === c.dataset.mo ? null : c.dataset.mo;
         dessine();
       });
-      const eOuv = espaceCourant();
-      const moOuv = eOuv ? desordreOuvert(eOuv) : null;
-      if (eOuv && moOuv) {
-        const d = detail(eOuv, moOuv);
+      corps.querySelectorAll('[data-dz-retirer]').forEach(b => b.onclick = () => {
+        avantRedessin();
+        const c = b.closest('.fp-dz');
+        const i = Number(c.dataset.i); const mo = c.dataset.mo;
+        const e = v.espaces[i];
+        e.desordres = e.desordres.filter(x => x !== mo);
+        // Sa fiche part avec lui : la garder ferait revenir une gravité et un
+        // constat sur un désordre qu'on vient de retirer, s'il est réécrit.
+        if (e.details) delete e.details[mo];
+        if (v.desordresOuverts[i] === mo) v.desordresOuverts[i] = null;
+        dessine();
+      });
+
+      corps.querySelectorAll('.fp-dz.est-ouvert').forEach(carte => {
+        const i = Number(carte.dataset.i); const mo = carte.dataset.mo;
+        const e = v.espaces[i];
+        if (!e || !e.desordres.includes(mo)) return;
+        const d = detail(e, mo);
+        const q = (sel) => carte.querySelector(sel);
         const bascule = (sel, maj) => {
-          corps.querySelector(sel)?.querySelectorAll('.fa-chip').forEach(b => b.onclick = () => {
-            noteCourante(); maj(b.dataset.val); dessine();
+          q(sel)?.querySelectorAll('.fa-chip').forEach(b => b.onclick = () => {
+            avantRedessin(); maj(b.dataset.val); dessine();
           });
         };
         bascule('[data-dz-gravite]', (x) => { d.gravite = d.gravite === x ? '' : x; });
@@ -1346,25 +1482,25 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         // voir `litApparition`. Un mois sans année ne désigne rien : on attend
         // l'année avant d'écrire quoi que ce soit.
         const majApparition = () => {
-          const mois = corps.querySelector('#fp-dz-mois')?.value || '';
-          const an = corps.querySelector('#fp-dz-annee')?.value || '';
+          const mois = q('[data-dz-mois]')?.value || '';
+          const an = q('[data-dz-annee]')?.value || '';
           d.apparition = an ? [mois, an].filter(Boolean).join(' ') : '';
         };
-        corps.querySelector('#fp-dz-mois')?.addEventListener('change', majApparition);
-        corps.querySelector('#fp-dz-annee')?.addEventListener('change', majApparition);
-        const bu = corps.querySelector('#fp-dz-butoir');
+        q('[data-dz-mois]')?.addEventListener('change', majApparition);
+        q('[data-dz-annee]')?.addEventListener('change', majApparition);
+        const bu = q('[data-dz-butoir]');
         if (bu) bu.onchange = () => { d.butoir = bu.value; };
-        const au = corps.querySelector('#fp-dz-aupres');
+        const au = q('[data-dz-aupres]');
         if (au) au.onchange = () => { d.sinistre_aupres = au.value; };
         // ⚠ LA NOTE N'ENTRAÎNE PAS DE REDESSIN à la frappe : il détruirait le
-        // champ et le curseur partirait avec. `noteCourante` la relit avant
+        // champ et le curseur partirait avec. `avantRedessin` la relit avant
         // chaque redessin provoqué par autre chose.
-        const note = corps.querySelector('#fp-dz-note');
+        const note = q('[data-dz-note]');
         if (note) note.oninput = () => { d.note = note.value; };
         // Le dépôt propre au désordre. La catégorie du document porte l'espace
         // ET le motif (« Toiture · Infiltration ») : c'est elle qui le ramène
         // sur la bonne fiche en rouvrant l'affaire.
-        const zone = corps.querySelector('[data-dz-depot]');
+        const zone = q('[data-dz-depot]');
         if (zone) {
           const cat = zone.dataset.dzDepot;
           const input = zone.querySelector('[data-dz-input]');
@@ -1379,16 +1515,22 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
           }));
           zone.addEventListener('drop', e2 => ajouteFichiers(e2.dataTransfer?.files || [], cat));
         }
-      }
+      });
+
       corps.querySelector('#fp-ajout-espace')?.addEventListener('click', () => {
-        noteCourante();
+        avantRedessin();
         // `ajoute: true` le protège du ménage : un espace créé à la main est
-        // voulu, même vide, et le regenerer ne le retrouverait pas.
-        v.espaces.push({ nom: `Espace ${v.espaces.length + 1}`, groupe: 'annexe',
+        // voulu, même vide, et le regénérer ne le retrouverait pas. C'est aussi
+        // lui qui ouvre le champ de nom et le champ libre de désordre.
+        // ⚠ SANS NOM, exprès : le champ reçoit le focus juste après, et un
+        // « Espace 7 » à effacer d'abord est un geste de plus.
+        v.espaces.push({ nom: '', groupe: 'annexe',
           ajoute: true, desordres: [], gravite: '', note: '' });
-        v.espaceOuvert = v.espaces.length - 1;
-        v.desordreOuvert = null;
+        const i = v.espaces.length - 1;
+        v.espacesOuverts = [...v.espacesOuverts, i];
+        v.desordresOuverts[i] = null;
         dessine();
+        corps.querySelector(`[data-nom-espace="${i}"]`)?.focus();
       });
       poser('#fp-description', 'description');
       // ⚠ LES CRITÈRES DU TARIF S'ÉCRIVENT À LA FRAPPE MAIS NE REDESSINENT QU'AU

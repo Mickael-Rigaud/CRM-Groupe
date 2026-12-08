@@ -80,10 +80,14 @@ const HAUTEUR = { Maison: 496, Appartement: 400, Immeuble: 436, 'Local pro': 496
 // le dessin dise laquelle des quinze zones etait ouverte.
 // ⚠ CE MODULE NE PORTE TOUJOURS AUCUN ETAT : l'index lui est passe par
 // `btp-projet.js`, qui le detient deja dans `v.espaceOuvert`.
+// ⚠ `ouvert` EST DEVENU UNE LISTE (08/12/2026) : plusieurs espaces se
+// remplissent maintenant côte à côte, en liste sous le dessin. Un seul index
+// est encore accepté, pour les appels qui n'ont pas bougé.
 export function planSvg(espaces, type, ouvert = null) {
   // ⚠ Les principales et les services entrent par leur GROUPE, les annexes par
   // leur NOM : c'est pourquoi `DESSINES` ne liste que les secondes.
-  const E = espaces.map((e, i) => ({ ...e, i, ouvert: i === ouvert }));
+  const ouverts = Array.isArray(ouvert) ? ouvert : (ouvert == null ? [] : [ouvert]);
+  const E = espaces.map((e, i) => ({ ...e, i, ouvert: ouverts.includes(i) }));
   const par = nom => E.find(e => e.nom === nom);
   const principales = E.filter(e => e.groupe === 'principal');
   const service = E.filter(e => e.groupe === 'service');
