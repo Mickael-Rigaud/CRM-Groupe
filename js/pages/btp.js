@@ -1063,11 +1063,11 @@ const matriceAmo = (scores) => {
 // ⚠ UN CRITÈRE AJOUTÉ À `CRITERES_V5` SANS LIBELLÉ COURT ICI s'affiche avec ses
 // textes complets : il ne disparaît pas.
 const QUESTIONS_AMO = {
-  budget: ['Quel budget de travaux ?', ['Moins de 40 k€', '40 à 120 k€', 'Plus de 120 k€']],
-  lots: ['Combien de corps d’état ?', ['1 à 3', '4 à 6', '7 et plus']],
-  duree: ['Combien de temps de chantier ?', ['Moins de 3 mois', '3 à 6 mois', 'Plus de 6 mois']],
-  intensite: ['Quelle présence attend le client ?', ['Aux étapes clés', 'Chaque semaine', 'Très fréquente']],
-  contraintes: ['Le contexte est-il compliqué ?', ['Simple', 'Avec des tiers', 'Très contraint']],
+  budget: ['Quel budget de travaux ?', ['Moins de 40 k€', '40 à 120 k€', 'Plus de 120 k€']],
+  lots: ['Combien de corps d’état ?', ['1 à 3', '4 à 6', '7 et plus']],
+  duree: ['Combien de temps de chantier ?', ['Moins de 3 mois', '3 à 6 mois', 'Plus de 6 mois']],
+  intensite: ['Quelle présence attend le client ?', ['Aux étapes clés', 'Chaque semaine', 'Très fréquente']],
+  contraintes: ['Le contexte est-il compliqué ?', ['Simple', 'Avec des tiers', 'Très contraint']],
 };
 const outilComplexiteAmo = (scores, travaux, tauxChoisi) => {
   const crit = MATRICE_AMO.criteres;
@@ -1355,36 +1355,72 @@ const offreExpertise = () => {
   </div>`;
 };
 
-// 4. La qualification. Comme la matrice AMO, elle se coche ; mais rien ne s'additionne :
-// chaque critère désigne un niveau, et le plus souvent désigné l'emporte.
+// 4. La qualification. Comme l'outil AMO, elle se remplit question par question ;
+// mais rien ne s'additionne : chaque réponse désigne un niveau, et le plus souvent
+// désigné l'emporte (`niveauExpertise`, inchangé). 08/12 : la grille 6 × 3 devient
+// six questions courtes, le niveau proposé s'affiche à côté. Les textes complets
+// restent ceux de `QUALIF_EXPERTISE_V6` : celui de la réponse choisie s'affiche
+// sous la question quand il diffère du libellé court.
+// ⚠ UN CRITÈRE AJOUTÉ À `QUALIF_EXPERTISE_V6` SANS ENTRÉE ICI s'affiche avec ses
+// textes complets et sans « ? » : il ne disparaît pas.
+const QUESTIONS_EXPERTISE = {
+  desordres: ['Combien de désordres à examiner ?', ['1 sujet ciblé', '1 à 3 sujets liés', 'Multiples'],
+    'Le nombre de problèmes constatés et leurs liens. Un sujet ciblé reste léger ; des désordres multiples ou imbriqués demandent une analyse complète.'],
+  documents: ['Quel volume de documents ?', ['Faible', 'Moyen', 'Important'],
+    'Ce qu’il faudra lire : devis, factures, PV, plans, échanges. Un historique long alourdit la mission.'],
+  intervenants: ['Combien de parties en jeu ?', ['1 à 2', 'Plusieurs', 'Multiples'],
+    'Les acteurs du dossier : entreprises, assureurs, autres experts, voisins. Plus il y en a, plus la mission est lourde.'],
+  mesures: ['Quelles mesures sur place ?', ['Simples', 'Plusieurs', 'Poussées'],
+    'Les relevés à faire : simples constats, plusieurs mesures (humidité, niveaux, fissures) ou investigations poussées avec un spécialiste.'],
+  enjeu: ['Quel est l’enjeu pour le client ?', ['Information', 'Réclamation', 'Litige'],
+    'Ce que le client fera du rapport : s’informer ou décider, réclamer auprès d’une entreprise, ou défendre sa position dans un litige ou une expertise contradictoire.'],
+  livrable: ['Quel livrable attendu ?', ['Restitution', 'Rapport complet', 'Rapport renforcé'],
+    'Ce qui est remis au client : une restitution courte, un rapport complet, ou un rapport renforcé avec annexes et réunions.'],
+};
+const NOM_NIVEAU_COURT = (n) => n.label.replace(/^Expertise\s+/i, '').replace(/^Assistance à /i, '').replace(/ de travaux$/i, '').replace(/ & malfaçons$/i, '').replace(/^./, c => c.toUpperCase());
 const qualificationExpertise = (cotes) => {
-  // Par CHARGE : les colonnes de la grille vont du plus léger au plus lourd.
+  // Par CHARGE : la 1re réponse désigne le niveau le plus léger, la 3e le plus lourd.
   const niveaux = niveauxExpertiseParCharge();
-  const sug = niveauExpertise(cotes, QUALIF_EXPERTISE_V6);
-  const faits = QUALIF_EXPERTISE_V6.filter(c => cotes[c.key] !== undefined).length;
-  return `<div class="card btp-ref" style="${teinteMission('expertise')}">
-    <div class="card-head"><h2>Qualification interne du niveau</h2>
+  const grille = QUALIF_EXPERTISE_V6;
+  const sug = niveauExpertise(cotes, grille);
+  const faits = grille.filter(c => cotes[c.key] !== undefined).length;
+  return `<div class="card btp-ref mx" style="${teinteMission('expertise')}">
+    <div class="card-head"><h2>Qualifier le niveau d’expertise</h2>
       <span class="grow"></span>
-      ${faits ? '<button type="button" class="btn ghost sm" id="qx-raz">Effacer</button>' : ''}
+      ${faits ? '<button type="button" class="btn ghost sm" id="qx-raz">Tout effacer</button>' : ''}
       <span class="muted small">Manuel V6 &middot; §4</span>
     </div>
-    <p class="btp-ref-action">
-      <b>Cochez une case par ligne</b> — chaque critère désigne un niveau, le plus souvent retenu est proposé.
-      <span>${faits} sur ${QUALIF_EXPERTISE_V6.length}</span>
-    </p>
-    <div class="table-wrap"><table class="btp-matrice fa-matrice">
-      <thead><tr><th>Critère</th>${niveaux.map(n => `<th>${esc(n.label.replace('Expertise ', '').replace(/^./, c => c.toUpperCase()))} — ${n.points} pt${n.points > 1 ? 's' : ''}</th>`).join('')}</tr></thead>
-      <tbody>${QUALIF_EXPERTISE_V6.map(c => `<tr>
-        <th scope="row">${esc(c.label)}</th>
-        ${c.valeurs.map((lbl, n) => `<td class="choix ${cotes[c.key] === n ? 'on' : ''}" data-qx="${c.key}" data-score="${n}"
-          role="radio" aria-checked="${cotes[c.key] === n}" tabindex="0"><span class="btp-coche"></span>${esc(lbl)}</td>`).join('')}
-      </tr>`).join('')}</tbody>
-    </table></div>
-    ${sug ? `<div class="btp-score" style="${teinteMission('expertise')}">
-      <div class="btp-score-val plein"><b>${sug.comptes[0]} · ${sug.comptes[1]} · ${sug.comptes[2]}</b><span>critères vers simple · rapport · complexe</span></div>
-      <span class="btp-score-fleche" aria-hidden="true">→</span>
-      <div class="btp-score-taux"><b>${esc(sug.niveau.label)}</b><span>${sug.niveau.points} point${sug.niveau.points > 1 ? 's' : ''} de charge · ${esc(sug.niveau.tarif)}</span></div>
-    </div>` : ''}
+    <p class="mx-intro">Répondez aux ${grille.length} questions : chaque réponse désigne un niveau, le plus souvent désigné est proposé.</p>
+    <div class="mx-corps">
+      <ol class="mx-questions">${grille.map((c, i) => {
+        const q = QUESTIONS_EXPERTISE[c.key];
+        const n = cotes[c.key];
+        const fait = n !== undefined;
+        return `<li class="mx-q${fait ? ' fait' : ''}">
+          <div class="mx-q-tete"><span class="mx-num">${fait ? '✓' : i + 1}</span>
+            <b>${esc(q ? q[0] : c.label)}</b>
+            ${q ? `<span class="mx-aide bulle-aide" tabindex="0" role="button" aria-label="${esc(q[2])}" data-aide="${esc(q[2])}">?</span>` : ''}</div>
+          <div class="mx-choix" role="radiogroup" aria-label="${esc(c.label)}">${c.valeurs.map((v, k) =>
+            `<button type="button" class="${n === k ? 'on' : ''}" data-qx="${c.key}" data-score="${k}" role="radio" aria-checked="${n === k}" title="${esc(v)}">
+              <span>${esc(q ? q[1][k] : v)}</span><i>${niveaux[k] ? esc(NOM_NIVEAU_COURT(niveaux[k])) : ''}</i></button>`).join('')}</div>
+          ${fait && q && c.valeurs[n] !== q[1][n] ? `<p class="mx-detail">${esc(c.valeurs[n])}</p>` : ''}
+        </li>`;
+      }).join('')}</ol>
+      <aside class="mx-res">
+        <p class="mx-res-lbl">Niveau proposé</p>
+        ${sug
+          ? `<p class="mx-res-niv">${esc(sug.niveau.label)}</p>
+             <p class="mx-res-taux"><b>${sug.niveau.points} pt${sug.niveau.points > 1 ? 's' : ''}</b> de charge<span>${esc(sug.niveau.tarif)}</span></p>`
+          : '<p class="mx-res-taux vide">Répondez aux questions pour obtenir le niveau.</p>'}
+        <div class="mx-votes">${niveaux.map((nv, k) => {
+          const c = sug ? sug.comptes[k] : 0;
+          return `<div class="${sug && sug.niveau === nv ? 'on' : ''}">
+            <span>${esc(NOM_NIVEAU_COURT(nv))}</span>
+            <i><em style="width:${Math.round(c / grille.length * 100)}%"></em></i><b>${c}</b></div>`;
+        }).join('')}</div>
+        ${faits < grille.length ? `<p class="mx-manque">${faits ? `Encore ${grille.length - faits} question${grille.length - faits > 1 ? 's' : ''} : niveau provisoire.` : `0 sur ${grille.length}`}</p>` : ''}
+      </aside>
+    </div>
     <p class="btp-ref-garde">${esc(QUALIF_EXPERTISE_REGLE)}</p>
   </div>`;
 };
@@ -1851,7 +1887,7 @@ const pageMissions = () => ({
             ['Positionnement du pôle Expertise', () => positionnementExpertise()],
             ['Offre commerciale', () => offreExpertise()],
             ['Typologie des missions', () => typologieExpertise()],
-            ['Qualification interne du niveau', () => qualificationExpertise(state.cotesExp)],
+            ['Qualification du niveau', () => qualificationExpertise(state.cotesExp)],
             ['Gravité et urgence', () => graviteExpertise()],
             ['Quand passer la main', () => specialistesExpertise()],
           ];
@@ -3655,6 +3691,14 @@ const STYLE_MISSIONS_BTP = `<style>
 .mx-res-taux span { display: block; font-size: 12.5px; opacity: .75; margin-top: 2px; }
 .mx-res-taux.vide { opacity: .7; font-size: 13px; }
 .mx-manque { margin: 0 0 6px; font-size: 12px; color: #FFC27A; }
+.mx-res-niv { margin: 2px 0 6px; font-family: var(--font-display); font-size: 22px; line-height: 1.2; font-weight: 800; color: var(--vif); }
+.mx-votes { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 10px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.15); }
+.mx-votes > div { display: grid; grid-template-columns: 82px 1fr 16px; align-items: center; gap: 8px; font-size: 12.5px; opacity: .6; transition: opacity .2s; }
+.mx-votes > .on { opacity: 1; font-weight: 700; }
+.mx-votes i { height: 8px; border-radius: 99px; background: rgba(255,255,255,.18); overflow: hidden; }
+.mx-votes em { display: block; height: 100%; border-radius: 99px; background: rgba(255,255,255,.55); transition: width .3s; }
+.mx-votes > .on em { background: var(--vif); }
+.mx-votes b { text-align: right; }
 .mx-calc { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.15); }
 .mx-calc .mail-champ span { color: rgba(255,255,255,.75); }
 .mx-calc input { background: #fff; }
