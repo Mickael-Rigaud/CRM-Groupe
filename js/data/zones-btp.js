@@ -43,14 +43,36 @@ export const DEPARTEMENTS = [
   ['92', 'Hauts-de-Seine'], ['93', 'Seine-Saint-Denis'], ['94', 'Val-de-Marne'], ['95', 'Val-d’Oise'],
   ['971', 'Guadeloupe'], ['972', 'Martinique'], ['973', 'Guyane'], ['974', 'La Réunion'],
   ['976', 'Mayotte'],
+  ['IDF', 'Île-de-France'],
   ['MC', 'Monaco'],
 ];
-// Ceux qu'on propose d'un clic : le cabinet travaille sur la Côte d'Azur.
-export const DEPS_FREQUENTS = ['06', '83', 'MC'];
+// Ceux qu'on propose d'un clic : la Côte d'Azur, l'Île-de-France et l'Oise.
+export const DEPS_FREQUENTS = ['06', '83', 'MC', 'IDF', '60'];
+
+// Une région prise comme une seule zone : ses communes sont celles de tous ses
+// départements, pour qu'un rayon autour de Paris ne s'arrête pas au périphérique.
+export const REGIONS = { IDF: ['75', '77', '78', '91', '92', '93', '94', '95'] };
+// Les départements dont une zone est faite (elle-même, ou ceux de la région).
+export const propresDe = (dep) => new Set(REGIONS[dep] || [dep]);
+
+// Un rayon ne s'arrête pas à une frontière : la carte compte aussi les communes
+// des voisins. Seulement là où le cabinet travaille ; ailleurs, le département seul.
+const VOISINS = {
+  '06': ['83', '04', 'MC'], '83': ['06', '13', '04', '84'], '04': ['06', '83', '84', '05', '13'],
+  '13': ['83', '84', '30', '04'], MC: ['06'],
+  '60': ['95', '77', '02', '80', '76', '27'],
+  IDF: ['60', '27', '28', '45', '89', '10', '51', '02'],
+  '75': ['92', '93', '94'], '92': ['75', '78', '95', '93', '94', '91'], '93': ['75', '92', '94', '95', '77'],
+  '94': ['75', '92', '93', '91', '77'], '77': ['93', '94', '91', '95', '60', '02', '51', '10', '89', '45'],
+  '78': ['92', '95', '91', '27', '28'], '91': ['92', '94', '77', '78', '28', '45'], '95': ['92', '93', '77', '78', '60', '27'],
+};
+export const departementsDuRayon = (dep) => [dep, ...(VOISINS[dep] || [])];
 
 const PAR_CODE = new Map(DEPARTEMENTS);
 export const nomDep = (code) => PAR_CODE.get(String(code)) || String(code);
-export const codeAffiche = (code) => (code === 'MC' ? 'MC' : code);
+export const codeAffiche = (code) => code;
+// « Monaco », « Île-de-France », « 06 Alpes-Maritimes ».
+export const libelleDep = (c) => (c === 'MC' || REGIONS[c] ? nomDep(c) : `${c} ${nomDep(c)}`);
 
 // Pour comparer sans se soucier des accents, des tirets ni des majuscules :
 // « st raphael » doit trouver « Saint-Raphaël ».
@@ -71,15 +93,16 @@ export function chercherDepartements(q, exclus = []) {
     .map(x => [x.c, x.nom]);
 }
 
-const MONACO = [{ nom: 'Monaco', code: '99138', cp: '98000', lat: 43.7384, lon: 7.4246, population: 38000 }];
+const MONACO = [{ nom: 'Monaco', code: '99138', dep: 'MC', cp: '98000', lat: 43.7384, lon: 7.4246, population: 38000 }];
 const cache = new Map();
 export function communesDe(dep) {
   if (dep === 'MC') return Promise.resolve(MONACO);
+  if (REGIONS[dep]) return Promise.all(REGIONS[dep].map(communesDe)).then(l => l.flat());
   if (!cache.has(dep)) {
     const p = fetch(`https://geo.api.gouv.fr/departements/${encodeURIComponent(dep)}/communes?fields=nom,code,codesPostaux,centre,population`)
       .then(r => { if (!r.ok) throw new Error(`geo.api.gouv.fr ${r.status}`); return r.json(); })
       .then(liste => liste.map(c => ({
-        nom: c.nom, code: c.code, cp: (c.codesPostaux || [])[0] || '',
+        nom: c.nom, code: c.code, dep, cp: (c.codesPostaux || [])[0] || '',
         lon: c.centre?.coordinates?.[0] ?? null, lat: c.centre?.coordinates?.[1] ?? null,
         population: c.population || 0,
       })))
@@ -113,10 +136,12 @@ const de = (nom) => (/^Le /.test(nom) ? `du ${nom.slice(3)}`
 
 // Le résumé d'une zone, tel qu'il s'affiche sur la carte et dans `secteur`.
 export function libelleZone(z) {
-  const dep = z.dep === 'MC' ? 'Monaco' : `${z.dep} ${z.nom || nomDep(z.dep)}`;
-  if (z.mode === 'villes' && z.villes?.length) return `${z.dep === 'MC' ? 'Monaco' : z.dep} : ${z.villes.map(v => v.nom).join(', ')}`;
-  if (z.mode === 'rayon' && z.rayon?.nom) return `${z.dep === 'MC' ? 'Monaco' : z.dep} : ${z.rayon.km} km autour ${de(z.rayon.nom)}`;
-  return z.dep === 'MC' ? 'Monaco' : `${dep} (entier)`;
+  const court = z.dep === 'MC' || REGIONS[z.dep] ? nomDep(z.dep) : z.dep;
+  if (z.mode === 'villes' && z.villes?.length) return `${court} : ${z.villes.map(v => v.nom).join(', ')}`;
+  if (z.mode === 'rayon' && z.rayon?.nom) return `${court} : ${z.rayon.km} km autour ${de(z.rayon.nom)}`;
+  if (z.dep === 'MC') return 'Monaco';
+  if (REGIONS[z.dep]) return `${nomDep(z.dep)} (entière)`;
+  return `${z.dep} ${z.nom || nomDep(z.dep)} (entier)`;
 }
 export const secteurDepuisZones = (zones) => (zones || []).map(libelleZone);
 
@@ -145,7 +170,8 @@ export function zonesDepuisSecteur(secteur) {
     const entre = t.match(/\((\d{2,3}|2A|2B)\)\s*$/i)?.[1]?.toUpperCase();
     const code = PAR_CODE.has(t) ? t : PAR_CODE.has(t.toUpperCase()) ? t.toUpperCase()
       : entre && PAR_CODE.has(entre) ? entre
-      : (/^monaco$/i.test(t) ? 'MC' : null);
+      : /^monaco$/i.test(t) ? 'MC'
+      : /^[îi]le[- ]de[- ]france( \(enti[èe]re\))?$/i.test(t) ? 'IDF' : null;
     if (code && !zones.some(z => z.dep === code)) zones.push({ dep: code, nom: nomDep(code), mode: 'tout' });
     else if (!code) libres.push(t);
   }
