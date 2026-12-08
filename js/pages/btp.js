@@ -2491,10 +2491,18 @@ function selecteurZones(boite, zones, change) {
     const liste = listes.get(z.dep);
     const etat = liste === 'attente' ? '<span class="cf-aide">Chargement des communes…</span>'
       : liste === 'erreur' ? '<span class="cf-aide att">Liste des communes indisponible : tapez le nom puis Entrée.</span>' : '';
-    const modes = z.dep === 'MC' ? '' : `<div class="cf-seg cf-seg-petit">${[['tout', REGIONS[z.dep] ? 'Toute la région' : 'Tout le département'], ['villes', 'Certaines villes'], ['rayon', 'Rayon autour d’une ville']]
+    const choix = REGIONS[z.dep]
+      ? [['tout', 'Toute la région'], ['deps', 'Certains départements'], ['villes', 'Certaines villes'], ['rayon', 'Rayon autour d’une ville']]
+      : [['tout', 'Tout le département'], ['villes', 'Certaines villes'], ['rayon', 'Rayon autour d’une ville']];
+    const modes = `<div class="cf-seg cf-seg-petit">${choix
       .map(([k, l]) => `<button type="button" class="${z.mode === k ? 'on' : ''}" data-mode="${k}" data-z="${i}">${l}</button>`).join('')}</div>`;
     let corps = '';
-    if (z.mode === 'villes') {
+    if (z.mode === 'deps' && REGIONS[z.dep]) {
+      // Les départements de la région, à cocher (09/12, Élodie : « je voudrais
+      // pouvoir retrouver les départements de l'Île-de-France »).
+      corps = `<div class="cf-deps">${REGIONS[z.dep].map(d => `<button type="button" class="${(z.deps || []).includes(d) ? 'on' : ''}" data-dep-region="${d}" data-z="${i}" aria-pressed="${(z.deps || []).includes(d)}"><b>${d}</b> ${esc(nomDep(d))}</button>`).join('')}</div>
+        <span class="cf-aide">${(z.deps || []).length ? `${z.deps.length} département${z.deps.length > 1 ? 's' : ''} sur ${REGIONS[z.dep].length}.` : 'Cliquez sur les départements où il intervient.'}</span>`;
+    } else if (z.mode === 'villes') {
       corps = `<div class="cf-tags" data-tags="${i}">
           ${(z.villes || []).map((v, k) => `<span class="cf-tag">${esc(v.nom)}<button type="button" data-retire-ville="${k}" data-z="${i}" aria-label="Retirer ${esc(v.nom)}">×</button></span>`).join('')}
           <input data-ville-in="${i}" placeholder="+ ajouter une ville" autocomplete="off">
@@ -2602,26 +2610,27 @@ function selecteurZones(boite, zones, change) {
     });
   };
 
-  const ajouterDep = (code) => {
+  const ajouterDep = (code, garderFocus) => {
     if (!code || zones.some(z => z.dep === code)) return;
     zones.push({ dep: code, nom: nomDep(code), mode: 'tout' });
     change(); dessine();
-    boite.querySelector('#cf-dep-in')?.focus();
+    if (garderFocus) boite.querySelector('#cf-dep-in')?.focus();
   };
 
   const lier = () => {
     const depIn = boite.querySelector('#cf-dep-in');
     autoComplete(depIn, boite.querySelector('[data-sugg-place="dep"]'),
       (q) => chercherDepartements(q, zones.map(z => z.dep)).map(([c, n]) => ({ val: c, html: `<b>${esc(codeAffiche(c))}</b> ${esc(n)}` })),
-      (code) => ajouterDep(code));
+      (code) => ajouterDep(code, true));
     boite.querySelectorAll('[data-dep-vite]').forEach(b => b.onclick = () => ajouterDep(b.dataset.depVite));
     boite.querySelectorAll('[data-retire-zone]').forEach(b => b.onclick = () => { zones.splice(Number(b.dataset.retireZone), 1); change(); dessine(); });
     boite.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
       const z = zones[Number(b.dataset.z)];
       z.mode = b.dataset.mode;
       if (z.mode === 'villes') z.villes ||= [];
+      if (z.mode === 'deps') z.deps ||= [];
       if (z.mode === 'rayon') z.rayon ||= { km: 20 };
-      if (z.mode !== 'tout') charger(z.dep);
+      if (z.mode === 'villes' || z.mode === 'rayon') charger(z.dep);
       change(); dessine();
       boite.querySelector(`[data-ville-in="${b.dataset.z}"], [data-centre-in="${b.dataset.z}"]`)?.focus();
     });
@@ -2636,6 +2645,11 @@ function selecteurZones(boite, zones, change) {
           change(); dessine();
           boite.querySelector(`[data-ville-in="${i}"]`)?.focus();
         });
+    });
+    boite.querySelectorAll('[data-dep-region]').forEach(b => b.onclick = () => {
+      const z = zones[Number(b.dataset.z)], d = b.dataset.depRegion;
+      z.deps = (z.deps || []).includes(d) ? z.deps.filter(x => x !== d) : [...(z.deps || []), d];
+      change(); dessine();
     });
     boite.querySelectorAll('[data-retire-ville]').forEach(b => b.onclick = () => {
       zones[Number(b.dataset.z)].villes.splice(Number(b.dataset.retireVille), 1); change(); dessine();
@@ -2674,7 +2688,7 @@ function selecteurZones(boite, zones, change) {
   };
 
   // Les communes des zones déjà précises, pour la carte et les propositions.
-  zones.forEach(z => { if (z.mode !== 'tout') charger(z.dep); });
+  zones.forEach(z => { if (z.mode === 'villes' || z.mode === 'rayon') charger(z.dep); });
   dessine();
 }
 
@@ -2771,6 +2785,12 @@ const STYLE_FICHE_CA = `<style>
 .cf-dep-vite button, .cf-km-vite button { border: 1.5px dashed #B9C6D6; background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 12.5px; font-weight: 600; color: #5A6178; cursor: pointer; }
 .cf-dep-vite button:hover, .cf-km-vite button:hover { border-color: #039BE5; border-style: solid; color: #00729F; }
 .cf-km-vite { margin-top: 0; flex: 1 1 100%; }
+.cf-deps { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 6px; }
+.cf-deps button { display: flex; align-items: center; gap: 8px; text-align: left; border: 1.5px solid #DDE3EC; background: #fff; border-radius: 12px; padding: 8px 11px; font-size: 13px; font-weight: 600; color: var(--text); cursor: pointer; transition: background .2s, border-color .2s; }
+.cf-deps button b { min-width: 26px; height: 22px; border-radius: 7px; display: grid; place-items: center; background: #EEF2F8; color: #5A6178; font-size: 12px; }
+.cf-deps button:hover { border-color: #039BE5; }
+.cf-deps button.on { border-color: #039BE5; background: #E3F4FC; color: #00729F; }
+.cf-deps button.on b { background: #039BE5; color: #fff; }
 .cf-km-vite button.on { border-style: solid; border-color: #F7931E; background: #FEF1E2; color: #9A5600; }
 .cf-rayon { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .cf-rayon-ville { flex: 1 1 220px; position: relative; }
