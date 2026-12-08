@@ -286,126 +286,238 @@ export function openProfil(id, onChange) {
 }
 
 // ---------------------------------------------------------------- Page
+// ⚠ GABARIT DES AUTRES ÉCRANS BTP DEPUIS LE 08/12/2026 (« Vivier Experts & AMO »
+// après la Base de données) : bandeau compact, étapes du recrutement posées DANS
+// le bandeau en tuiles chiffrées, carte blanche qui le chevauche, liste en lignes.
+// Le bandeau, les tuiles et les lignes reprennent les classes bd-/ca-/bb- de
+// btp.js : la page `btpVivierPage` y injecte STYLE_ACCUEIL_BTP, STYLE_CHARGES_BTP
+// et STYLE_BASE_BTP. Ne restent ici que les styles propres au vivier (vv-).
+// Ce qui a changé : 16 compteurs, une bande de performance et trois rangées de
+// filtres sont devenus 8 tuiles d'étape, une barre de recherche et un panneau de
+// filtres replié ; le tableau de 14 colonnes, des lignes de 8. Les données, la
+// fiche, le formulaire, le journal et l'export ne changent pas.
+const ETAPES = [
+  { key: 'actifs', label: 'Pipeline actif', puce: '#0BBBF6', test: r => !STATUTS[r.statut]?.fin },
+  { key: 'verifier', label: 'À vérifier', puce: '#C9D6E3', test: r => ['detecte', 'verifier'].includes(r.statut) },
+  { key: 'contacter', label: 'À contacter', puce: '#7FE0FF', test: r => ['valide', 'contacter'].includes(r.statut) },
+  { key: 'echange', label: 'En échange', puce: '#FF8A00', test: r => ['contacte', 'rdv', 'interesse', 'qualification'].includes(r.statut) },
+  { key: 'recrute', label: 'Recrutés', puce: '#34D399', test: r => r.statut === 'recrute' },
+  { key: 'relance', label: 'Relances dues', puce: '#E5484D', test: r => !STATUTS[r.statut]?.fin && r.prochaine_relance && daysSince(r.prochaine_relance) >= 0 },
+  { key: 'sortis', label: 'Sortis', puce: '#9AA3B2', test: r => STATUTS[r.statut]?.fin && r.statut !== 'archive' },
+  { key: 'archives', label: 'Archivés', puce: '#5A6B7A', test: r => r.statut === 'archive' },
+];
+const SVG_TEL = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 2.5h2.6l1.3 3.4-1.7 1.1a9.5 9.5 0 0 0 4.8 4.8l1.1-1.7 3.4 1.3V14a2 2 0 0 1-2.2 2A13 13 0 0 1 3 4.7 2 2 0 0 1 5 2.5Z"/></svg>';
+const SVG_MAIL = '<svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="m3.5 6 6.5 4.8L16.5 6"/></svg>';
+const initiales = (r) => `${(r.prenom || '')[0] || ''}${(r.nom || '')[0] || ''}`.toUpperCase() || '?';
+const STYLE_VIVIER = `<style>
+.vv .bd-bandeau { padding: 20px 28px 64px; }
+.vv .bd-corps { margin-top: -40px; }
+.vv-filtres { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vv-chip { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px; border-radius: 99px;
+  font-size: 12.5px; font-weight: 700; color: #4A5868; background: #F4F6F9; transition: background .2s, color .2s, box-shadow .2s; }
+.vv-chip:hover { box-shadow: inset 0 0 0 1.5px #0BBBF6; }
+.vv-chip:focus-visible { outline: 2px solid #0BBBF6; outline-offset: 2px; }
+.vv-chip i { font-style: normal; font-weight: 800; opacity: .7; }
+.vv-chip.on { background: var(--c, #262C42); color: #fff; }
+.vv-chip.on i { opacity: .85; }
+.vv-plus.on { background: #262C42; color: #fff; }
+.vv-panneau { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px 14px; padding: 14px 18px 16px; background: #F7F8FA; border-bottom: 1px solid #EEF1F5;
+  animation: bd-monte .35s cubic-bezier(.2,.8,.2,1) both; }
+.vv-panneau label, .vv-panneau .vv-champ { display: flex; flex-direction: column; gap: 4px; font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #9AA3B2; min-width: 0; }
+.vv-panneau select { width: 100%; padding: 7px 10px; border-radius: 10px; border: 1px solid var(--line-strong); background: #fff; font-size: 13px; text-transform: none; letter-spacing: 0; font-weight: 600; color: #262C42; }
+.vv-panneau .vv-large { grid-column: 1 / -1; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 6px; }
+.vv-panneau .vv-large > span { margin-right: 4px; }
+.vv-panneau .vv-chip { background: #fff; box-shadow: inset 0 0 0 1px var(--line-strong); }
+.vv-panneau .vv-chip.on { background: #262C42; box-shadow: none; }
+.vv-av { color: #fff; }
+.vv-av.expertise { background: #0BBBF6; } .vv-av.amo { background: #FF8A00; } .vv-av.mixte { background: linear-gradient(135deg, #0BBBF6 50%, #FF8A00 50%); }
+.vv-sc { display: flex; align-items: center; gap: 8px; }
+.vv-sc b { min-width: 40px; height: 34px; padding: 0 8px; box-sizing: border-box; border-radius: 99px; display: inline-grid; place-items: center;
+  font-family: var(--font-display); font-size: 16px; background: #EEF1F5; color: #262C42; }
+.vv-sc b.haut { background: #E3F6EE; color: #0E7A55; } .vv-sc b.moyen { background: #E3F4FC; color: #00729F; } .vv-sc b.bas { background: #F4F6F9; color: #9AA3B2; }
+.vv-sc span { display: flex; flex-direction: column; font-size: 11px; font-weight: 700; line-height: 1.35; color: #9AA3B2; white-space: nowrap; }
+.vv-sc span em { font-style: normal; } .vv-sc .e { color: #00729F; } .vv-sc .a { color: #9A5600; }
+.vv-rel { font-size: 12.5px; font-weight: 600; color: #4A5868; }
+.vv-rel span { display: block; font-size: 11.5px; font-weight: 500; color: #9AA3B2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vv-rel.retard { color: var(--red); }
+.vv-perf { border-top: 1px solid #EEF1F5; }
+.vv-perf summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; padding: 12px 18px; font-size: 12.5px; font-weight: 700; color: #4A5868; }
+.vv-perf summary::-webkit-details-marker { display: none; }
+.vv-perf summary::before { content: '▸'; color: #9AA3B2; transition: transform .2s; }
+.vv-perf[open] summary::before { transform: rotate(90deg); }
+.vv-perf summary em { font-style: normal; font-weight: 600; color: #9AA3B2; }
+.vv-entonnoir { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; padding: 0 18px 10px; }
+.vv-entonnoir div { display: flex; flex-direction: column; gap: 4px; font-size: 11px; font-weight: 700; color: #9AA3B2; }
+.vv-entonnoir i { display: block; height: 8px; border-radius: 99px; background: #0BBBF6; transform-origin: left; animation: ph-seg .6s cubic-bezier(.2,.8,.2,1) both; }
+.vv-entonnoir b { font-family: var(--font-display); font-size: 18px; color: #262C42; }
+.vv-taux { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 18px 16px; font-size: 12px; color: var(--muted); }
+.vv-taux b { color: #262C42; }
+@keyframes ph-seg { from { transform: scaleX(0); } }
+.vv-meta { display: contents; }
+@media screen and (max-width: 1100px) {
+  .vv .bb-ligne { align-items: start; }
+  .vv .bb-ligne > .bb-acts { grid-column: 3; grid-row: 1; flex-wrap: nowrap; }
+  .vv-meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .vv-meta > .bb-txt b { display: inline; }
+  .vv-meta > .bb-txt span { display: inline; margin-left: 6px; }
+  .vv-meta select { max-width: 190px; }
+  .vv-rel span { display: inline; margin-left: 6px; }
+}
+@media screen and (max-width: 640px) {
+  .vv .bb-ligne > .bb-acts { grid-column: 2 / -1; grid-row: auto; justify-content: flex-start; }
+  .vv .bd-bandeau { padding: 16px 16px 50px; }
+  .vv .bd-corps { margin-top: -34px; }
+  .vv-entonnoir { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+</style>`;
+
 export const vivierBtpPage = {
   title: () => 'Vivier Experts & AMO — BTP Expertise',
-  render(root) {
+  // opts.styles : les feuilles bd-/ca-/bb- que btp.js fournit. Elles sont réécrites
+  // à chaque dessin AVEC le bandeau, pour que .bd reste enfant direct de .esp-body :
+  // c'est ce qui masque l'en-tête générique de la coquille (règle :has de btp.js).
+  render(root, opts = {}) {
     if (!canSee()) return denied(root);
-    const vide = () => ({ q: '', dep: new Set(), cible: new Set(), famille: new Set(), statut: '', statutPro: '', exp: '', score: '', cert: '', resp: '', vue: 'actifs', relance: false, semaine: false, sort: 'score_global', dir: -1, focus: null });
+    const vide = () => ({ q: '', dep: new Set(), cible: new Set(), famille: new Set(), statut: '', statutPro: '', exp: '', score: '', cert: '', resp: '', etape: 'actifs', semaine: false, plus: false, sort: 'score_global', dir: -1, focus: null });
     const state = vide();
     const pVille = pickState();
     const ORD_CIBLE = { expertise: 0, amo: 1, mixte: 2 };
     const semaine = () => { const d = new Date(); d.setDate(d.getDate() - 6); return d.toISOString(); };
-    const mois = () => new Date().toISOString().slice(0, 7);
+    let premierDessin = true;
     const draw = () => {
       const all = fiches();
       const live = all.filter(r => r.statut !== 'archive');
       const villes = [...new Set(all.map(r => r.ville_key).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
       const villeItems = villes.map(v => ({ id: v, name: v, sub: live.filter(r => r.ville_key === v).length + ' profils' }));
       pickInit(pVille, villeItems);
+      const etape = ETAPES.find(e => e.key === state.etape) || ETAPES[0];
       const qt = terms(state.q);
-      let rows = all.filter(r => (state.vue === 'archives' ? r.statut === 'archive' : state.vue === 'sortis' ? (STATUTS[r.statut]?.fin && r.statut !== 'archive') : !STATUTS[r.statut]?.fin)
+      // Tous les filtres sauf la cible : les compteurs des puces de cible en dépendent.
+      const horsCible = all.filter(r => etape.test(r)
         && (!state.dep.size || state.dep.has(r.dep)) && (!r.ville_key || pVille.sel.has(r.ville_key))
-        && (!state.cible.size || state.cible.has(r.profil_cible)) && (!state.famille.size || state.famille.has(r.famille))
+        && (!state.famille.size || state.famille.has(r.famille))
         && (!state.statut || r.statut === state.statut) && (!state.statutPro || r.statut_pro === state.statutPro)
         && (!state.exp || trancheExp(r.exp_years) === state.exp) && (!state.score || trancheScore(r.score_global) === state.score)
         && (!state.cert || r.cert === state.cert) && (!state.resp || r.responsable_id === state.resp)
-        && (!state.relance || (r.prochaine_relance && daysSince(r.prochaine_relance) >= 0))
         && (!state.semaine || (r.created_at || '') >= semaine())
         && hit([r.prenom, r.nom, r.ville, r.entreprise, r.metier_actuel, r.metier_origine, ...(r.specialites || []), r.telephone, r.email, r.notes, FAMILLES[r.famille]], qt));
-      const val = r => ({ nom: (r.nom || '') + ' ' + (r.prenom || ''), ville: r.ville || '', score_global: r.score_global ?? -1, score_expertise: r.score_expertise ?? -1, score_amo: r.score_amo ?? -1,
-        exp: r.exp_years ?? -1, prox: (r.scores || {}).proximite ?? -1, ajout: r.created_at || '', activite: r.updated_at || r.created_at || '', statut: ORDRE_STATUT[r.statut] ?? 99, relance: r.prochaine_relance || '9999', cible: ORD_CIBLE[r.profil_cible] ?? 9, famille: FAMILLES[r.famille] || '' })[state.sort];
+      const rows = horsCible.filter(r => !state.cible.size || state.cible.has(r.profil_cible));
+      const val = r => ({ nom: (r.nom || '') + ' ' + (r.prenom || ''), ville: r.ville || '', score_global: r.score_global ?? -1,
+        ajout: r.created_at || '', statut: ORDRE_STATUT[r.statut] ?? 99, relance: r.prochaine_relance || '9999', cible: ORD_CIBLE[r.profil_cible] ?? 9 })[state.sort];
       rows.sort((a, b) => { const x = val(a), y = val(b); let c = typeof x === 'number' ? x - y : String(x).localeCompare(String(y), 'fr'); if (!c) c = (b.score_global ?? 0) - (a.score_global ?? 0); return c * state.dir; });
 
-      // Tableau de bord. Les « atteints » se lisent dans le journal : un profil recruté
+      // Performance. Les « atteints » se lisent dans le journal : un profil recruté
       // a bien été contacté un jour, même si son statut courant ne le dit plus.
-      const atteint = new Set(); const evs = db.t(TE);
+      const evs = db.t(TE);
       const aAtteint = (id, k) => { const r = db.byId(T, id); if (!r) return false; if (ORDRE_STATUT[r.statut] >= ORDRE_STATUT[k] && !STATUTS[r.statut].fin) return true; return evs.some(e => e.vivier_id === id && e.nouveau_statut === k); };
-      const nb = (k) => live.filter(r => r.statut === k).length;
       const nbAtteint = (k) => live.filter(r => aAtteint(r.id, k)).length;
       const contactes = live.filter(r => CONTACTES.has(r.statut) || evs.some(e => e.vivier_id === r.id && (EVENEMENTS_CONTACT.has(e.type) || e.nouveau_statut === 'contacte'))).length;
       const reponses = live.filter(r => ['rdv', 'interesse', 'qualification', 'recrute', 'refuse'].includes(r.statut) || evs.some(e => e.vivier_id === r.id && ['rdv', 'interesse', 'refuse'].includes(e.nouveau_statut))).length;
-      const rdv = nbAtteint('rdv'), interesses = nbAtteint('interesse'), recrutes = nb('recrute');
+      const rdv = nbAtteint('rdv'), interesses = nbAtteint('interesse'), recrutes = live.filter(r => r.statut === 'recrute').length;
       const taux = (a, b) => b ? Math.round(100 * a / b) + ' %' : '—';
-      const retard = live.filter(r => r.prochaine_relance && daysSince(r.prochaine_relance) > 0).length;
-      const kpi = (lbl, v, c = '', sub = '') => `<div class="vb-kpi" style="${c ? `--kpi-c:${c}` : ''}"><div class="lbl">${lbl}</div><div class="val">${v}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>`;
-      const chip = (f, v, label, on, style = '') => `<button class="btn ghost sm" data-chip="${f}" data-v="${v}" style="${on ? 'background:var(--accent-soft);border-color:var(--accent);' : ''}${style}">${label}</button>`;
-      const th = (k, label) => `<th data-sort="${k}" style="cursor:pointer;white-space:nowrap">${label}${state.sort === k ? (state.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
-      const opt = (arr, cur) => arr.map(([k, l]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
+      const entonnoir = [['Détectés', live.length], ['Validés', nbAtteint('valide')], ['Contactés', contactes], ['Réponses', reponses], ['RDV', rdv], ['Intéressés', interesses], ['Qualification', nbAtteint('qualification')], ['Recrutés', recrutes]];
+      const maxE = Math.max(1, live.length);
 
-      root.innerHTML = `
-        <div class="vb-kpis">
-          ${kpi('Profils identifiés', live.length, 'var(--accent-ink)', `${live.filter(r => r.dep === '06').length} dans le 06 · ${live.filter(r => r.dep === '83').length} dans le 83`)}
-          ${kpi('Expertise', live.filter(r => r.profil_cible === 'expertise').length, CIBLES.expertise.encre)}
-          ${kpi('AMO', live.filter(r => r.profil_cible === 'amo').length, CIBLES.amo.encre)}
-          ${kpi('Mixtes', live.filter(r => r.profil_cible === 'mixte').length, CIBLES.mixte.encre)}
-          ${kpi('À vérifier', nb('detecte') + nb('verifier'))}
-          ${kpi('Validés', nb('valide'))}
-          ${kpi('À contacter', nb('contacter'), 'var(--sea-ink, #0A6F86)')}
-          ${kpi('Contactés', nb('contacte'))}
-          ${kpi('RDV', nb('rdv'), 'var(--amber)')}
-          ${kpi('Intéressés', nb('interesse'), 'var(--amber)')}
-          ${kpi('En qualification', nb('qualification'), 'var(--amber)')}
-          ${kpi('Recrutés', recrutes, 'var(--green)')}
-          ${kpi('Ajoutés / semaine', live.filter(r => (r.created_at || '') >= semaine()).length)}
-          ${kpi('Ajoutés / mois', live.filter(r => (r.created_at || '').startsWith(mois())).length)}
-          ${kpi('Contactés / mois', live.filter(r => (r.dernier_contact || '').startsWith(mois())).length)}
-          ${kpi('Relances dues', retard, retard ? 'var(--red)' : '')}
-        </div>
-        <div class="card tight vb-perf">
-          <span class="muted small"><b>Performance</b></span>
-          <span>Détectés <b>${live.length}</b></span><span>Validés <b>${nbAtteint('valide')}</b></span><span>Contactés <b>${contactes}</b></span><span>Réponses <b>${reponses}</b></span><span>RDV <b>${rdv}</b></span><span>Intéressés <b>${interesses}</b></span><span>Qualification <b>${nbAtteint('qualification')}</b></span><span>Recrutés <b>${recrutes}</b></span>
-          <span class="grow"></span>
-          <span class="muted small">Contact → réponse <b>${taux(reponses, contactes)}</b> · Contact → RDV <b>${taux(rdv, contactes)}</b> · RDV → intéressé <b>${taux(interesses, rdv)}</b> · Intéressé → recruté <b>${taux(recrutes, interesses)}</b> · Détecté → recruté <b>${taux(recrutes, live.length)}</b></span>
-        </div>
-        <div class="card tight">
-          <div class="toolbar">
-            ${searchInput('vbq', state, 'Nom, ville, entreprise, métier, spécialité, téléphone, email…')}
-            ${multiPick('vb-ville', villeItems, pVille, { noun: 'ville', nounPlural: 'villes', allLabel: 'Toutes les villes' })}
-            <select id="vb-statut"><option value="">Tout statut</option>${opt(Object.entries(STATUTS).map(([k, v]) => [k, v.label]), state.statut)}</select>
-            <select id="vb-statutpro"><option value="">Tout statut pro</option>${opt(Object.entries(STATUTS_PRO), state.statutPro)}</select>
-            <select id="vb-exp"><option value="">Toute expérience</option>${opt(TRANCHES_EXP, state.exp)}</select>
-            <select id="vb-scoref"><option value="">Tout score</option>${opt(TRANCHES_SCORE, state.score)}</select>
-            <select id="vb-cert"><option value="">Toute certitude</option>${opt(Object.entries(CERTS), state.cert)}</select>
-            <select id="vb-resp"><option value="">Tout responsable</option>${opt(scope.users().map(u => [u.id, u.full_name]), state.resp)}</select>
+      const opt = (arr, cur) => arr.map(([k, l]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
+      const chip = (f, v, label, on, extra = '') => `<button type="button" class="vv-chip${on ? ' on' : ''}" data-chip="${f}" data-v="${v}" ${extra}>${label}</button>`;
+      const nbFiltres = state.dep.size + state.famille.size + (pVille.sel.size < villeItems.length ? 1 : 0)
+        + ['statut', 'statutPro', 'exp', 'score', 'cert', 'resp'].filter(k => state[k]).length + (state.semaine ? 1 : 0);
+      const actifFiltre = nbFiltres || state.cible.size || state.q;
+      const tete = (k, label, cls = '') => k ? `<span data-sort="${k}" class="${cls}" style="cursor:pointer">${label}${state.sort === k ? (state.dir > 0 ? ' ▲' : ' ▼') : ''}</span>` : `<span class="${cls}">${label}</span>`;
+      const cols = '46px minmax(0, 2.2fr) minmax(0, 1.1fr) 92px 128px 168px minmax(0, 1fr) auto';
+      const qualCls = (n) => n == null ? 'bas' : n >= 80 ? 'haut' : n >= 65 ? 'moyen' : 'bas';
+
+      const lignes = rows.map((r, i) => {
+        const retard = r.prochaine_relance && daysSince(r.prochaine_relance) > 0;
+        const sous = [r.metier_actuel || FAMILLES[r.famille] || '', r.entreprise || ''].filter(Boolean).map(esc).join('<i>·</i>');
+        return `<div class="bb-ligne" data-fiche="${r.id}" tabindex="0" role="button" style="animation-delay:${Math.min(i, 12) * 0.03}s">
+          <span class="bb-av vv-av ${esc(r.profil_cible || 'mixte')}">${esc(initiales(r))}</span>
+          <div class="bb-txt"><b>${esc(nomComplet(r))}</b><span>${sous || '<em>Métier non renseigné</em>'}</span></div>
+          <div class="vv-meta">
+          <div class="bb-cell bb-txt"><b>${esc(r.ville || '—')}</b><span>${esc(r.dep === 'autre' ? 'Autre' : r.dep || '')}${r.exp_years != null ? `<i>·</i>${r.exp_years} ans` : ''}</span></div>
+          <div class="bb-cell">${badgeCible(r.profil_cible)}</div>
+          <div class="bb-cell vv-sc" title="Score global, puis Expertise et AMO"><b class="${qualCls(r.score_global)}">${r.score_global ?? '—'}</b><span><em class="e">Exp ${r.score_expertise ?? '—'}</em><em class="a">AMO ${r.score_amo ?? '—'}</em></span></div>
+          ${selectStatut(r.id, r.statut, true)}
+          <div class="bb-cell vv-rel${retard ? ' retard' : ''}">${r.prochaine_relance ? esc(fmtDate(r.prochaine_relance)) : '<span>Pas de relance</span>'}${r.prochaine_action ? `<span>${esc(r.prochaine_action)}</span>` : ''}</div>
           </div>
-          <div class="toolbar" style="margin-top:8px;row-gap:6px">
-            <span class="muted small">Zone</span>${DEPS.map(([d, l]) => chip('dep', d, d === 'autre' ? 'Autres' : d, state.dep.has(d))).join('')}
-            <span class="muted small" style="margin-left:8px">Cible</span>${Object.entries(CIBLES).map(([k, v]) => chip('cible', k, v.label, state.cible.has(k), k === 'mixte' ? '' : `color:${v.encre}`)).join('')}
-            <span class="muted small" style="margin-left:8px">Métier</span>${[['moe', 'MOE'], ['moex', 'MOEX'], ['inspecteurs', 'Inspecteurs'], ['experts', 'Experts'], ['artisans', 'Artisans'], ['conduite', 'Conducteurs']].map(([k, l]) => chip('famille', k, l, state.famille.has(k))).join('')}
-            <select id="vb-famille" style="max-width:190px"><option value="">Autre famille…</option>${opt(Object.entries(FAMILLES), '')}</select>
-          </div>
-          <div class="toolbar" style="margin-top:8px;row-gap:6px">
-            <span class="muted small">Vues</span>
-            ${chip('score', '80', 'Score 80+', state.score === '80')}${chip('statut', 'contacter', 'À contacter', state.statut === 'contacter')}${chip('statut', 'rdv', 'RDV', state.statut === 'rdv')}${chip('statut', 'interesse', 'Intéressés', state.statut === 'interesse')}${chip('statut', 'recrute', 'Recrutés', state.statut === 'recrute')}${chip('relance', '1', `Relances dues${retard ? ` (${retard})` : ''}`, state.relance)}${chip('semaine', '1', 'Ajoutés cette semaine', state.semaine)}
-            <span class="grow"></span>
-            <select id="vb-vue"><option value="actifs" ${state.vue === 'actifs' ? 'selected' : ''}>Pipeline actif</option><option value="sortis" ${state.vue === 'sortis' ? 'selected' : ''}>Sortis (refusés, inadaptés, plus tard)</option><option value="archives" ${state.vue === 'archives' ? 'selected' : ''}>Archivés</option></select>
-            <button class="btn ghost sm" id="vb-reset">Réinitialiser</button><button class="btn ghost sm" id="vb-export">Export CSV</button><button class="btn sm" id="vb-new">+ Profil</button>
-          </div>
-        </div>
-        <div class="card"><div class="card-head"><h2>${rows.length} profil${rows.length > 1 ? 's' : ''}</h2><span class="muted small">Le statut se change dans la liste ; la ligne ouvre la fiche (scores, journal, relances).</span></div>
-          <div class="table-wrap"><table class="vb-table"><thead><tr>${th('nom', 'Nom')}${th('ville', 'Ville')}<th>Dépt</th>${th('famille', 'Métier')}<th>Entreprise</th>${th('cible', 'Cible')}${th('exp', 'Exp.')}<th>Contact</th>${th('score_expertise', 'Exp.')}${th('score_amo', 'AMO')}${th('score_global', 'Global')}<th>Certitude</th>${th('statut', 'Suivi')}${th('relance', 'Relance')}</tr></thead><tbody>
-            ${rows.map(r => `<tr class="click" data-fiche="${r.id}"><td><b>${esc(nomComplet(r))}</b><div class="small muted">${esc(r.metier_actuel || '')}</div></td><td>${esc(r.ville || '')}</td><td>${esc(r.dep || '')}</td><td class="small">${esc(FAMILLES[r.famille] || '')}<div class="muted">${esc(FONCTIONS[r.fonction] || '')}</div></td><td class="small">${esc(r.entreprise || '')}<div class="muted">${esc(STATUTS_PRO[r.statut_pro] || '')}</div></td><td>${badgeCible(r.profil_cible)}</td><td class="small">${r.exp_years != null ? r.exp_years + ' ans' : '—'}</td>
-              <td class="small nowrap">${r.telephone ? `<a href="tel:${esc(r.telephone)}" onclick="event.stopPropagation()">${esc(r.telephone)}</a>` : ''}${r.telephone && r.email ? '<br>' : ''}${r.email ? `<a href="mailto:${esc(r.email)}" onclick="event.stopPropagation()">${esc(r.email)}</a>` : ''}${!r.telephone && !r.email ? (r.linkedin_url ? `<a href="${esc(r.linkedin_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">LinkedIn</a>` : '—') : ''}</td>
-              <td class="num" style="color:${CIBLES.expertise.encre}">${r.score_expertise ?? '—'}</td><td class="num" style="color:${CIBLES.amo.encre}">${r.score_amo ?? '—'}</td><td class="num"><b>${r.score_global ?? '—'}</b><div>${qualifChip(r.score_global)}</div></td>
-              <td class="small">${esc(CERTS[r.cert] || '')}</td><td>${selectStatut(r.id, r.statut, true)}</td><td class="small nowrap ${r.prochaine_relance && daysSince(r.prochaine_relance) > 0 ? 'vb-retard' : ''}">${r.prochaine_relance ? fmtDate(r.prochaine_relance) : '—'}${r.prochaine_action ? `<div class="muted">${esc(r.prochaine_action.slice(0, 40))}</div>` : ''}</td></tr>`).join('') || '<tr><td colspan="14" class="empty">Aucun profil ne correspond à ces filtres.</td></tr>'}
-          </tbody></table></div>
+          <div class="bb-acts">${r.telephone ? `<a class="bb-rond" href="tel:${esc(r.telephone)}" title="Appeler ${esc(r.telephone)}">${SVG_TEL}</a>` : ''}${r.email ? `<a class="bb-rond" href="mailto:${esc(r.email)}" title="Écrire à ${esc(r.email)}">${SVG_MAIL}</a>` : ''}${r.linkedin_url ? `<a class="bb-rond" href="${esc(r.linkedin_url)}" target="_blank" rel="noopener" title="Profil LinkedIn" style="font-weight:800;font-size:12.5px">in</a>` : ''}${!r.telephone && !r.email && !r.linkedin_url ? '<span class="bb-rond mort" title="Aucun moyen de contact">—</span>' : ''}</div>
         </div>`;
+      }).join('') || `<div class="bb-vide">Aucun profil ne correspond à ces filtres.</div>`;
+
+      root.innerHTML = `${opts.styles || ''}${STYLE_VIVIER}
+        <div class="bd ca bb vv${premierDessin ? ' bd-anim' : ''}">
+          <section class="bd-bandeau">
+            <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+            <div class="bd-entete">
+              <div>
+                <p class="bd-sur">BTP Expertise &middot; recrutement</p>
+                <h1>Vivier Experts &amp; AMO</h1>
+              </div>
+              <div class="bd-cmd"><span class="bd-date">${esc(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span>
+                <button type="button" class="ca-nouveau" id="vb-new">+ Profil</button></div>
+            </div>
+            <div class="bb-onglets">${ETAPES.map(e => `<button type="button" class="bb-onglet${state.etape === e.key ? ' on' : ''}" data-etape="${e.key}"
+              aria-pressed="${state.etape === e.key}" style="--p:${e.puce}">
+              <span class="bb-onglet-nom"><i></i>${esc(e.label)}</span><b>${all.filter(e.test).length}</b>
+            </button>`).join('')}</div>
+          </section>
+
+          <div class="bd-corps">
+            <div class="card bd-carte bb-carte">
+              <div class="bb-barre">
+                ${searchInput('vbq', state, 'Nom, ville, métier, spécialité, téléphone…')}
+                <div class="vv-filtres">${Object.entries(CIBLES).map(([k, c]) => chip('cible', k, `${esc(c.label)} <i>${horsCible.filter(r => r.profil_cible === k).length}</i>`, state.cible.has(k), `style="--c:${k === 'mixte' ? '#3F4A56' : c.couleur}"`)).join('')}
+                  <button type="button" class="vv-chip vv-plus${state.plus ? ' on' : ''}" id="vb-plus" aria-expanded="${state.plus}">Filtres${nbFiltres ? ` <i>${nbFiltres}</i>` : ''}</button></div>
+                <span class="grow"></span>
+                <span class="bb-cpt">${rows.length} profil${rows.length > 1 ? 's' : ''}</span>
+                ${actifFiltre ? '<button class="btn ghost sm" id="vb-reset">Réinitialiser</button>' : ''}
+                <button class="btn ghost sm" id="vb-export">Export CSV</button>
+              </div>
+              ${state.plus ? `<div class="vv-panneau">
+                <div class="vv-large"><span class="vv-lbl">Zone</span>${DEPS.map(([d]) => chip('dep', d, d === 'autre' ? 'Autres' : d, state.dep.has(d))).join('')}</div>
+                <div class="vv-large"><span class="vv-lbl">Métier</span>${[['moe', 'MOE'], ['moex', 'MOEX'], ['inspecteurs', 'Inspecteurs'], ['experts', 'Experts'], ['artisans', 'Artisans'], ['conduite', 'Conducteurs']].map(([k, l]) => chip('famille', k, l, state.famille.has(k))).join('')}
+                  ${[...state.famille].filter(k => !['moe', 'moex', 'inspecteurs', 'experts', 'artisans', 'conduite'].includes(k)).map(k => chip('famille', k, esc(FAMILLES[k] || k), true)).join('')}
+                  <select id="vb-famille" style="max-width:200px"><option value="">Autre famille…</option>${opt(Object.entries(FAMILLES), '')}</select></div>
+                <div class="vv-champ">Villes${multiPick('vb-ville', villeItems, pVille, { noun: 'ville', nounPlural: 'villes', allLabel: 'Toutes les villes' })}</div>
+                <label>Statut précis<select id="vb-statut"><option value="">Tous</option>${opt(Object.entries(STATUTS).map(([k, v]) => [k, v.label]), state.statut)}</select></label>
+                <label>Statut professionnel<select id="vb-statutpro"><option value="">Tous</option>${opt(Object.entries(STATUTS_PRO), state.statutPro)}</select></label>
+                <label>Expérience<select id="vb-exp"><option value="">Toute</option>${opt(TRANCHES_EXP, state.exp)}</select></label>
+                <label>Score global<select id="vb-scoref"><option value="">Tous</option>${opt(TRANCHES_SCORE, state.score)}</select></label>
+                <label>Certitude<select id="vb-cert"><option value="">Toute</option>${opt(Object.entries(CERTS), state.cert)}</select></label>
+                <label>Responsable<select id="vb-resp"><option value="">Tous</option>${opt(scope.users().map(u => [u.id, u.full_name]), state.resp)}</select></label>
+                <div class="vv-large">${chip('semaine', '1', 'Ajoutés cette semaine', state.semaine)}</div>
+              </div>` : ''}
+              <div class="bb-liste" style="--cols:${cols}">
+                <div class="bb-entetes" aria-hidden="true">${tete(null, '')}${tete('nom', 'Profil')}${tete('ville', 'Secteur')}${tete('cible', 'Cible')}${tete('score_global', 'Score')}${tete('statut', 'Suivi')}${tete('relance', 'Relance')}${tete(null, 'Contact', 'a-d')}</div>
+                ${lignes}
+              </div>
+              <details class="vv-perf"${state.perf ? ' open' : ''}>
+                <summary>Performance du recrutement <em>Détecté → recruté ${taux(recrutes, live.length)}</em></summary>
+                <div class="vv-entonnoir">${entonnoir.map(([l, n]) => `<div><b>${n}</b><i style="width:${Math.max(4, Math.round(100 * n / maxE))}%"></i>${esc(l)}</div>`).join('')}</div>
+                <div class="vv-taux"><span>Contact → réponse <b>${taux(reponses, contactes)}</b></span><span>Contact → RDV <b>${taux(rdv, contactes)}</b></span><span>RDV → intéressé <b>${taux(interesses, rdv)}</b></span><span>Intéressé → recruté <b>${taux(recrutes, interesses)}</b></span></div>
+              </details>
+            </div>
+          </div>
+        </div>`;
+      premierDessin = false;
+
       bindSearch(root, 'vbq', state, draw);
-      bindMultiPick(root, 'vb-ville', villeItems, pVille, draw, state);
+      if (state.plus) bindMultiPick(root, 'vb-ville', villeItems, pVille, draw, state);
       restoreFocus(root, state);
-      const sel = (id, key) => { root.querySelector(id).onchange = e => { state[key] = e.target.value; draw(); }; };
-      sel('#vb-statut', 'statut'); sel('#vb-statutpro', 'statutPro'); sel('#vb-exp', 'exp'); sel('#vb-scoref', 'score'); sel('#vb-cert', 'cert'); sel('#vb-resp', 'resp'); sel('#vb-vue', 'vue');
-      root.querySelector('#vb-famille').onchange = e => { if (e.target.value) state.famille.add(e.target.value); draw(); };
+      const sel = (id, key) => { const el = root.querySelector(id); if (el) el.onchange = e => { state[key] = e.target.value; draw(); }; };
+      sel('#vb-statut', 'statut'); sel('#vb-statutpro', 'statutPro'); sel('#vb-exp', 'exp'); sel('#vb-scoref', 'score'); sel('#vb-cert', 'cert'); sel('#vb-resp', 'resp');
+      root.querySelector('#vb-famille')?.addEventListener('change', e => { if (e.target.value) state.famille.add(e.target.value); draw(); });
+      root.querySelectorAll('[data-etape]').forEach(b => b.onclick = () => { state.etape = b.dataset.etape; draw(); });
+      root.querySelector('#vb-plus').onclick = () => { state.plus = !state.plus; draw(); };
+      root.querySelector('.vv-perf').ontoggle = (e) => { state.perf = e.target.open; };
       root.querySelectorAll('[data-chip]').forEach(b => b.onclick = () => {
         const f = b.dataset.chip, v = b.dataset.v;
         if (state[f] instanceof Set) { state[f].has(v) ? state[f].delete(v) : state[f].add(v); }
-        else if (f === 'relance') state.relance = !state.relance;
         else if (f === 'semaine') { state.semaine = !state.semaine; if (state.semaine) { state.sort = 'ajout'; state.dir = -1; } }
-        else state[f] = state[f] === v ? '' : v;
         draw();
       });
-      root.querySelectorAll('[data-sort]').forEach(t => t.onclick = () => { if (state.sort === t.dataset.sort) state.dir *= -1; else { state.sort = t.dataset.sort; state.dir = ['nom', 'ville', 'famille', 'statut', 'relance', 'cible'].includes(t.dataset.sort) ? 1 : -1; } draw(); });
-      root.querySelector('#vb-reset').onclick = () => { Object.assign(state, vide()); pVille.sel = null; pVille.q = ''; draw(); };
+      root.querySelectorAll('[data-sort]').forEach(t => t.onclick = () => { if (state.sort === t.dataset.sort) state.dir *= -1; else { state.sort = t.dataset.sort; state.dir = ['nom', 'ville', 'statut', 'relance', 'cible'].includes(t.dataset.sort) ? 1 : -1; } draw(); });
+      root.querySelector('#vb-reset')?.addEventListener('click', () => { const garde = { etape: state.etape, plus: state.plus }; Object.assign(state, vide(), garde); pVille.sel = null; pVille.q = ''; draw(); });
       root.querySelector('#vb-new').onclick = () => profilForm(null, (id) => { draw(); if (id) openProfil(id, draw); });
       root.querySelector('#vb-export').onclick = () => csvDownload('vivier-experts-amo.csv', rows.map(r => ({
         nom: r.nom, prenom: r.prenom, ville: r.ville, departement: r.dep, metier: r.metier_actuel, famille: FAMILLES[r.famille], fonction_dominante: FONCTIONS[r.fonction], entreprise: r.entreprise,
@@ -413,8 +525,12 @@ export const vivierBtpPage = {
         linkedin: r.linkedin_url, site: r.site_web, score_expertise: r.score_expertise, score_amo: r.score_amo, score_global: r.score_global, qualification: qualifDe(r.score_global)?.label, certitude: CERTS[r.cert], statut_suivi: STATUTS[r.statut]?.label,
         source: SOURCES[r.source_principale], sources: (r.sources || []).join(' ; '), date_ajout: r.date_detection, dernier_contact: r.dernier_contact, prochaine_action: r.prochaine_action, prochaine_relance: r.prochaine_relance, responsable: r.responsable_id ? userName(r.responsable_id) : '',
       })));
-      root.querySelectorAll('[data-fiche]').forEach(tr => tr.onclick = () => openProfil(tr.dataset.fiche, draw));
-      root.querySelectorAll('[data-statut]').forEach(s => s.onchange = async () => { await changerStatut(s.dataset.statut, s.value); draw(); });
+      // La ligne ouvre la fiche, sauf si l'on vise le sélecteur de suivi ou un lien de contact.
+      root.querySelectorAll('[data-fiche]').forEach(l => {
+        l.onclick = (e) => { if (e.target.closest('select, a')) return; openProfil(l.dataset.fiche, draw); };
+        l.onkeydown = (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === l) { e.preventDefault(); openProfil(l.dataset.fiche, draw); } };
+      });
+      root.querySelectorAll('[data-statut]').forEach(s => { s.onclick = (e) => e.stopPropagation(); s.onchange = async () => { await changerStatut(s.dataset.statut, s.value); draw(); }; });
     };
     draw();
     return { refresh: draw };

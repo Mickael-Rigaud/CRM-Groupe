@@ -5231,8 +5231,11 @@ export const btpVivierPage = {
   render(root) {
     if (guard(root)) return {};
     const coquille = poser(root);
+    // 08/12/2026 : le vivier prend le gabarit des autres écrans (bandeau, tuiles,
+    // lignes). Ses classes bd-/ca-/bb- vivent dans les trois feuilles passées au
+    // module, qui les réécrit avec le bandeau à chaque dessin.
     root.innerHTML = cadre('#/btp/vivier', 'Vivier Experts & AMO', '');
-    const vue = vivierBtpPage.render(root.querySelector('.esp-body'));
+    const vue = vivierBtpPage.render(root.querySelector('.esp-body'), { styles: `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_BASE_BTP}` });
     return {
       refresh: () => vue.refresh?.(),
       destroy: () => { vue.destroy?.(); coquille.retirer(); },
