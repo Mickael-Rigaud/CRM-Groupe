@@ -196,6 +196,12 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   const teinte = () => { const C = couleurMission(v.mission); return `--m:${C.couleur};--m-clair:${C.clair};--m-encre:${C.encre}`; };
 
   const m = openModal(existing ? 'Fiche projet' : 'Nouvelle fiche projet', '<div id="fp-corps"></div>', { wide: true, onClose });
+  // ⚠ LA FENÊTRE PERD SON EN-TÊTE, le titre passe DANS le bandeau (08/12/2026,
+  // maquette E validée par Élodie). `openModal` est partagé par une quarantaine
+  // d'écrans : on ne lui enlève pas sa barre de titre, on la masque pour cette
+  // fiche-là. La croix de fermeture est reposée dans le bandeau — `[data-close]`
+  // est écouté sur le fond, elle marche d'où qu'elle vienne.
+  m.classList.add('fp-modale');
   const corps = m.querySelector('#fp-corps');
 
   // ---------------------------------------------------------------- le calcul
@@ -294,13 +300,90 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   const nomEcran = () => ECRANS()[v.pas - 1] || 'mission';
   const PAS = () => ECRANS().map((n, i) => [TITRES[n], i + 1]);
 
-  const enTete = () => `
-    <div class="mf-pas" style="${teinte()}">
-      ${PAS().map(([lbl, n]) => `
-        <div class="mf-pas-item ${v.pas === n ? 'on' : ''} ${v.pas > n ? 'fait' : ''}" data-pas="${n}">
-          <span class="mf-pas-num">${v.pas > n ? '✓' : n}</span>${esc(lbl)}
-        </div>`).join('<i class="mf-pas-lien"></i>')}
+  // ⚠ LA PRESTATION SE RELIT, ELLE NE SE RECOPIE PAS. Le même couple
+  // libellé/tarif est affiché à deux endroits qui ne défilent pas ensemble — le
+  // bandeau en haut, la barre en bas — et deux lectures séparées de `v.niveau`
+  // auraient fini par se contredire.
+  //
+  // ⚠ `NIVEAUX_BTP` ET NON `NIVEAUX_EXP` : côté AMO le niveau se choisit à
+  // l'étape « Complexité et honoraires », donc il est souvent vide ICI mais
+  // rempli quand on revient sur l'étape Mission. Chercher dans la seule liste
+  // des expertises aurait rendu `null` sur une AMO déjà cotée.
+  const laPrestation = () => NIVEAUX_BTP.find(n => n.key === cleNiveau(v.niveau)) || null;
+  // Les honoraires d'AMO ne sont pas un plancher en euros : c'est un pourcentage
+  // des travaux, le même pour les trois niveaux. Il est lu dans la grille.
+  const tarifAffiche = () => {
+    const p = laPrestation();
+    if (p) return p.tarif;
+    return v.mission === 'amo' ? NIVEAUX_AMO[0].tarif : '—';
+  };
+
+  // ---- le bandeau : titre, étapes, et ce qui est déjà choisi ----
+  // 08/12/2026, Élodie : « quelque chose de plus moderne et dynamique ». Quatre
+  // présentations proposées, une cinquième retenue (E) : le bandeau dégradé de
+  // l'espace RGD, PLUS le récapitulatif vivant qui était le seul avantage du
+  // rail de la proposition A.
+  //
+  // ⚠ LES TUILES NE SONT PAS DÉCORATIVES : métier, prestation et tarif sont les
+  // trois choses qu'on vérifie du coin de l'œil pendant la saisie. Et comme le
+  // bandeau défile avec la fenêtre, elles sont REPRISES dans la barre du bas,
+  // qui ne défile pas — c'est ce que la maquette E montrait.
+  //
+  // ⚠ LES ÉTAPES RESTENT CLIQUABLES DANS LES DEUX SENS (`data-pas`, écouté par
+  // `lier`). Elles sont devenues des `<button>` : la frise était faite de
+  // `<div>`, inatteignables au clavier.
+  const tuiles = () => {
+    const amo = v.mission === 'amo';
+    const p = laPrestation();
+    return `
+      <div class="fp-tuile"><span>Métier</span><b>${amo ? 'AMO / accompagnement' : 'Expertise'}</b></div>
+      <div class="fp-tuile"><span>Prestation</span><b>${p ? esc(p.label)
+        : (amo ? 'Niveau à l’étape « Complexité »' : 'À choisir')}</b></div>
+      <div class="fp-tuile est-tarif"><span>${amo ? 'Honoraires' : 'Tarif plancher'}</span>
+        <b>${esc(tarifAffiche())}</b></div>`;
+  };
+
+  // ⚠ LA SYNTHÈSE SE REDESSINE SEULE, SANS TOUCHER AU RESTE (`majRecap`) : un
+  // `dessine()` à chaque frappe aurait remplacé le champ en cours de saisie, et
+  // le curseur serait reparti au début à chaque lettre de « 95 m² ».
+  const synthese = () => {
+    const amo = v.mission === 'amo';
+    const p = laPrestation();
+    // Le bien se résume avec ce qui est SAISI : un séparateur devant un champ
+    // vide se lit comme une donnée manquante alors que rien n'a été demandé.
+    const bien = [v.type_bien, v.surface, v.pieces ? `${v.pieces} p.` : ''].filter(Boolean).join(' · ');
+    return `
+      <div class="fp-barre-sy"><span>Métier</span><b>${amo ? 'AMO' : 'Expertise'}</b></div>
+      <div class="fp-barre-sy est-presta"><span>Prestation</span><b>${p ? esc(p.label) : '—'}</b></div>
+      <div class="fp-barre-sy est-bien"><span>Bien</span><b>${bien ? esc(bien) : '—'}</b></div>
+      <div class="fp-barre-sy est-tarif"><span>${amo ? 'Honoraires' : 'Tarif plancher'}</span>
+        <b>${esc(tarifAffiche())}</b></div>`;
+  };
+
+  const majRecap = () => {
+    const t = corps.querySelector('.fp-tuiles'); if (t) t.innerHTML = tuiles();
+    const s = corps.querySelector('.fp-barre-synthese'); if (s) s.innerHTML = synthese();
+  };
+
+  const bandeau = () => {
+    return `
+    <div class="fp-bandeau" style="${teinte()}">
+      <button type="button" class="fp-fermer" data-close aria-label="Fermer">✕</button>
+      <div class="fp-bandeau-haut">
+        <div class="fp-bandeau-nom">
+          <span>BTP Expertise</span>
+          <h2>${existing ? 'Fiche projet' : 'Nouvelle fiche projet'}</h2>
+        </div>
+        <div class="fp-pas">
+          ${PAS().map(([lbl, n]) => `
+            <button type="button" class="fp-pas-item ${v.pas === n ? 'on' : ''} ${v.pas > n ? 'fait' : ''}" data-pas="${n}">
+              <span class="fp-pas-num">${v.pas > n ? '✓' : n}</span>${esc(lbl)}
+            </button>`).join('')}
+        </div>
+      </div>
+      <div class="fp-tuiles">${tuiles()}</div>
     </div>`;
+  };
 
   const chips = (cle, liste) => `<div class="fa-chips" data-chips="${cle}">${liste.map(x => `
     <button type="button" class="fa-chip ${v[cle].includes(x) ? 'on' : ''}" data-val="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
@@ -334,19 +417,30 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   // ⚠ LES INTITULÉS DES BOUTONS VIENNENT DU PARCOURS, ils ne sont plus écrits
   // dans chaque écran : l'ordre change d'un métier à l'autre, et deux libellés
   // recopiés finissent par annoncer une étape qui n'est pas la suivante.
+  // ⚠ ELLE PORTE LE RÉCAPITULATIF ET NE DÉFILE PAS (`position: sticky`). C'est
+  // la raison d'être de la maquette E : le bandeau du haut dit la même chose,
+  // mais il s'en va dès qu'on descend dans le formulaire.
+  //
+  // ⚠ LES MÊMES IDENTIFIANTS QUE LA BARRE D'AVANT — `fp-retour`, `fp-suite`,
+  // `fp-creer`, `fp-enregistrer`, `[data-close]` — parce que `lier` et
+  // `enregistrer` les cherchent par leur nom. Repeindre une barre ne doit pas
+  // débrancher ses boutons.
   const barre = () => {
     const liste = PAS();
     const i = v.pas - 1;
     const gauche = i > 0 ? liste[i - 1][0] : null;
     const droite = i < liste.length - 1 ? liste[i + 1][0] : null;
     return `
-    <div class="form-actions">
-      ${gauche ? `<button type="button" class="btn ghost left" id="fp-retour">← ${esc(gauche)}</button>` : ''}
-      <button type="button" class="btn ghost" data-close>Annuler</button>
-      ${existing ? '<button type="button" class="btn ghost" id="fp-enregistrer">Enregistrer</button>' : ''}
-      ${droite
-        ? `<button type="button" class="btn" id="fp-suite">${esc(droite)} →</button>`
-        : `<button type="button" class="btn" id="fp-creer">${existing ? 'Enregistrer et fermer' : 'Créer la mission'}</button>`}
+    <div class="fp-barre" style="${teinte()}">
+      <div class="fp-barre-synthese">${synthese()}</div>
+      <div class="fp-barre-boutons">
+        ${gauche ? `<button type="button" class="btn ghost" id="fp-retour">← ${esc(gauche)}</button>` : ''}
+        <button type="button" class="btn ghost" data-close>Annuler</button>
+        ${existing ? '<button type="button" class="btn ghost" id="fp-enregistrer">Enregistrer</button>' : ''}
+        ${droite
+          ? `<button type="button" class="btn" id="fp-suite">${esc(droite)} →</button>`
+          : `<button type="button" class="btn" id="fp-creer">${existing ? 'Enregistrer et fermer' : 'Créer la mission'}</button>`}
+      </div>
     </div>`;
   };
 
@@ -381,6 +475,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     const etapes = etapesDe(v.mission);
     const choisi = cleNiveau(v.niveau);
     return `
+    <div class="fp-carte">
     <div class="mf-bloc-titre">A. Type de mission</div>
     <div class="mf-seg mf-seg-large" style="${teinte()}">
       <button type="button" class="${v.mission === 'expertise' ? 'on' : ''}" data-metier="expertise">Expertise</button>
@@ -402,6 +497,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       </div>
       ${choisi ? '' : '<p class="mf-aide attention">Choisissez la prestation : c’est elle qui commande le tarif.</p>'}`}
 
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">B. Le bien</div>
     <div class="mf-grille mf-grille-serree">
       <label class="mail-champ"><span>Type de bien</span>
@@ -420,6 +518,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     </div>
     ${adresse('fp-bien', 'Adresse du bien', v.adresse, v.code_postal, v.ville)}
 
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">C. Dates et suivi</div>
     <div class="mf-grille">
       <label class="mail-champ"><span>Date de visite</span>
@@ -431,8 +532,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       <label class="mail-champ"><span>Chargé d'affaires</span>
         <select id="fp-owner">${users.map(u => `<option value="${u.id}" ${u.id === v.owner_id ? 'selected' : ''}>${esc(u.full_name)}</option>`).join('')}</select></label>
     </div>
-
-    ${barre()}`;
+    </div>`;
   };
 
   // ------------------------------------------------------ le schéma du bien
@@ -1229,6 +1329,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   };
 
   const ecranDesordreTarif = () => `
+    <div class="fp-carte">
     <div class="mf-bloc-titre">D. Où sont les désordres ?</div>
     ${blocPlan()}
     ${/* ⚠ LA DESCRIPTION EST DANS D, ELLE SE VERROUILLE AVEC D (08/12/2026 :
@@ -1258,20 +1359,26 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
           saisissent désormais sur la fiche de CHAQUE désordre, dans le panneau
           de l'espace ci-dessus. Les champs de mission existent toujours, mais
           ils se DÉDUISENT -- voir `historiqueMission`. */ ''}
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">E. Documents généraux de la mission</div>
     <p class="mf-aide">Les photos, devis, factures et rapports se déposent sur le désordre
       qu'ils prouvent. Ne restent ici que les pièces qui couvrent le bien ou le contrat entier.</p>
     ${chips('documents', documentsMission())}
     ${blocDepot()}
 
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">F. Tarif de l'expertise</div>
     ${blocCriteres()}
     ${blocTarif()}
-
-    ${barre()}`;
+    </div>`;
 
   // --------------------------------------------------- 2 bis. le fond, cote AMO
   const ecran3Amo = () => `
+    <div class="fp-carte">
     <div class="mf-bloc-titre">D. Travaux envisagés</div>
     ${chips('travaux', FICHE_AMO.travaux)}
     <p class="mf-aide">${v.travaux.length
@@ -1291,19 +1398,28 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         <input type="date" id="fp-fin" value="${esc(v.date_fin)}"></label>
     </div>
 
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">E. État d'avancement</div>
     ${chips('avancement', FICHE_AMO.avancement)}
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">F. Besoin d'accompagnement</div>
     ${chips('besoins', FICHE_AMO.besoins)}
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">G. Risques et contraintes</div>
     ${chips('risques', FICHE_AMO.risques)}
-
-    ${barre()}`;
+    </div>`;
 
   // ------------------------------------------------------- 3. l'identification
   // ⚠ ELLE EST PASSEE EN DERNIER (29/09/2026). On qualifie la mission, puis on
   // prend les coordonnees - l'ordre d'un appel, pas celui d'un fichier.
   const ecranIdentification = () => `
+    <div class="fp-carte">
     <div class="mf-bloc-titre">${v.mission === 'amo' ? 'I' : 'I'}. Identification</div>
     <div class="mf-grille">
       ${champ('fp-nom', 'Nom *', v.nom, 'placeholder="Dupont, ou SCI Les Oliviers"')}
@@ -1319,12 +1435,14 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     ${adresse('fp-cl', 'Adresse du client', v.cl_adresse, v.cl_cp, v.cl_ville)}
     ${v.contact_id ? `<p class="mf-aide">Rattaché à la fiche contact de <b>${esc(contactName(db.byId('contacts', v.contact_id) || {}))}</b> — ce qui est corrigé ici y est reporté.</p>` : ''}
 
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">J. Profil du demandeur</div>
     ${chipsUn('profil', FICHE_EXPERTISE.profils, true)}
     <p class="mf-aide">Un seul profil : c'est lui qui dit à qui l'on parle, et souvent ce qui est en jeu.
     Acquéreur et vendeur n'attendent pas le même rapport.</p>
-
-    ${barre()}`;
+    </div>`;
 
   const ecran4Amo = () => {
     const score = scoreAmo();
@@ -1356,6 +1474,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       : controleTaux(sug, taux, v.motif);
     const niv = niveauAmo();
     return `
+    <div class="fp-carte">
     <div class="mf-bloc-titre">J. Score de complexité</div>
     <div class="table-wrap"><table class="btp-matrice fa-matrice">
       <thead><tr><th>Critère</th><th>0 point</th><th>1 point</th><th>2 points</th></tr></thead>
@@ -1380,6 +1499,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       <div class="btp-score-taux"><b>${aucuneCote ? '—' : sug + ' %'}</b><span>taux suggéré</span></div>
     </div>
 
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">Taux retenu et honoraires</div>
     <div class="fa-taux" style="${teinte()}">
       ${champsHonoraires({ travaux: v.budget_ht, taux, idTravaux: 'fp-travaux2', idTaux: 'fp-taux' })}
@@ -1390,6 +1512,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         <input id="fp-motif" value="${esc(v.motif)}" placeholder="Ex. opération importante, décision commerciale validée"></label>` : ''}
     ${ctrl.validationDirection ? `<p class="mf-aide attention">Taux inférieur à ${ctrl.plancher} % : validation de la direction obligatoire.</p>` : ''}
 
+    </div>
+
+    <div class="fp-carte">
     <div class="mf-bloc-titre">Niveau de mission</div>
     <div class="mf-niveaux" style="${teinte()}">
       ${NIVEAUX_AMO.map(n => `
@@ -1399,8 +1524,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
           <span class="mf-niveau-txt">${esc(n.contenu)}</span>
         </button>`).join('')}
     </div>
-
-    ${barre()}`;
+    </div>`;
   };
 
   // ------------------------------------------------------------- le dessin
@@ -1429,7 +1553,15 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // passage oblige. Pose a l'ouverture, la couleur resterait celle du metier
     // de depart.
     corps.style.setProperty('--titre-metier', couleurMission(v.mission).encre);
-    corps.innerHTML = enTete() + RENDU[nomEcran()]();
+    // ⚠ LA FEUILLE EST UN CALQUE, PAS UNE CARTE : elle remonte de 32 px sur le
+    // bandeau (maquette E) et porte le fond gris sur lequel les cartes blanches
+    // se détachent. CHAQUE ÉCRAN APPORTE SES CARTES, une par rubrique — les
+    // emballer ici dans une carte unique aurait fait, à l'étape du désordre,
+    // un pavé blanc de 1 700 px qui ne range rien.
+    const dedans = RENDU[nomEcran()]();
+    corps.innerHTML = bandeau()
+      + `<div class="fp-feuille">${dedans}</div>`
+      + barre();
     lier();
   };
 
@@ -1506,6 +1638,13 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         dessine();
       });
       poser('#fp-annee', 'annee'); poser('#fp-surface', 'surface'); poser('#fp-pieces', 'pieces');
+      // ⚠ LA SURFACE ET LES PIÈCES SONT DANS LE RÉCAPITULATIF : sans ce
+      // rappel, la barre du bas gardait « Maison » seul jusqu'au redessin
+      // suivant, et le récapitulatif « vivant » ne vivait qu'à moitié.
+      ['#fp-surface', '#fp-pieces'].forEach((sel) => {
+        const el = corps.querySelector(sel);
+        if (el) el.addEventListener('input', majRecap);
+      });
       poser('#fp-bien-rue', 'adresse'); poser('#fp-bien-cp', 'code_postal'); poser('#fp-bien-ville', 'ville');
       // ⚠ LE TYPE DE BIEN REDESSINE, les autres listes non : lui seul change
       // L'ÉCRAN -- choisir « Immeuble » retire le champ « Nombre de pièces » (il

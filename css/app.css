@@ -11699,3 +11699,136 @@ button.u-tab { border: 0; background: transparent; }
   background: var(--card-2); }
 .fp-plan-verrou b { font-size: 14px; }
 .fp-plan-verrou span { color: var(--muted); font-size: 13px; max-width: 60ch; }
+
+
+/* ═══ LA FICHE PROJET BTP : BANDEAU, CARTES, BARRE QUI NE DÉFILE PAS ═════════
+   08/12/2026, Élodie : « je voudrais faire des modifications sur la
+   présentation et le visuel de ce formulaire [...] quelque chose de plus
+   moderne et dynamique ». Quatre présentations dessinées, une cinquième
+   retenue : le bandeau dégradé de l'espace RGD, PLUS le récapitulatif vivant
+   qui était le seul avantage du rail vertical de la proposition A.
+
+   ⚠ UN APLAT DE COULEUR A DÉJÀ ÉTÉ REFUSÉ, LE 23/09/2026, sur la fiche client
+   de RGD — voir `.rgdf-hero` : « sur une fiche qu'on ouvre vingt fois par
+   jour, un aplat de couleur vive fatigue et écrase tout ce qui suit ». Celui-ci
+   est en ENCRE et non en couleur vive, et c'est la maquette qu'Élodie a
+   choisie le 08/12 parmi cinq. Les deux fiches gardent donc des en-têtes
+   différents, et ce n'est pas une incohérence à « réparer ».
+
+   ⚠ PAS D'`overflow` SUR LA FENÊTRE NI SUR SON CORPS, et ce n'est pas un
+   oubli : la barre du bas tient par `position: sticky`, et le moindre
+   `overflow` posé sur un ancêtre la décolle SANS RIEN SIGNALER. Les coins sont
+   donc arrondis sur le bandeau et sur la barre eux-mêmes, pas en rognant la
+   fenêtre.
+
+   ⚠ L'EN-TÊTE DE LA MODALE EST MASQUÉ, PAS SUPPRIMÉ : `openModal` est partagé
+   par une quarantaine d'écrans. La croix de fermeture est reposée dans le
+   bandeau (`.fp-fermer`), sinon la fiche n'aurait plus de porte de sortie que
+   le fond de l'écran. */
+.modal.fp-modale { background: var(--card-2); }
+.modal.fp-modale > .modal-head { display: none; }
+.modal.fp-modale > .modal-body { padding: 0; }
+
+.fp-bandeau { position: relative; padding: 22px 26px 48px; border-radius: 13px 13px 0 0;
+  --fp-encre: color-mix(in srgb, var(--m) 58%, #000);
+  background: linear-gradient(135deg, var(--fp-encre) 0%, var(--m-encre) 100%); }
+.fp-bandeau-haut { display: flex; align-items: flex-start; justify-content: space-between;
+  gap: 18px; flex-wrap: wrap; padding-right: 34px; }
+.fp-bandeau-nom span { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .1em;
+  text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+.fp-bandeau-nom h2 { margin: 5px 0 0; font-family: var(--font-display); font-size: 24px;
+  font-weight: 700; letter-spacing: -.02em; color: #fff; }
+.fp-fermer { position: absolute; top: 14px; right: 14px; width: 32px; height: 32px;
+  display: grid; place-items: center; border: 0; border-radius: 50%; cursor: pointer;
+  font: inherit; font-size: 13px; background: rgba(255, 255, 255, .16); color: #fff; }
+.fp-fermer:hover { background: rgba(255, 255, 255, .32); }
+
+/* Les étapes en pastilles. Celle où l'on est est pleine, les autres sont
+   translucides — et toutes restent cliquables dans les deux sens. */
+.fp-pas { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.fp-pas-item { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px;
+  border: 0; border-radius: 999px; font: inherit; font-size: 12.5px; font-weight: 650;
+  background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .82); cursor: pointer; }
+.fp-pas-item:hover { background: rgba(255, 255, 255, .26); color: #fff; }
+.fp-pas-item.on { background: #fff; color: var(--m-encre); }
+.fp-pas-num { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%;
+  font-size: 11px; font-weight: 800; background: rgba(255, 255, 255, .22); color: #fff; }
+.fp-pas-item.on .fp-pas-num { background: var(--m); color: #fff; }
+.fp-pas-item.fait .fp-pas-num { background: #fff; color: var(--m-encre); }
+
+/* Les trois tuiles du bandeau : métier, prestation, tarif. Fond translucide et
+   non blanc — une carte blanche sur le dégradé se lirait comme posée par
+   erreur, le même raisonnement que `.rgdf-rdv`. */
+.fp-tuiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(178px, 1fr));
+  gap: 10px; margin-top: 18px; }
+.fp-tuile { min-width: 0; padding: 11px 15px; border-radius: 13px;
+  background: rgba(255, 255, 255, .14); }
+.fp-tuile span { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .07em;
+  text-transform: uppercase; color: rgba(255, 255, 255, .72); }
+.fp-tuile b { display: block; margin-top: 4px; font-size: 15px; font-weight: 650;
+  line-height: 1.25; color: #fff; }
+.fp-tuile.est-tarif b { font-family: var(--font-display); font-size: 20px; font-weight: 700;
+  letter-spacing: -.015em; }
+
+/* La feuille REMONTE sur le bandeau : c'est ce chevauchement de 32 px qui pose
+   les cartes « par-dessus » le bandeau plutôt qu'« à la suite ». */
+.fp-feuille { position: relative; margin-top: -32px; padding: 0 26px;
+  display: flex; flex-direction: column; gap: 14px; }
+.fp-carte { background: var(--card); border-radius: 16px; padding: 20px 22px;
+  box-shadow: 0 10px 28px -14px rgba(17, 21, 28, .28), 0 1px 2px rgba(17, 21, 28, .06); }
+/* La dernière rubrique d'une carte ne laisse pas sa marge au fond de la carte :
+   `.mf-grille` en porte 16 px, qui faisaient un blanc sous le dernier champ. */
+.fp-carte > :last-child { margin-bottom: 0; }
+/* Le métier choisi est PLEIN, comme sur la maquette et comme les types de
+   partenaires de RGD (`.mf-seg.paf-types`, trois mille lignes plus haut) : sur
+   une carte blanche, la pastille blanche du segment ordinaire ne se
+   distinguait plus du fond de la carte. */
+.fp-carte .mf-seg-large button.on { background: var(--m); color: #fff;
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--m) 45%, transparent); }
+
+/* ---- la barre qui ne défile pas ----
+   C'est la raison d'être de la maquette E : le bandeau dit la même chose, mais
+   il s'en va dès qu'on descend dans le formulaire. */
+.fp-barre { position: sticky; bottom: 0; z-index: 3; margin-top: 18px;
+  display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+  padding: 13px 26px; border-radius: 0 0 13px 13px;
+  --fp-encre: color-mix(in srgb, var(--m) 58%, #000);
+  background: var(--fp-encre); }
+.fp-barre-synthese { display: flex; align-items: center; gap: 20px; flex: 1 1 320px;
+  min-width: 0; flex-wrap: wrap; }
+.fp-barre-sy { min-width: 0; }
+.fp-barre-sy.est-presta { flex: 1 1 150px; }
+.fp-barre-sy span { display: block; font-size: 10px; font-weight: 800; letter-spacing: .07em;
+  text-transform: uppercase; color: rgba(255, 255, 255, .62); }
+.fp-barre-sy b { display: block; margin-top: 2px; font-size: 13.5px; font-weight: 650;
+  line-height: 1.2; color: #fff; }
+.fp-barre-sy.est-tarif b { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+.fp-barre-boutons { display: flex; align-items: center; gap: 9px; margin-left: auto;
+  flex-wrap: wrap; }
+/* Les boutons sont sur fond foncé : le `ghost` clair de l'application y serait
+   illisible, et le plein reprend la couleur du métier. */
+.fp-barre .btn.ghost { background: transparent; border-color: rgba(255, 255, 255, .34);
+  color: #fff; }
+.fp-barre .btn.ghost:hover { background: rgba(255, 255, 255, .14);
+  border-color: rgba(255, 255, 255, .62); }
+.fp-barre .btn { background: var(--m); border-color: var(--m); color: #fff; }
+.fp-barre .btn:hover { background: color-mix(in srgb, var(--m) 86%, #000);
+  border-color: color-mix(in srgb, var(--m) 86%, #000); }
+
+@media screen and (max-width: 720px) {
+  .fp-bandeau { padding: 18px 16px 42px; }
+  /* ⚠ LES TUILES DISPARAISSENT AU DOIGT, ET CE N'EST PAS UNE PERTE : la barre
+     du bas porte DÉJÀ métier, prestation et tarif, et elle ne défile pas.
+     Empilées, elles poussaient la première question 160 px plus bas — le
+     défaut même qui a fait écarter le rail vertical de la proposition A. */
+  .fp-tuiles { display: none; }
+  .fp-bandeau-nom h2 { font-size: 21px; }
+  .fp-feuille { margin-top: -30px; padding: 0 14px; }
+  .fp-carte { padding: 16px 15px; border-radius: 14px; }
+  .fp-barre { gap: 12px; padding: 11px 16px; }
+  /* Au doigt, la barre garde le métier, la prestation, le tarif et les
+     boutons : le bien se relit dans la carte B, juste au-dessus. */
+  .fp-barre-sy.est-bien { display: none; }
+  .fp-barre-boutons { width: 100%; margin-left: 0; }
+  .fp-barre-boutons .btn { flex: 1 1 auto; justify-content: center; }
+}
