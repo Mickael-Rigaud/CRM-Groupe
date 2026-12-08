@@ -62,7 +62,7 @@ export const STATUTS_PRO = {
   salarie: 'Salarié', consultant: 'Consultant', inconnu: 'Inconnu', a_verifier: 'À vérifier',
 };
 
-// Monaco retiré le 09/12/2026 à la demande d'Élodie ; ses 3 profils sont passés dans le 06.
+// Monaco retiré le 08/12/2026 à la demande d'Élodie ; ses 3 profils sont passés dans le 06.
 export const DEPS = [['06', '06 · Alpes-Maritimes'], ['83', '83 · Var'], ['autre', 'Autre']];
 export const CERTS = { certain: 'Certain', probable: 'Probable', a_verifier: 'À vérifier' };
 export const SOURCES = {

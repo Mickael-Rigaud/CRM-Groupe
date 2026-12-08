@@ -48,7 +48,7 @@ export const DEPARTEMENTS = [
   ['IDF', 'Île-de-France'],
 ];
 // Ceux qu'on propose d'un clic, et dans la liste quand le champ est vide : la
-// Côte d'Azur, l'Île-de-France et l'Oise. (Monaco retiré le 09/12 à sa demande.)
+// Côte d'Azur, l'Île-de-France et l'Oise. (Monaco retiré le 08/12 à sa demande.)
 export const DEPS_FREQUENTS = ['06', '83', 'IDF', '60'];
 
 // Une région prise comme une seule zone : ses communes sont celles de tous ses

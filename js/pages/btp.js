@@ -39,7 +39,7 @@ import { vivierBtpPage } from './btp-vivier.js';
 import { ouvrirCorbeilleBtp } from './btp-corbeille.js';
 import { corbeilleBtpEnAttente } from '../data/btp-corbeille.js';
 import { TARIFS_EXPERTISE } from '../data/schema.js';
-import { grilleTarifsBtp, GRILLE_DEFAUT, enregistrerTarifsBtp } from '../data/tarifs-btp.js';
+import { grilleTarifsBtp, GRILLE_DEFAUT, enregistrerTarifsBtp, projectionCapacite } from '../data/tarifs-btp.js';
 import { DEPS_FREQUENTS, REGIONS, nomDep, codeAffiche, libelleDep, normal, chercherDepartements, communesDe, chercherCommunes,
   propresDe, departementsDuRayon, secteurDepuisZones, zonesPropres, zonesDepuisSecteur } from '../data/zones-btp.js';
 
@@ -1978,8 +1978,6 @@ function ficheCharge(existante, apres) {
   const statuts = STATUTS_CHARGE.includes(v.statut) ? STATUTS_CHARGE : [...STATUTS_CHARGE, v.statut];
   const cExp = couleurMission('expertise'), cAmo = couleurMission('amo');
   const expertises = NIVEAUX_BTP.filter(n => n.mission === 'expertise').sort((a, b) => a.points - b.points);
-  const amos = NIVEAUX_BTP.filter(n => n.mission === 'amo').sort((a, b) => a.points - b.points);
-  const NOMS_EXP = { exp_reception: ['réception', 'réceptions'], exp_preachat: ['pré-achat', 'pré-achats'], exp_desordres: ['expertise désordres', 'expertises désordres'] };
 
   const m = openModal(edition ? existante.nom : "Nouveau chargé d'affaires", `${STYLE_FICHE_CA}
     <div class="cf-grille">
@@ -2021,30 +2019,44 @@ function ficheCharge(existante, apres) {
         </div>
         <p class="cf-alerte" id="cf-assurance"></p>
 
-        <h3 class="cf-sec"><b>4</b>Capacité</h3>
-        <div class="cf-capa">
+        <h3 class="cf-sec"><b>4</b>Capacité et objectif</h3>
+        <p class="cf-chap">Ce qu’il peut porter en même temps, et ce que cela donne sur une année.</p>
+        <div class="cf-capa-boite"><div class="cf-capa">
           <div class="cf-points">
-            <div class="cf-points-tete"><span class="cf-lbl">Capacité en points</span>
-              <span class="cf-points-v"><input type="number" id="c-points" min="1" max="60" step="1" value="${esc(v.points_max)}"> pts</span></div>
-            <input type="range" id="c-points-r" min="1" max="40" step="1" value="${esc(Math.min(40, Number(v.points_max) || 1))}" aria-label="Capacité en points">
-            <div class="cf-pastilles" id="cf-pastilles"></div>
-            <p class="cf-aide" id="cf-points-aide"></p>
-          </div>
-          <div class="cf-metiers">
-            <div class="cf-metier" style="--m:${cExp.couleur};--m-clair:${cExp.clair};--m-encre:${cExp.encre}">
-              <span class="cf-lbl">Expertise · dans les points</span>
-              <b id="cf-eq-exp"></b>
-              <span>pas de plafond à part : ses points se libèrent à la clôture</span>
-            </div>
-            <div class="cf-metier" style="--m:${cAmo.couleur};--m-clair:${cAmo.clair};--m-encre:${cAmo.encre}">
-              <span class="cf-lbl">AMO · points + plafond</span>
+            <div class="cf-points-tete"><span class="cf-lbl">Capacité en même temps</span>
+              <span class="cf-points-v"><input type="number" id="c-points" min="1" max="60" step="1" value="${esc(v.points_max)}" aria-label="Capacité en points"> pts</span></div>
+            <div class="cf-plateau" id="cf-plateau"></div>
+            <div class="cf-echelle"><span>1</span><span id="cf-echelle-max"></span></div>
+            <p class="cf-alerte att" id="cf-plateau-trop" hidden></p>
+            <div class="cf-boite">
+              <div><span class="cf-lbl" style="color:${cAmo.encre}">AMO menées en parallèle</span><span class="cf-note" id="cf-amo-note"></span></div>
               <div class="cf-pas"><button type="button" data-amo="-1" aria-label="Une AMO de moins">−</button><b id="cf-amo-v"></b><button type="button" data-amo="1" aria-label="Une AMO de plus">+</button></div>
-              <span>une AMO occupe des mois : sa limite d'affaires actives est à part</span>
+            </div>
+            <div class="cf-boite cf-boite-exp">
+              <span class="cf-lbl" style="color:${cExp.encre}">Il reste pour les expertises</span>
+              <span class="cf-reste" style="color:${cExp.encre}" id="cf-reste"></span> <span class="cf-note" id="cf-eq-exp"></span>
             </div>
           </div>
-        </div>
-        <label class="cf-champ" style="margin-top:12px;max-width:320px"><span class="cf-lbl">Objectif de CA annuel (€ HT)</span>
-          <input type="number" data-v="objectif_ca" min="0" step="1000" value="${esc(v.objectif_ca)}" placeholder="120000"></label>
+          <div class="cf-an">
+            <span class="cf-lbl">Ce que ça donne sur un an</span>
+            <div class="cf-tuiles">
+              <div class="cf-tuile" style="--m:${cAmo.couleur};--m-clair:${cAmo.clair};--m-encre:${cAmo.encre}"><b id="cf-an-amo"></b><span id="cf-ca-amo"></span></div>
+              <div class="cf-tuile" style="--m:${cExp.couleur};--m-clair:${cExp.clair};--m-encre:${cExp.encre}"><b id="cf-an-exp"></b><span id="cf-ca-exp"></span></div>
+            </div>
+            <div class="cf-annuel">
+              <div><span>Capacité annuelle (plein)</span><b id="cf-plein"></b></div>
+              <div class="cf-conseil"><span id="cf-conseil-lbl"></span><b id="cf-conseil"></b></div>
+            </div>
+            <span class="cf-lbl" style="margin-top:16px">Objectif de CA annuel retenu (€ HT)</span>
+            <div class="cf-obj">
+              <label class="cf-obj-champ"><input type="number" id="c-objectif" data-v="objectif_ca" min="0" step="50" value="${esc(v.objectif_ca)}" aria-label="Objectif de CA annuel retenu"><span>€ HT</span></label>
+              <button type="button" class="cf-reprendre" id="cf-reprendre">Reprendre le conseillé</button>
+            </div>
+            <p class="cf-note" id="cf-obj-note" style="margin:8px 0 0">Modifiable : un objectif au-dessus de la capacité est signalé.</p>
+          </div>
+        </div></div>
+        <div class="cf-hyp" id="cf-hyp"></div>
+        <p class="cf-note" style="margin:8px 0 0">Hypothèses du cabinet, réglées une fois pour tous les chargés. Les durées sont à remplacer par les délais réels dès les premiers dossiers clôturés (le manuel V5 le prévoit).</p>
 
         <h3 class="cf-sec"><b>5</b>Compte CRM</h3>
         <div class="cf-g2 cf-g2-bas">
@@ -2074,7 +2086,7 @@ function ficheCharge(existante, apres) {
 
   const $ = (sel) => m.querySelector(sel);
   // La charge réelle, quand la fiche est reliée à un compte : c'est elle que
-  // l'aperçu et les pastilles montrent, à côté de la capacité saisie.
+  // l'aperçu montre, à côté de la capacité saisie.
   const charge = () => (v.profile_id ? chargeDe(v.profile_id) : null);
 
   const initiales = () => String(v.nom || '').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?';
@@ -2108,25 +2120,65 @@ function ficheCharge(existante, apres) {
       </div>`;
   };
 
-  const pastilles = () => {
-    const c = charge();
-    const max = Math.max(0, Number(v.points_max) || 0);
-    const pe = c ? c.ptsExpertise : 0, pa = c ? c.ptsAmo : 0;
-    const n = Math.min(max, 60);
-    $('#cf-pastilles').innerHTML = Array.from({ length: n }, (_, k) => {
-      const cl = k < pe ? 'exp' : k < pe + pa ? 'amo' : '';
-      return `<i class="${cl}" style="animation-delay:${(k * 0.015).toFixed(3)}s"></i>`;
-    }).join('') + (pe + pa > max ? `<i class="trop" title="Dépassement">+${pe + pa - max}</i>` : '');
-    $('#cf-points-aide').textContent = c
-      ? `Partagée entre les deux métiers. En cours : ${pe} pt${pe > 1 ? 's' : ''} d'expertise et ${pa} pt${pa > 1 ? 's' : ''} d'AMO, ${Math.max(0, max - pe - pa)} de libres.`
-      : 'Partagée entre les deux métiers : une expertise pèse de 1 à 3 points, une AMO de 3 à 7.';
-    const dit = (niv, k) => `${k} ${(NOMS_EXP[niv.key] || [niv.label, niv.label])[k > 1 ? 1 : 0]}`;
-    const eq = expertises.filter(x => x.points > 0).map(x => dit(x, Math.floor(max / x.points)));
-    $('#cf-eq-exp').textContent = max > 0 ? `jusqu’à ${eq.join(', ').replace(/, ([^,]*)$/, ' ou $1')}` : 'aucune';
-    const am = Number(v.amo_max) || 0;
-    const plusLegere = amos[0];
-    $('#cf-amo-v').textContent = `${am} AMO active${am > 1 ? 's' : ''} au plus`;
-    $('#cf-amo-v').title = plusLegere ? `La plus légère (${plusLegere.label}) pèse ${plusLegere.points} points.` : '';
+  // La partie 4 : le plateau de points tel qu'il se remplit (les AMO d'abord,
+  // puis des expertises dans ce qui reste), et ce que cela donne sur un an
+  // avec les hypothèses du cabinet (grille des tarifs). 08/12/2026, maquette A.
+  const COURTS = { exp_reception: ['réception', 'réceptions'], exp_preachat: ['pré-achat', 'pré-achats'], exp_desordres: ['désordres', 'désordres'] };
+  const euros = (x) => `${Math.round(x).toLocaleString('fr-FR').replace(/\s/g, '\u00a0')}\u00a0€`;
+  const pluriel = (k, un, plus) => `${k} ${k > 1 ? plus : un}`;
+  const capacite = () => {
+    const pr = projectionCapacite(Number(v.points_max) || 0, Number(v.amo_max) || 0);
+    const h = pr.h, P = Math.max(0, Math.min(60, pr.pts));
+    const blocs = [];
+    let reste = P, k = 0;
+    for (let a = 0; a < pr.nAmo && reste > 0; a++) {
+      const n = Math.min(h.amo_points, reste);
+      blocs.push(`<i class="amo" style="grid-column:span ${n};animation-delay:${(0.08 + k++ * 0.1).toFixed(2)}s" title="Une AMO : ${h.amo_points} pts"><span class="l">${n === h.amo_points ? `AMO · ${n} pts` : `AMO · ${n}/${h.amo_points}`}</span><span class="c">AMO</span></i>`);
+      reste -= n;
+    }
+    while (reste >= h.exp_points && h.exp_points > 0) {
+      blocs.push(`<i class="exp" style="grid-column:span ${h.exp_points};animation-delay:${(0.08 + k++ * 0.1).toFixed(2)}s" title="Une expertise : ${h.exp_points} pts"><span class="l">Exp. ${h.exp_points}</span><span class="c">Exp.</span></i>`);
+      reste -= h.exp_points;
+    }
+    if (reste > 0) blocs.push(`<i class="libre" style="grid-column:span ${reste};animation-delay:${(0.08 + k++ * 0.1).toFixed(2)}s">+${reste}</i>`);
+    const plateau = $('#cf-plateau');
+    plateau.style.gridTemplateColumns = `repeat(${Math.max(1, P)}, minmax(0, 1fr))`;
+    plateau.innerHTML = blocs.join('');
+    $('#cf-echelle-max').textContent = `${P} pts`;
+    const trop = $('#cf-plateau-trop');
+    trop.hidden = !pr.depasse;
+    trop.textContent = pr.depasse ? `${pluriel(pr.nAmo, 'AMO demande', 'AMO demandent')} ${pr.nAmo * h.amo_points} pts : ${pr.depasse} de plus que la capacité.` : '';
+
+    $('#cf-amo-v').textContent = pr.nAmo;
+    $('#cf-amo-note').textContent = `au plus ${pr.nAmo} · chacune occupe ~${h.amo_points} pts pendant ${h.amo_mois} mois`;
+    $('#cf-reste').textContent = `${pr.ptsExp} pt${pr.ptsExp > 1 ? 's' : ''}`;
+    const eq = expertises.filter(x => x.points > 0).slice().reverse()
+      .map(x => { const n = Math.floor(pr.ptsExp / x.points); const nm = COURTS[x.key] || [x.label, x.label]; return `${n} ${nm[n > 1 ? 1 : 0]}`; });
+    $('#cf-eq-exp').textContent = pr.ptsExp > 0
+      ? `≈ ${eq.slice(0, -1).join(' ou ')} à la fois${eq.length > 1 ? `, ou ${eq[eq.length - 1]}` : ''}`
+      : 'aucune expertise en même temps';
+
+    $('#cf-an-amo').textContent = `≈ ${pluriel(Math.round(pr.amoAn), 'AMO', 'AMO')}`;
+    $('#cf-ca-amo').textContent = `${euros(pr.caAmo)} HT`;
+    $('#cf-an-exp').textContent = `≈ ${pluriel(Math.round(pr.expAn), 'expertise', 'expertises')}`;
+    $('#cf-ca-exp').textContent = `${euros(pr.caExp)} HT`;
+    $('#cf-plein').textContent = euros(pr.total);
+    $('#cf-conseil-lbl').textContent = `Objectif conseillé à ${h.remplissage} %`;
+    $('#cf-conseil').textContent = euros(pr.conseille);
+    const obj = $('#c-objectif');
+    obj.placeholder = String(pr.conseille);
+    const o = Number(v.objectif_ca) || 0;
+    const note = $('#cf-obj-note');
+    const au = v.objectif_ca !== '' && v.objectif_ca != null && o > pr.total;
+    note.className = au ? 'cf-alerte att' : 'cf-note';
+    note.textContent = au
+      ? `Au-dessus de la capacité annuelle (${euros(pr.total)}) : ${euros(o - pr.total)} de plus que ce qu’il peut produire à plein.`
+      : 'Modifiable : un objectif au-dessus de la capacité est signalé.';
+    $('#cf-reprendre').dataset.val = pr.conseille;
+    $('#cf-hyp').innerHTML = `
+      <span>Expertise : <b>${h.exp_semaines} semaine${h.exp_semaines > 1 ? 's' : ''}</b> de la commande au rapport · <b>${h.exp_points} pts</b> · <b>${euros(h.exp_panier)} HT</b></span>
+      <span>AMO : <b>${h.amo_mois} mois</b> · <b>${h.amo_points} pts</b> · <b>${euros(h.amo_honoraires)} HT</b></span>
+      <span>Remplissage : <b>${h.remplissage} %</b></span>`;
   };
 
   const assurance = () => { const a = etatAssurance(v.assurance_echeance); const el = $('#cf-assurance'); el.className = `cf-alerte ${a.cls}`; el.textContent = a.txt; };
@@ -2142,6 +2194,7 @@ function ficheCharge(existante, apres) {
   m.querySelectorAll('[data-v]').forEach(el => el.addEventListener('input', () => {
     v[el.dataset.v] = el.value;
     if (el.dataset.v === 'assurance_echeance') assurance();
+    if (el.dataset.v === 'objectif_ca') capacite();
     apercu();
   }));
   m.querySelectorAll('[data-statut]').forEach(b => b.onclick = () => {
@@ -2154,19 +2207,24 @@ function ficheCharge(existante, apres) {
     m.querySelectorAll('[data-actif]').forEach(x => x.classList.toggle('on', x === b));
     apercu();
   });
-  const pts = $('#c-points'), ptsR = $('#c-points-r');
-  pts.oninput = () => { v.points_max = pts.value; ptsR.value = Math.min(40, Number(pts.value) || 1); pastilles(); apercu(); };
-  ptsR.oninput = () => { v.points_max = ptsR.value; pts.value = ptsR.value; pastilles(); apercu(); };
+  const pts = $('#c-points');
+  pts.oninput = () => { v.points_max = pts.value; capacite(); apercu(); };
   m.querySelectorAll('[data-amo]').forEach(b => b.onclick = () => {
-    v.amo_max = Math.max(0, (Number(v.amo_max) || 0) + Number(b.dataset.amo));
-    pastilles(); apercu();
+    v.amo_max = Math.max(0, Math.min(CAPACITE_BTP.amoActives * 3, (Number(v.amo_max) || 0) + Number(b.dataset.amo)));
+    capacite(); apercu();
   });
-  $('#c-profil').onchange = (e) => { v.profile_id = e.target.value; compte(); pastilles(); apercu(); };
+  $('#cf-reprendre').onclick = () => {
+    const obj = $('#c-objectif');
+    obj.value = $('#cf-reprendre').dataset.val || '';
+    v.objectif_ca = obj.value;
+    capacite(); apercu();
+  };
+  $('#c-profil').onchange = (e) => { v.profile_id = e.target.value; compte(); apercu(); };
   $('#c-ok').onclick = enregistrer;
   $('#ca-del')?.addEventListener('click', supprimer);
 
   selecteurZones($('#cf-zones'), v.zones, apercu);
-  assurance(); compte(); pastilles(); apercu();
+  assurance(); compte(); capacite(); apercu();
   setTimeout(() => $('#c-nom')?.focus(), 50);
 
   async function enregistrer() {
@@ -2244,7 +2302,7 @@ const distanceKm = (a, b) => {
   return 2 * R * Math.asin(Math.sqrt(h));
 };
 
-// La carte d'un rayon, qu'on manipule (09/12/2026, Élodie : « je voudrais que la
+// La carte d'un rayon, qu'on manipule (08/12/2026, Élodie : « je voudrais que la
 // carte et le rayon soient plus efficaces et interactifs ») :
 //   - glisser le fond déplace la carte ; molette ou + / − zooment ;
 //   - le point orange se glisse : au lâcher, il se pose sur la commune la plus
@@ -2498,7 +2556,7 @@ function selecteurZones(boite, zones, change) {
       .map(([k, l]) => `<button type="button" class="${z.mode === k ? 'on' : ''}" data-mode="${k}" data-z="${i}">${l}</button>`).join('')}</div>`;
     let corps = '';
     if (z.mode === 'deps' && REGIONS[z.dep]) {
-      // Les départements de la région, à cocher (09/12, Élodie : « je voudrais
+      // Les départements de la région, à cocher (08/12, Élodie : « je voudrais
       // pouvoir retrouver les départements de l'Île-de-France »).
       corps = `<div class="cf-deps">${REGIONS[z.dep].map(d => `<button type="button" class="${(z.deps || []).includes(d) ? 'on' : ''}" data-dep-region="${d}" data-z="${i}" aria-pressed="${(z.deps || []).includes(d)}"><b>${d}</b> ${esc(nomDep(d))}</button>`).join('')}</div>
         <span class="cf-aide">${(z.deps || []).length ? `${z.deps.length} département${z.deps.length > 1 ? 's' : ''} sur ${REGIONS[z.dep].length}.` : 'Cliquez sur les départements où il intervient.'}</span>`;
@@ -2823,28 +2881,57 @@ const STYLE_FICHE_CA = `<style>
 .cf-carte-liste span.hors { background: #FEF1E2; }
 .cf-carte-liste i { font-style: normal; color: var(--muted); margin-left: 5px; }
 .cf-aide.att { color: #9A5600; }
-.cf-capa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
-.cf-points { padding: 16px 18px; border-radius: 16px; background: #F5F8FC; }
-.cf-points-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cf-chap { margin: -6px 0 16px 40px; font-size: 13.5px; color: var(--muted); }
+.cf-note { font-size: 12.5px; color: var(--muted); }
+.cf-capa-boite { container-type: inline-size; }
+.cf-capa { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 26px; }
+@container (max-width: 700px) { .cf-capa { grid-template-columns: minmax(0, 1fr); gap: 20px; } }
+.cf-points { padding: 20px 22px; border-radius: 18px; background: #F5F8FC; }
+.cf-points-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
 .cf-points-tete .cf-lbl { margin: 0; }
-.cf-points-v { display: inline-flex; align-items: baseline; gap: 4px; font-size: 13px; color: var(--muted); }
-.cf-points-v input { width: 64px; border: 0; background: transparent; box-shadow: none; text-align: right; font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--text); padding: 0; }
+.cf-points-v { display: inline-flex; align-items: baseline; gap: 4px; font-size: 14px; color: var(--muted); }
+.cf-points-v input { width: 64px; border: 0; background: transparent; box-shadow: none; text-align: right; font-family: var(--font-display); font-size: 30px; font-weight: 700; letter-spacing: -.02em; color: var(--text); padding: 0; }
 .cf-points-v input:focus { outline: none; text-decoration: underline; text-decoration-color: #039BE5; }
-.cf-points input[type=range] { width: 100%; margin: 12px 0 14px; accent-color: #039BE5; }
-.cf-pastilles { display: flex; flex-wrap: wrap; gap: 5px; }
-.cf-pastilles i { width: 20px; height: 20px; border-radius: 6px; background: #E1E7EF; animation: cf-pop .35s both; }
-.cf-pastilles i.exp { background: #039BE5; } .cf-pastilles i.amo { background: #F7931E; }
-.cf-pastilles i.trop { width: auto; padding: 0 6px; font-style: normal; font-size: 11px; font-weight: 700; line-height: 20px; color: #fff; background: #F04438; }
-.cf-points .cf-aide { margin-top: 10px; }
-.cf-metiers { display: grid; gap: 10px; }
-.cf-metier { display: grid; gap: 3px; align-content: start; padding: 14px 16px; border-radius: 16px; background: var(--m-clair); border-left: 5px solid var(--m); color: var(--m-encre); }
-.cf-metier .cf-lbl { margin: 0; color: var(--m-encre); }
-.cf-metier > b { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
-.cf-metier > span:last-child { font-size: 12.5px; }
-.cf-pas { display: flex; align-items: center; gap: 10px; }
-.cf-pas b { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
-.cf-pas button { width: 30px; height: 30px; border-radius: 10px; border: 1.5px solid var(--m); background: #fff; color: var(--m-encre); font-size: 17px; font-weight: 700; cursor: pointer; line-height: 1; }
-.cf-pas button:hover { background: var(--m); color: #fff; }
+.cf-plateau { display: grid; gap: 5px; margin: 16px 0 10px; container-type: inline-size; }
+.cf-plateau .c { display: none; }
+@container (max-width: 300px) { .cf-plateau .l { display: none; } .cf-plateau .c { display: inline; } }
+.cf-plateau i { height: 30px; min-width: 0; overflow: hidden; border-radius: 9px; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 11.5px; font-weight: 700; color: #fff; white-space: nowrap; animation: cf-pop .4s both; }
+.cf-plateau i.amo { background: #F7931E; }
+.cf-plateau i.exp { background: #039BE5; }
+.cf-plateau i.libre { background: #B3E1F7; color: #00729F; }
+.cf-echelle { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+#cf-plateau-trop { margin-top: 10px; }
+.cf-boite { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 18px; padding: 14px 16px; border-radius: 14px; background: #fff; }
+.cf-boite .cf-lbl { margin: 0; }
+.cf-boite-exp { display: block; margin-top: 10px; }
+.cf-reste { font-family: var(--font-display); font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.cf-pas { display: inline-flex; align-items: center; gap: 10px; padding: 4px; border-radius: 12px; background: #fff; border: 1.5px solid #DDE3EC; flex: none; }
+.cf-pas b { min-width: 22px; text-align: center; font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+.cf-pas button { width: 30px; height: 30px; border-radius: 9px; border: 0; background: #EEF2F8; color: var(--text); font-size: 17px; font-weight: 700; cursor: pointer; line-height: 1; }
+.cf-pas button:hover { background: #FEF1E2; color: #9A5600; }
+.cf-tuiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.cf-tuile { padding: 14px 16px; border-radius: 14px; background: var(--m-clair); border-left: 5px solid var(--m); color: var(--m-encre); }
+.cf-tuile b { display: block; font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
+.cf-tuile span { font-size: 12.5px; }
+.cf-annuel { margin-top: 12px; padding: 16px 18px; border-radius: 16px; background: linear-gradient(115deg, #004B62, #0092B8); color: #fff; }
+.cf-annuel > div { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.cf-annuel span { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; opacity: .85; }
+.cf-annuel b { font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; }
+.cf-annuel .cf-conseil { margin-top: 6px; color: #FFD9A8; }
+.cf-annuel .cf-conseil span { opacity: 1; }
+.cf-annuel .cf-conseil b { font-size: 30px; }
+.cf-an > .cf-lbl { display: block; }
+.cf-obj { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cf-obj-champ { flex: 1 1 170px; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 12px 14px; border: 1.5px solid #DDE3EC; border-radius: 12px; background: #fff; cursor: text; transition: border-color .2s, box-shadow .2s; }
+.cf-obj-champ:focus-within { border-color: #039BE5; box-shadow: 0 0 0 4px rgba(3,155,229,.14); }
+.cf-obj-champ input { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; padding: 0; font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--text); }
+.cf-obj-champ input:focus { outline: none; }
+.cf-obj-champ span { font-size: 14px; font-weight: 500; color: var(--muted); }
+.cf-reprendre { flex: none; padding: 10px 16px; border-radius: 12px; background: #FEF1E2; color: #9A5600; border: 1.5px solid #F7931E; font-weight: 700; font-size: 13.5px; cursor: pointer; }
+.cf-reprendre:hover { background: #F7931E; color: #fff; }
+.cf-hyp { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.cf-hyp span { display: inline-flex; align-items: center; gap: 4px; padding: 7px 11px; border-radius: 10px; background: #F5F8FC; border: 1px dashed #C6D1DF; font-size: 12.5px; color: #3C4559; }
+.cf-hyp span b { color: var(--text); }
 .cf-pied { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
 .cf-espace { flex: 1; }
 .cf-ok { background: linear-gradient(115deg, var(--accent-ink, #004B62), #039BE5); border: 0; color: #fff; box-shadow: 0 10px 24px -12px rgba(3,155,229,.9); }
@@ -2859,6 +2946,7 @@ const STYLE_FICHE_CA = `<style>
   .cf-jauge { grid-column: 1 / -1; margin-top: 14px; }
   .cf-form { padding: 20px 18px; }
   .cf-g2, .cf-g3, .cf-g3-ind, .cf-capa { grid-template-columns: minmax(0, 1fr); }
+  .cf-chap { margin-left: 0; }
   .cf-pied .cf-espace { display: none; }
 }
 </style>`;
@@ -3047,7 +3135,7 @@ function editeurTarifs(apres) {
       .tf-ligne > span:first-child { font-size: 13px; }
       .tf-saisie { display: inline-flex; align-items: center; gap: 6px; }
       .tf-saisie input { width: 92px; text-align: right; }
-      .tf-saisie i { font-style: normal; color: var(--muted); font-size: 12px; width: 14px; }
+      .tf-saisie i { font-style: normal; color: var(--muted); font-size: 12px; width: 30px; }
       .tf-ligne small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
       .tf-ligne small:empty { display: none; }
       .tf-ligne small.tf-change { color: #9A5600; }
@@ -3072,6 +3160,15 @@ function editeurTarifs(apres) {
       ${bloc('Taux par palier de score', MATRICE_AMO.paliers.map((p, i) => champ(`amo.taux.${i}`, `Score ${p.min} à ${p.max}`, g.amo.taux[i], D.amo.taux[i], '%')).join(''),
         'Le taux suggéré par la matrice ; la fourchette affichée aux clients en découle.')}
       ${bloc("Minimum d'honoraires", champ('amo.minimum', 'Minimum HT', g.amo.minimum, D.amo.minimum), 'Sous ce montant, la fiche le signale sans forcer le calcul.')}
+      <p class="tf-titre">Capacité — hypothèses</p>
+      ${bloc('Une expertise', champ('capacite.exp_semaines', 'De la commande au rapport', g.capacite.exp_semaines, D.capacite.exp_semaines, 'sem.')
+        + champ('capacite.exp_points', 'Points occupés', g.capacite.exp_points, D.capacite.exp_points, 'pts')
+        + champ('capacite.exp_panier', 'Panier moyen HT', g.capacite.exp_panier, D.capacite.exp_panier))}
+      ${bloc('Une AMO', champ('capacite.amo_mois', 'Durée', g.capacite.amo_mois, D.capacite.amo_mois, 'mois')
+        + champ('capacite.amo_points', 'Points occupés', g.capacite.amo_points, D.capacite.amo_points, 'pts')
+        + champ('capacite.amo_honoraires', 'Honoraires moyens HT', g.capacite.amo_honoraires, D.capacite.amo_honoraires))}
+      ${bloc('Remplissage', champ('capacite.remplissage', 'Part de la capacité visée', g.capacite.remplissage, D.capacite.remplissage, '%'),
+        "Sert à la partie 4 des fiches chargé d'affaires : capacité annuelle et objectif conseillé. À remplacer par les délais réels dès les premiers dossiers clôturés.")}
     </div>
     <div class="tf-actions">
       <button class="btn ghost tf-origine" id="tf-origine" type="button">Revenir aux tarifs d'origine</button>
@@ -3086,6 +3183,9 @@ function editeurTarifs(apres) {
     m.querySelectorAll('[data-tf]').forEach(el => {
       const v = el.value.trim() === '' ? NaN : Number(el.value.replace(',', '.'));
       if (!Number.isFinite(v) || v < 0) vide = vide || el;
+      // Durées, points et remplissage divisent le calcul de capacité : jamais zéro.
+      if (/^capacite\.(exp_semaines|exp_points|amo_mois|amo_points|remplissage)$/.test(el.dataset.tf) && !(v > 0)) vide = vide || el;
+      if (el.dataset.tf === 'capacite.remplissage' && v > 100) vide = vide || el;
       const chemin = el.dataset.tf.split('.');
       let o = out;
       while (chemin.length > 1) o = o[chemin.shift()];
@@ -3106,7 +3206,7 @@ function editeurTarifs(apres) {
   };
   m.querySelector('#tf-ok').onclick = async () => {
     const { grille, vide } = lire();
-    if (vide) { vide.focus(); toast('Un prix est vide ou négatif', 'warn'); return; }
+    if (vide) { vide.focus(); toast('Une valeur est vide, négative ou hors limite', 'warn'); return; }
     const b = m.querySelector('#tf-ok');
     b.disabled = true;
     try {

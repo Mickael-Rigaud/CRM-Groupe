@@ -38,10 +38,26 @@ function grilleCourante() {
     travaux: chiffres(sp.exp_reception.seuils),
     desordres: chiffres(sp.exp_desordres.seuils),
     amo: { taux: MATRICE_AMO.paliers.map(p => p.taux), minimum: HONORAIRES_AMO.minimum },
+    capacite: { ...CAPACITE_DEFAUT },
   };
 }
+
+// Les hypothèses qui changent des points en euros (08/12/2026, Élodie : relier la
+// capacité d'un chargé d'affaires à son objectif de CA). Une par cabinet, pas
+// par chargé : elles vivent dans la même ligne que les tarifs.
+// ⚠ CE SONT DES HYPOTHÈSES, PAS DES MESURES. Les 5 mois d'une AMO sont l'exemple
+// du manuel V5 (fiche mission AMO) ; les 2 semaines d'une expertise, une
+// estimation : le manuel n'en donne pas et demande de mesurer le délai de remise
+// des rapports. Les remplacer dès les premiers dossiers clôturés.
+const CAPACITE_DEFAUT = Object.freeze({
+  exp_semaines: 2, exp_points: 2, exp_panier: 700,
+  amo_mois: 5, amo_points: 5, amo_honoraires: 3500,
+  remplissage: 70,
+});
 export const GRILLE_DEFAUT = Object.freeze(JSON.parse(JSON.stringify(grilleCourante())));
-export const grilleTarifsBtp = () => grilleCourante();
+// Les hypothèses de capacité ne sont réécrites dans aucun objet de schema.js :
+// elles se relisent dans la ligne enregistrée.
+export const grilleTarifsBtp = () => ({ ...grilleCourante(), capacite: hypothesesCapacite() });
 
 const nb = (v, defaut) => {
   const n = Number(v);
@@ -63,6 +79,12 @@ export function grilleComplete(g = {}) {
     travaux: liste(g.travaux, D.travaux),
     desordres: liste(g.desordres, D.desordres),
     amo: { taux: liste(g.amo?.taux, D.amo.taux), minimum: nb(g.amo?.minimum, D.amo.minimum) },
+    // Une durée ou un nombre de points à zéro diviserait par zéro : il garde la
+    // valeur d'origine.
+    capacite: Object.fromEntries(Object.entries(D.capacite).map(([k, d]) => {
+      const n = nb(g.capacite?.[k], d);
+      return [k, n > 0 || k === 'exp_panier' || k === 'amo_honoraires' ? n : d];
+    })),
   };
 }
 
@@ -96,6 +118,32 @@ export function appliquerTarifsBtp(brute) {
     if (n.mission === 'amo') n.tarif = `${fourchette} % des travaux TTC`;
   }
   return g;
+}
+
+// Les hypothèses de capacité en vigueur.
+export const hypothesesCapacite = () => grilleComplete(lue() || {}).capacite;
+
+// Ce qu'un chargé d'affaires peut produire sur un an, avec `points` de capacité
+// et `amo` AMO menées en parallèle. Les AMO se servent d'abord (elles occupent
+// des mois) ; les points qui restent tournent en expertises.
+export function projectionCapacite(points, amo, h = hypothesesCapacite()) {
+  const pts = Math.max(0, Number(points) || 0);
+  const nAmo = Math.max(0, Number(amo) || 0);
+  const ptsAmo = Math.min(pts, nAmo * h.amo_points);
+  const ptsExp = Math.max(0, pts - ptsAmo);
+  // Seules les AMO qui tiennent dans les points tournent : 4 AMO de 5 pts
+  // dans 12 pts n'en font que 2,4.
+  const amoAn = ((ptsAmo / h.amo_points) * 12) / h.amo_mois;
+  const expEnMeme = ptsExp / h.exp_points;
+  const expAn = (expEnMeme * 52) / h.exp_semaines;
+  const caAmo = amoAn * h.amo_honoraires;
+  const caExp = expAn * h.exp_panier;
+  const total = caAmo + caExp;
+  return {
+    h, pts, nAmo, ptsAmo, ptsExp, depasse: nAmo * h.amo_points - ptsAmo,
+    amoAn, expAn, caAmo, caExp, total,
+    conseille: Math.round((total * h.remplissage) / 100 / 50) * 50,
+  };
 }
 
 // La grille enregistrée, lue dans le cache.
