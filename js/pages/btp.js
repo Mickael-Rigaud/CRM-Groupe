@@ -40,6 +40,8 @@ import { ouvrirCorbeilleBtp } from './btp-corbeille.js';
 import { corbeilleBtpEnAttente } from '../data/btp-corbeille.js';
 import { TARIFS_EXPERTISE } from '../data/schema.js';
 import { grilleTarifsBtp, GRILLE_DEFAUT, enregistrerTarifsBtp } from '../data/tarifs-btp.js';
+import { DEPS_FREQUENTS, nomDep, codeAffiche, normal, chercherDepartements, communesDe, chercherCommunes,
+  secteurDepuisZones, zonesPropres, zonesDepuisSecteur } from '../data/zones-btp.js';
 
 const KEY = 'btp';
 const act = () => ACTIVITIES[KEY];
@@ -1966,6 +1968,13 @@ function ficheCharge(existante, apres) {
     actif: existante?.actif !== false,
     notes: existante?.notes || '',
   };
+  // Le secteur : la liste structurée si la fiche en a une, sinon ce que l'ancien
+  // champ texte permet d'en déduire (un numéro de département). Le reste de
+  // l'ancienne saisie est gardé tel quel et réécrit à l'enregistrement.
+  const aDesZones = Array.isArray(existante?.zones) && existante.zones.length > 0;
+  const ancien = zonesDepuisSecteur(aDesZones ? [] : v.secteur);
+  v.zones = aDesZones ? JSON.parse(JSON.stringify(existante.zones)) : ancien.zones;
+  const secteurLibre = ancien.libres;
   const statuts = STATUTS_CHARGE.includes(v.statut) ? STATUTS_CHARGE : [...STATUTS_CHARGE, v.statut];
   const cExp = couleurMission('expertise'), cAmo = couleurMission('amo');
   const expertises = NIVEAUX_BTP.filter(n => n.mission === 'expertise').sort((a, b) => a.points - b.points);
@@ -2001,8 +2010,8 @@ function ficheCharge(existante, apres) {
           <label class="cf-champ"><span class="cf-lbl">Ville</span><input data-v="ville" value="${esc(v.ville)}" placeholder="Antibes"></label>
         </div>
         <div class="cf-champ" style="margin-top:12px"><span class="cf-lbl">Secteur d'intervention</span>
-          <div class="cf-tags" id="cf-tags"></div>
-          <span class="cf-aide">Une zone par étiquette : un département, une ville, « Var est »… Entrée pour ajouter.</span></div>
+          <div class="cf-zones" id="cf-zones"></div>
+          ${secteurLibre.length ? `<span class="cf-aide">Ancienne saisie conservée : ${esc(secteurLibre.join(', '))}</span>` : ''}</div>
 
         <h3 class="cf-sec"><b>3</b>Indépendant</h3>
         <div class="cf-g3 cf-g3-ind">
@@ -2087,7 +2096,7 @@ function ficheCharge(existante, apres) {
       <ul class="cf-coord">
         ${v.email ? `<li><span>✉</span>${esc(v.email)}</li>` : ''}
         ${v.telephone ? `<li><span>☎</span>${esc(v.telephone)}</li>` : ''}
-        ${v.secteur.length ? `<li><span>⌖</span>${esc(v.secteur.join(' · '))}</li>` : ''}
+        ${secteurDepuisZones(v.zones).concat(secteurLibre).length ? `<li><span>⌖</span>${esc(secteurDepuisZones(v.zones).concat(secteurLibre).join(' · '))}</li>` : ''}
         ${v.assurance_echeance ? `<li class="${ass.cls}"><span>🛡</span>${ass.court ? esc(ass.court) : `Assurée jusqu’au ${esc(fmtDate(v.assurance_echeance))}`}</li>` : ''}
       </ul>
       <div class="cf-jauge">
@@ -2128,30 +2137,6 @@ function ficheCharge(existante, apres) {
       : "Sans compte relié, sa charge restera à zéro : les missions portent l'identifiant d'un utilisateur du CRM.";
   };
 
-  const ajouterZones = (texte) => {
-    const nv = String(texte || '').split(/[,;]/).map(s => s.trim()).filter(Boolean).filter(s => !v.secteur.includes(s));
-    v.secteur.push(...nv);
-    return nv.length;
-  };
-  const tags = () => {
-    const boite = $('#cf-tags');
-    boite.innerHTML = v.secteur.map((t, i) => `<span class="cf-tag">${esc(t)}<button type="button" data-tag="${i}" aria-label="Retirer ${esc(t)}">×</button></span>`).join('')
-      + '<input id="cf-tag-in" placeholder="+ ajouter une zone" autocomplete="off">';
-    const inp = $('#cf-tag-in');
-    const ajouter = (garderFocus) => {
-      ajouterZones(inp.value);
-      tags(); apercu();
-      if (garderFocus) $('#cf-tag-in').focus();
-    };
-    inp.onkeydown = (e) => {
-      if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); ajouter(true); }
-      else if (e.key === 'Backspace' && !inp.value && v.secteur.length) { v.secteur.pop(); tags(); apercu(); $('#cf-tag-in').focus(); }
-    };
-    inp.onblur = () => { if (inp.value.trim()) ajouter(false); };
-    boite.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { v.secteur.splice(Number(b.dataset.tag), 1); tags(); apercu(); });
-    boite.onclick = (e) => { if (e.target === boite) $('#cf-tag-in').focus(); };
-  };
-
   // Chaque saisie met à jour l'aperçu, sans redessiner le formulaire : redessiner
   // ferait perdre le curseur au milieu d'un mot.
   m.querySelectorAll('[data-v]').forEach(el => el.addEventListener('input', () => {
@@ -2180,13 +2165,12 @@ function ficheCharge(existante, apres) {
   $('#c-ok').onclick = enregistrer;
   $('#ca-del')?.addEventListener('click', supprimer);
 
-  tags(); assurance(); compte(); pastilles(); apercu();
+  selecteurZones($('#cf-zones'), v.zones, apercu);
+  assurance(); compte(); pastilles(); apercu();
   setTimeout(() => $('#c-nom')?.focus(), 50);
 
   async function enregistrer() {
     if (!v.nom.trim()) { toast('Le nom est nécessaire', 'warn'); $('#c-nom').focus(); return; }
-    // Une zone tapée mais pas encore validée par Entrée n'est pas perdue.
-    ajouterZones($('#cf-tag-in')?.value);
     const bouton = $('#c-ok');
     bouton.disabled = true;
     const net = (x) => String(x ?? '').trim() || null;
@@ -2198,7 +2182,8 @@ function ficheCharge(existante, apres) {
       adresse: net(v.adresse),
       code_postal: net(v.code_postal),
       ville: net(v.ville),
-      secteur: v.secteur,
+      zones: zonesPropres(v.zones),
+      secteur: [...secteurDepuisZones(zonesPropres(v.zones)), ...secteurLibre],
       siret: net(v.siret),
       assurance: net(v.assurance),
       assurance_echeance: v.assurance_echeance || null,
@@ -2226,6 +2211,270 @@ function ficheCharge(existante, apres) {
     try { await db.remove(TABLE_CHARGES, existante.id); closeModal(true); toast('Fiche supprimée'); apres(); }
     catch (err) { toast(err.message, 'err'); }
   }
+}
+
+// ---------------------------------------------------------------- Secteur d'intervention
+// Le sélecteur de zones de la fiche (08/12/2026). Un ou plusieurs départements ;
+// pour chacun, le département entier, certaines villes, ou un rayon autour d'une
+// ville, montré sur une carte. Les données et les règles sont dans
+// `js/data/zones-btp.js` ; ici, l'écran seul.
+//
+// ⚠ LA CARTE N'EMPRUNTE AUCUNE BIBLIOTHÈQUE. Ce sont les tuiles d'OpenStreetMap
+// posées à la main autour de la ville, et le cercle dessiné par-dessus en SVG.
+// Une bibliothèque chargée depuis un CDN tiers est une panne en attente (voir
+// la page « version ouverte sur un CDN »), et il ne s'agit ici que de montrer
+// un cercle : 80 lignes valent mieux qu'une dépendance.
+const TUILE = 256;
+const lon2x = (lon, z) => ((lon + 180) / 360) * 2 ** z * TUILE;
+const lat2y = (lat, z) => {
+  const r = (lat * Math.PI) / 180;
+  return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 2 ** z * TUILE;
+};
+const x2lon = (x, z) => (x / (2 ** z * TUILE)) * 360 - 180;
+const y2lat = (y, z) => {
+  const n = Math.PI - (2 * Math.PI * y) / (2 ** z * TUILE);
+  return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
+};
+// Mètres par pixel à cette latitude et ce zoom (projection Web Mercator).
+const mParPx = (lat, z) => (156543.03392 * Math.cos((lat * Math.PI) / 180)) / 2 ** z;
+const distanceKm = (a, b) => {
+  const R = 6371, rad = Math.PI / 180;
+  const dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(h));
+};
+
+// Dessine la carte d'un rayon dans `boite`. `auClic(lat, lon)` reçoit le point
+// cliqué, pour recentrer sur la commune la plus proche.
+function dessinerCarte(boite, { lat, lon, km }, communes, auClic) {
+  const W = Math.max(240, boite.clientWidth || 480), H = 230;
+  // Le plus grand zoom où le cercle tient dans la carte, avec de la marge.
+  let z = 13;
+  while (z > 5 && (km * 1000) / mParPx(lat, z) > (Math.min(W, H) / 2) * 0.82) z--;
+  const cx = lon2x(lon, z), cy = lat2y(lat, z);
+  const x0 = cx - W / 2, y0 = cy - H / 2;
+  const tuiles = [];
+  for (let tx = Math.floor(x0 / TUILE); tx <= Math.floor((x0 + W) / TUILE); tx++) {
+    for (let ty = Math.floor(y0 / TUILE); ty <= Math.floor((y0 + H) / TUILE); ty++) {
+      const n = 2 ** z;
+      if (ty < 0 || ty >= n) continue;
+      const vx = ((tx % n) + n) % n;
+      tuiles.push(`<img alt="" draggable="false" src="https://tile.openstreetmap.org/${z}/${vx}/${ty}.png"
+        style="left:${Math.round(tx * TUILE - x0)}px;top:${Math.round(ty * TUILE - y0)}px">`);
+    }
+  }
+  const rPx = (km * 1000) / mParPx(lat, z);
+  // Les communes du département prises dans le rayon, en points.
+  const dedans = communes.filter(c => c.lat != null && distanceKm({ lat, lon }, c) <= km);
+  const points = dedans.slice(0, 400).map(c => {
+    const px = lon2x(c.lon, z) - x0, py = lat2y(c.lat, z) - y0;
+    return px < 0 || py < 0 || px > W || py > H ? '' : `<circle cx="${px.toFixed(1)}" cy="${py.toFixed(1)}" r="2.6"/>`;
+  }).join('');
+  boite.innerHTML = `${tuiles.join('')}
+    <svg class="cf-carte-svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">
+      <circle class="cf-carte-zone" cx="${W / 2}" cy="${H / 2}" r="${rPx.toFixed(1)}"/>
+      <g class="cf-carte-communes">${points}</g>
+      <circle class="cf-carte-centre" cx="${W / 2}" cy="${H / 2}" r="6"/>
+    </svg>
+    <span class="cf-carte-osm">© OpenStreetMap</span>`;
+  boite.style.height = `${H}px`;
+  boite.onclick = (e) => {
+    const r = boite.getBoundingClientRect();
+    auClic?.(y2lat(y0 + (e.clientY - r.top), z), x2lon(x0 + (e.clientX - r.left), z));
+  };
+  return dedans.length;
+}
+
+// Le sélecteur complet. `zones` est modifié sur place ; `change()` prévient la
+// fiche (aperçu, résumé).
+function selecteurZones(boite, zones, change) {
+  const listes = new Map();        // dep → communes chargées (ou 'erreur')
+  const charger = (dep) => {
+    if (listes.has(dep)) return;
+    listes.set(dep, 'attente');
+    communesDe(dep).then(l => { listes.set(dep, l); redessine(); })
+      .catch(() => { listes.set(dep, 'erreur'); redessine(); });
+  };
+  // ⚠ LA LISTE ARRIVE PENDANT QU'ON TAPE. Redessiner sans précaution ferait
+  // perdre le champ, le curseur et les lettres déjà tapées.
+  const redessine = () => {
+    const a = document.activeElement;
+    const attr = a && boite.contains(a) ? [...a.attributes].find(x => /^data-.*-in$/.test(x.name)) || (a.id ? { name: 'id', value: a.id } : null) : null;
+    const garde = attr ? { sel: attr.name === 'id' ? `#${attr.value}` : `[${attr.name}="${attr.value}"]`, val: a.value } : null;
+    dessine();
+    const el = garde && boite.querySelector(garde.sel);
+    if (el) { el.value = garde.val; el.focus(); if (garde.val) el.dispatchEvent(new Event('input')); }
+  };
+
+  const sugg = (items, cle) => items.length
+    ? `<div class="cf-sugg" data-sugg="${cle}">${items.map((it, i) => `<button type="button" class="${i === 0 ? 'on' : ''}" data-choix="${i}">${it}</button>`).join('')}</div>` : '';
+
+  const carteZone = (z, i) => {
+    const liste = listes.get(z.dep);
+    const etat = liste === 'attente' ? '<span class="cf-aide">Chargement des communes…</span>'
+      : liste === 'erreur' ? '<span class="cf-aide att">Liste des communes indisponible : tapez le nom puis Entrée.</span>' : '';
+    const modes = z.dep === 'MC' ? '' : `<div class="cf-seg cf-seg-petit">${[['tout', 'Tout le département'], ['villes', 'Certaines villes'], ['rayon', 'Rayon autour d’une ville']]
+      .map(([k, l]) => `<button type="button" class="${z.mode === k ? 'on' : ''}" data-mode="${k}" data-z="${i}">${l}</button>`).join('')}</div>`;
+    let corps = '';
+    if (z.mode === 'villes') {
+      corps = `<div class="cf-tags" data-tags="${i}">
+          ${(z.villes || []).map((v, k) => `<span class="cf-tag">${esc(v.nom)}<button type="button" data-retire-ville="${k}" data-z="${i}" aria-label="Retirer ${esc(v.nom)}">×</button></span>`).join('')}
+          <input data-ville-in="${i}" placeholder="+ ajouter une ville" autocomplete="off">
+        </div><div class="cf-sugg-place" data-sugg-place="${i}"></div>${etat}`;
+    } else if (z.mode === 'rayon') {
+      const r = z.rayon || {};
+      corps = `<div class="cf-rayon">
+          <div class="cf-rayon-ville">${r.nom
+            ? `<span class="cf-tag cf-tag-centre">⌖ ${esc(r.nom)}<button type="button" data-retire-centre="${i}" aria-label="Changer de ville">×</button></span>`
+            : `<input class="cf-rayon-in" data-centre-in="${i}" placeholder="Ville au centre du rayon" autocomplete="off"><div class="cf-sugg-place" data-sugg-place="${i}"></div>`}</div>
+          <label class="cf-rayon-km"><input type="range" min="5" max="100" step="5" value="${Number(r.km) || 20}" data-km="${i}" aria-label="Rayon en kilomètres"><b data-km-v="${i}">${Number(r.km) || 20} km</b></label>
+        </div>${etat}
+        ${r.nom && r.lat != null ? `<div class="cf-carte" data-carte="${i}"></div><p class="cf-aide" data-carte-note="${i}"></p>` : ''}`;
+    }
+    return `<div class="cf-zone">
+      <div class="cf-zone-tete"><span class="cf-zone-code">${esc(codeAffiche(z.dep))}</span><b>${esc(z.nom)}</b>
+        <button type="button" class="cf-zone-retire" data-retire-zone="${i}" aria-label="Retirer ${esc(z.nom)}">×</button></div>
+      ${modes}${corps ? `<div class="cf-zone-corps">${corps}</div>` : ''}
+    </div>`;
+  };
+
+  const dessine = () => {
+    const pris = zones.map(z => z.dep);
+    const frequents = DEPS_FREQUENTS.filter(c => !pris.includes(c));
+    boite.innerHTML = `
+      ${zones.map(carteZone).join('')}
+      <div class="cf-dep-ajout">
+        <input class="cf-dep-in" id="cf-dep-in" placeholder="${zones.length ? '+ un autre département' : 'Ajouter un département : numéro ou nom'}" autocomplete="off">
+        <div class="cf-sugg-place" data-sugg-place="dep"></div>
+        ${frequents.length ? `<div class="cf-dep-vite">${frequents.map(c => `<button type="button" data-dep-vite="${c}">+ ${esc(c === 'MC' ? 'Monaco' : `${c} ${nomDep(c)}`)}</button>`).join('')}</div>` : ''}
+      </div>`;
+    lier();
+    zones.forEach((z, i) => {
+      if (z.mode === 'rayon' && z.rayon?.lat != null) {
+        const boiteCarte = boite.querySelector(`[data-carte="${i}"]`);
+        const liste = Array.isArray(listes.get(z.dep)) ? listes.get(z.dep) : [];
+        const auClic = (lat, lon) => {
+          if (!liste.length) return;
+          const proche = liste.filter(c => c.lat != null).reduce((m, c) => (!m || distanceKm({ lat, lon }, c) < distanceKm({ lat, lon }, m) ? c : m), null);
+          if (proche) { z.rayon = { ...z.rayon, nom: proche.nom, code: proche.code, lat: proche.lat, lon: proche.lon }; change(); dessine(); }
+        };
+        // La largeur n'est connue qu'une fois la boîte posée dans la page.
+        requestAnimationFrame(() => {
+          const n = dessinerCarte(boiteCarte, z.rayon, liste, auClic);
+          const note = boite.querySelector(`[data-carte-note="${i}"]`);
+          if (note) note.textContent = liste.length
+            ? `${n} commune${n > 1 ? 's' : ''} du département dans ce rayon. Cliquez sur la carte pour recentrer sur une autre ville.`
+            : 'Cliquez sur la carte pour recentrer, une fois les communes chargées.';
+        });
+      }
+    });
+  };
+
+  // Une liste de propositions sous un champ, au clavier comme à la souris.
+  const autoComplete = (input, place, chercher, choisir) => {
+    let items = [];
+    let actif = 0;
+    const montre = () => {
+      items = chercher(input.value);
+      actif = 0;
+      place.innerHTML = sugg(items.map(x => x.html), 'x');
+      place.querySelectorAll('[data-choix]').forEach(b => b.onmousedown = (e) => { e.preventDefault(); choisir(items[Number(b.dataset.choix)].val); });
+    };
+    input.addEventListener('input', montre);
+    input.addEventListener('focus', montre);
+    input.addEventListener('blur', () => setTimeout(() => { place.innerHTML = ''; }, 120));
+    input.addEventListener('keydown', (e) => {
+      const btns = place.querySelectorAll('[data-choix]');
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        if (!btns.length) return;
+        e.preventDefault();
+        actif = (actif + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length;
+        btns.forEach((b, k) => b.classList.toggle('on', k === actif));
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (items[actif]) choisir(items[actif].val);
+        else if (input.value.trim()) choisir(null, input.value.trim());
+      } else if (e.key === 'Escape') { place.innerHTML = ''; }
+    });
+  };
+
+  const ajouterDep = (code) => {
+    if (!code || zones.some(z => z.dep === code)) return;
+    zones.push({ dep: code, nom: nomDep(code), mode: 'tout' });
+    change(); dessine();
+    boite.querySelector('#cf-dep-in')?.focus();
+  };
+
+  const lier = () => {
+    const depIn = boite.querySelector('#cf-dep-in');
+    autoComplete(depIn, boite.querySelector('[data-sugg-place="dep"]'),
+      (q) => chercherDepartements(q, zones.map(z => z.dep)).map(([c, n]) => ({ val: c, html: `<b>${esc(codeAffiche(c))}</b> ${esc(n)}` })),
+      (code) => ajouterDep(code));
+    boite.querySelectorAll('[data-dep-vite]').forEach(b => b.onclick = () => ajouterDep(b.dataset.depVite));
+    boite.querySelectorAll('[data-retire-zone]').forEach(b => b.onclick = () => { zones.splice(Number(b.dataset.retireZone), 1); change(); dessine(); });
+    boite.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+      const z = zones[Number(b.dataset.z)];
+      z.mode = b.dataset.mode;
+      if (z.mode === 'villes') z.villes ||= [];
+      if (z.mode === 'rayon') z.rayon ||= { km: 20 };
+      if (z.mode !== 'tout') charger(z.dep);
+      change(); dessine();
+      boite.querySelector(`[data-ville-in="${b.dataset.z}"], [data-centre-in="${b.dataset.z}"]`)?.focus();
+    });
+    boite.querySelectorAll('[data-ville-in]').forEach(inp => {
+      const i = Number(inp.dataset.villeIn), z = zones[i];
+      charger(z.dep);
+      autoComplete(inp, boite.querySelector(`[data-sugg-place="${i}"]`),
+        (q) => { const l = listes.get(z.dep); return Array.isArray(l) ? chercherCommunes(l, q, (z.villes || []).map(v => v.code)).map(c => ({ val: c, html: `${esc(c.nom)} <span>${esc(c.cp)}</span>` })) : []; },
+        (c, libre) => {
+          const v = c ? { nom: c.nom, code: c.code } : { nom: libre, code: null };
+          if (!(z.villes || []).some(x => normal(x.nom) === normal(v.nom))) (z.villes ||= []).push(v);
+          change(); dessine();
+          boite.querySelector(`[data-ville-in="${i}"]`)?.focus();
+        });
+    });
+    boite.querySelectorAll('[data-retire-ville]').forEach(b => b.onclick = () => {
+      zones[Number(b.dataset.z)].villes.splice(Number(b.dataset.retireVille), 1); change(); dessine();
+    });
+    boite.querySelectorAll('[data-tags]').forEach(t => t.onclick = (e) => { if (e.target === t) t.querySelector('input')?.focus(); });
+    boite.querySelectorAll('[data-centre-in]').forEach(inp => {
+      const i = Number(inp.dataset.centreIn), z = zones[i];
+      charger(z.dep);
+      autoComplete(inp, boite.querySelector(`[data-sugg-place="${i}"]`),
+        (q) => { const l = listes.get(z.dep); return Array.isArray(l) ? chercherCommunes(l, q).map(c => ({ val: c, html: `${esc(c.nom)} <span>${esc(c.cp)}</span>` })) : []; },
+        (c, libre) => {
+          z.rayon = { km: Number(z.rayon?.km) || 20, nom: c ? c.nom : libre, code: c?.code || null, lat: c?.lat ?? null, lon: c?.lon ?? null };
+          change(); dessine();
+        });
+    });
+    boite.querySelectorAll('[data-retire-centre]').forEach(b => b.onclick = () => {
+      const z = zones[Number(b.dataset.retireCentre)];
+      z.rayon = { km: Number(z.rayon?.km) || 20 };
+      change(); dessine();
+      boite.querySelector(`[data-centre-in="${b.dataset.retireCentre}"]`)?.focus();
+    });
+    boite.querySelectorAll('[data-km]').forEach(r => {
+      const i = Number(r.dataset.km), z = zones[i];
+      r.oninput = () => {
+        z.rayon = { ...(z.rayon || {}), km: Number(r.value) };
+        boite.querySelector(`[data-km-v="${i}"]`).textContent = `${r.value} km`;
+        change();
+        const boiteCarte = boite.querySelector(`[data-carte="${i}"]`);
+        if (boiteCarte && z.rayon.lat != null) {
+          const liste = Array.isArray(listes.get(z.dep)) ? listes.get(z.dep) : [];
+          const n = dessinerCarte(boiteCarte, z.rayon, liste, null);
+          const note = boite.querySelector(`[data-carte-note="${i}"]`);
+          if (note && liste.length) note.textContent = `${n} commune${n > 1 ? 's' : ''} du département dans ce rayon. Cliquez sur la carte pour recentrer sur une autre ville.`;
+        }
+      };
+      // Au relâcher, on redessine tout pour rebrancher le clic sur la carte.
+      r.onchange = () => dessine();
+    });
+  };
+
+  // Les communes des zones déjà précises, pour la carte et les propositions.
+  zones.forEach(z => { if (z.mode !== 'tout') charger(z.dep); });
+  dessine();
 }
 
 // Styles de la fiche (préfixe cf-). La fenêtre vit hors de `.ca`, d'où un bloc à part.
@@ -2296,6 +2545,40 @@ const STYLE_FICHE_CA = `<style>
 .cf-alerte.att { background: #FEF1E2; color: #9A5600; }
 .cf-alerte.rouge { background: #FDECEA; color: #B42318; font-weight: 600; }
 .cf-alerte.muet { background: #F5F8FC; color: var(--muted); }
+.cf-zones { display: grid; gap: 10px; }
+.cf-zone { border: 1.5px solid #DDE3EC; border-radius: 14px; padding: 12px 14px; background: #fff; animation: cf-monte .3s both; }
+.cf-zone-tete { display: flex; align-items: center; gap: 10px; }
+.cf-zone-code { min-width: 30px; height: 28px; padding: 0 8px; border-radius: 9px; display: grid; place-items: center; background: #039BE5; color: #fff; font-family: var(--font-display); font-weight: 700; font-size: 13px; }
+.cf-zone-tete b { font-size: 14.5px; }
+.cf-zone-retire { margin-left: auto; border: 0; background: transparent; color: var(--muted); font-size: 18px; cursor: pointer; padding: 2px 8px; border-radius: 8px; }
+.cf-zone-retire:hover { background: #FDECEA; color: #B42318; }
+.cf-zone > .cf-seg { display: flex; flex-wrap: wrap; margin-top: 10px; }
+.cf-zone-corps { margin-top: 10px; }
+.cf-dep-ajout { position: relative; }
+.cf-dep-in, .cf-rayon-in { width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1.5px solid #DDE3EC; border-radius: 12px; font-size: 14px; background: #fff; }
+.cf-dep-in:focus, .cf-rayon-in:focus { outline: none; border-color: #039BE5; box-shadow: 0 0 0 4px rgba(3,155,229,.14); }
+.cf-sugg-place { position: relative; }
+.cf-sugg { position: absolute; z-index: 5; left: 0; right: 0; top: 4px; max-height: 260px; overflow: auto; padding: 4px; background: #fff; border: 1px solid #DDE3EC; border-radius: 12px; box-shadow: 0 18px 40px -20px rgba(0,30,60,.5); }
+.cf-sugg button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 8px 10px; border-radius: 8px; font-size: 13.5px; color: var(--text); cursor: pointer; }
+.cf-sugg button.on, .cf-sugg button:hover { background: #E3F4FC; }
+.cf-sugg button span { margin-left: 6px; font-size: 12px; color: var(--muted); }
+.cf-dep-vite { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.cf-dep-vite button { border: 1.5px dashed #B9C6D6; background: #fff; border-radius: 999px; padding: 5px 11px; font-size: 12.5px; font-weight: 600; color: #5A6178; cursor: pointer; }
+.cf-dep-vite button:hover { border-color: #039BE5; border-style: solid; color: #00729F; }
+.cf-rayon { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.cf-rayon-ville { flex: 1 1 220px; position: relative; }
+.cf-rayon-km { flex: 1 1 200px; display: flex; align-items: center; gap: 10px; }
+.cf-rayon-km input { flex: 1; accent-color: #F7931E; }
+.cf-rayon-km b { min-width: 58px; text-align: right; font-family: var(--font-display); font-size: 16px; }
+.cf-tag-centre { background: #FEF1E2; color: #9A5600; }
+.cf-carte { position: relative; overflow: hidden; margin-top: 12px; border-radius: 14px; background: #E8EEF4; cursor: crosshair; }
+.cf-carte img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; pointer-events: none; }
+.cf-carte-svg { position: absolute; inset: 0; pointer-events: none; }
+.cf-carte-zone { fill: rgba(3,155,229,.16); stroke: #039BE5; stroke-width: 2.5; transition: r .25s; }
+.cf-carte-communes circle { fill: #004B62; opacity: .55; }
+.cf-carte-centre { fill: #F7931E; stroke: #fff; stroke-width: 3; }
+.cf-carte-osm { position: absolute; right: 6px; bottom: 4px; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.85); font-size: 10px; color: #333; }
+.cf-aide.att { color: #9A5600; }
 .cf-capa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
 .cf-points { padding: 16px 18px; border-radius: 16px; background: #F5F8FC; }
 .cf-points-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; }

@@ -16,6 +16,7 @@ import {
   CONTACTES, TYPES_EVENEMENT, EVENEMENTS_CONTACT, NIVEAUX, COMPETENCES, COMPETENCE_LABELS, EXPERIENCES, CRITERES,
   calculerScores, cibleSuggeree, qualifDe, TRANCHES_SCORE, TRANCHES_EXP, trancheExp, trancheScore, estimerSousScores, scorer, lotSemaine,
 } from '../data/vivier-btp.js';
+import { nomDep, zonesPropres, secteurDepuisZones } from '../data/zones-btp.js';
 
 const T = 'btp_vivier';
 const TE = 'btp_vivier_evenements';
@@ -48,6 +49,14 @@ export async function changerStatut(id, nouveau, commentaire = '') {
   if (nouveau === 'recrute' && !r.charge_affaires_id) await proposerChargeAffaires(id);
 }
 
+// Le département du vivier devient la première zone du secteur d'intervention
+// (le département entier) ; « autre » ne désigne aucun lieu et ne donne rien.
+function zonesDuVivier(dep) {
+  if (!dep || !nomDep(dep) || dep === 'autre' || nomDep(dep) === String(dep)) return { zones: [], secteur: [] };
+  const zones = zonesPropres([{ dep, mode: 'tout' }]);
+  return { zones, secteur: secteurDepuisZones(zones) };
+}
+
 async function proposerChargeAffaires(id) {
   const r = db.byId(T, id);
   if (!await confirm(`Créer ${nomComplet(r)} dans Chargés d'affaires ? La fiche vivier reste, avec son historique, et garde le lien.`)) return;
@@ -60,7 +69,7 @@ async function proposerChargeAffaires(id) {
     (r.specialites || []).length ? `Spécialités : ${r.specialites.join(', ')}` : '', 'Issu du vivier Experts & AMO.'].filter(Boolean).join('\n');
   try {
     const ca = await db.insert('btp_charges_affaires', { nom: nomComplet(r), email: r.email || null, telephone: r.telephone || null, statut, notes, actif: true,
-      ville: r.ville || null, secteur: r.dep ? [String(r.dep)] : [] });
+      ville: r.ville || null, ...zonesDuVivier(r.dep) });
     await db.update(T, id, { charge_affaires_id: ca.id });
     await journaliser(id, 'autre', "Fiche créée dans Chargés d'affaires.");
     toast("Chargé d'affaires créé");
