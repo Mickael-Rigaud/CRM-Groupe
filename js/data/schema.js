@@ -476,6 +476,21 @@ export function litApparition(valeur) {
 // toujours là, et elles dépendent du type de bien — une toiture n'est pas le
 // sujet d'un appartement, des parties communes ne sont pas celui d'une maison.
 export const ESPACES_SERVICE = ['Cuisine', 'Salle de bains', 'WC', 'Entrée / couloir'];
+// ⚠ L'ESCALIER ET LA BUANDERIE DEPENDENT DU TYPE DE BIEN (08/12/2026, du
+// tableau récapitulatif d'Élodie, qui les veut dessinés dans le plan). Les
+// servir partout aurait posé deux cases vides sur le schéma d'un local pro, et
+// une case vide se lit comme une saisie oubliée. Un immeuble a bien une cage
+// d'escalier, mais elle est déjà dans « Parties communes ».
+const SERVICES_EN_PLUS = {
+  Maison: ['Escalier', 'Buanderie / cellier'],
+  Appartement: ['Buanderie / cellier'],
+  Immeuble: [],
+  'Local pro': [],
+};
+// ⚠ LE REPLI EST << MAISON >>, PAS << RIEN >> : le dessin par défaut est celui
+// de la maison, les deux listes doivent dire la même chose.
+export const servicesDuBien = (type) => [...ESPACES_SERVICE,
+  ...(SERVICES_EN_PLUS[type] || SERVICES_EN_PLUS.Maison)];
 export const ESPACES_ANNEXES = {
   Appartement: ['Façade', 'Parties communes', 'Balcon / terrasse', 'Cave'],
   Immeuble: ['Façade', 'Toiture', 'Parties communes', 'Sous-sol / cave', 'Extérieur'],
@@ -517,21 +532,23 @@ export const GROUPES_ESPACE = [
 // `motifsDeLEspace` rend alors la liste entière. Filtrer sur un nom qu'on ne
 // connaît pas reviendrait à masquer des motifs sans savoir pourquoi.
 export const DESORDRES_PAR_ESPACE = {
-  'Séjour': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  Chambre: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  Cuisine: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  'Salle de bains': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  WC: ['Fissures', 'Humidité / remontées capillaires', 'Condensation / moisissures', 'Plomberie / évacuation', 'Électricité', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  'Entrée / couloir': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  'Façade': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Structure / maçonnerie', 'Isolation / thermique', 'Menuiseries', 'Malfaçons / non-conformités', 'Autre'],
-  Toiture: ['Infiltration', 'Structure / maçonnerie', 'Isolation / thermique', 'Malfaçons / non-conformités', 'Autre'],
-  Combles: ['Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Isolation / thermique', 'Malfaçons / non-conformités', 'Autre'],
-  'Sous-sol / cave': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  Cave: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  'Extérieur': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  'Parties communes': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Électricité', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  'Balcon / terrasse': ['Fissures', 'Infiltration', 'Toiture / étanchéité', 'Structure / maçonnerie', 'Menuiseries', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
-  'Réserve / local technique': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité', 'Sol / parquet / carrelage', 'Malfaçons / non-conformités', 'Autre'],
+  'Séjour': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Menuiseries', 'Isolation / thermique', 'Électricité', 'Chauffage', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
+  Chambre: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Menuiseries', 'Isolation / thermique', 'Électricité', 'Chauffage', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
+  Cuisine: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Menuiseries', 'Isolation / thermique', 'Plomberie / évacuation', 'Électricité', 'Chauffage', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
+  'Salle de bains': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Étanchéité', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Menuiseries', 'Isolation / thermique', 'Plomberie / évacuation', 'Électricité', 'Chauffage', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
+  WC: ['Fissures', 'Humidité / remontées capillaires', 'Condensation / moisissures', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Plomberie / évacuation', 'Électricité', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
+  'Entrée / couloir': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Menuiseries', 'Isolation / thermique', 'Électricité', 'Chauffage', 'Malfaçons / non-conformités', 'Autre'],
+  Escalier: ['Fissures', 'Humidité / remontées capillaires', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Menuiseries', 'Électricité', 'Malfaçons / non-conformités', 'Autre'],
+  'Buanderie / cellier': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Plomberie / évacuation', 'Électricité', 'Chauffage', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
+  Combles: ['Infiltration', 'Condensation / moisissures', 'Étanchéité', 'Structure / maçonnerie', 'Plafonds', 'Isolation / thermique', 'Électricité', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
+  'Sous-sol / cave': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Étanchéité', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Plomberie / évacuation', 'Électricité', 'Chauffage', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
+  Cave: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Étanchéité', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Plomberie / évacuation', 'Électricité', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
+  'Façade': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Étanchéité', 'Structure / maçonnerie', 'Revêtements / finitions', 'Menuiseries', 'Isolation / thermique', 'Malfaçons / non-conformités', 'Autre'],
+  Toiture: ['Infiltration', 'Étanchéité', 'Structure / maçonnerie', 'Isolation / thermique', 'Malfaçons / non-conformités', 'Autre'],
+  'Balcon / terrasse': ['Fissures', 'Infiltration', 'Étanchéité', 'Structure / maçonnerie', 'Sol / parquet / carrelage', 'Menuiseries', 'Malfaçons / non-conformités', 'Autre'],
+  'Extérieur': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Étanchéité', 'Structure / maçonnerie', 'Sol / parquet / carrelage', 'Plomberie / évacuation', 'Malfaçons / non-conformités', 'Autre'],
+  'Parties communes': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Menuiseries', 'Électricité', 'Chauffage', 'Malfaçons / non-conformités', 'Autre'],
+  'Réserve / local technique': ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures', 'Structure / maçonnerie', 'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions', 'Plomberie / évacuation', 'Électricité', 'Chauffage', 'Ventilation / VMC', 'Malfaçons / non-conformités', 'Autre'],
 };
 
 // Les motifs à proposer dans un espace.
@@ -565,7 +582,7 @@ export function espacesDuBien({ pieces, type_bien } = {}) {
   for (let i = 1; i <= Math.min(Math.max((n || 1) - 1, 0), 11); i += 1) {
     liste.push({ nom: `Chambre ${i}`, groupe: 'principal' });
   }
-  ESPACES_SERVICE.forEach(nom => liste.push({ nom, groupe: 'service' }));
+  servicesDuBien(type_bien).forEach(nom => liste.push({ nom, groupe: 'service' }));
   (ESPACES_ANNEXES[type_bien] || ESPACES_ANNEXES.defaut)
     .forEach(nom => liste.push({ nom, groupe: 'annexe' }));
   return liste.map(e => ({ ...e, desordres: [], gravite: '', note: '' }));
@@ -643,9 +660,18 @@ export const FICHE_EXPERTISE = {
     'Acquéreur', 'Vendeur',
     'Entreprise / artisan', 'Syndic / copropriété',
     'Avocat', 'Assureur', 'Autre professionnel', 'Autre'],
+  // ⚠ CE N'EST PLUS LA LISTE QU'ON AFFICHE, c'est le REPLI : depuis le
+  // 07/12/2026 chaque espace propose ses propres désordres
+  // (`DESORDRES_PAR_ESPACE`), et celui-ci ne sert qu'aux espaces que la grille
+  // ne connaît pas -- une ancienne saisie, ou une pièce ajoutée à la main.
+  // ⚠ `Toiture / étanchéité` RESTE À CÔTÉ DE `Étanchéité` : des fiches
+  // enregistrées le portent, et le retirer du repli aurait rendu un motif déjà
+  // coché impossible à décocher sur un espace inconnu.
   motifs: ['Fissures', 'Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures',
-    'Toiture / étanchéité', 'Façade', 'Structure / maçonnerie', 'Plomberie / évacuation', 'Électricité',
-    'Isolation / thermique', 'Menuiseries', 'Sol / parquet / carrelage', 'Réception de travaux',
+    'Étanchéité', 'Toiture / étanchéité', 'Façade', 'Structure / maçonnerie',
+    'Cloisons / doublages', 'Plafonds', 'Sol / parquet / carrelage', 'Revêtements / finitions',
+    'Menuiseries', 'Isolation / thermique', 'Plomberie / évacuation', 'Électricité',
+    'Chauffage', 'Ventilation / VMC', 'Réception de travaux',
     'Malfaçons / non-conformités', 'Litige client / artisan', 'Avis avant achat', 'Autre'],
   documents: ['Photos / vidéos', 'Devis', 'Factures', 'Plans', 'Contrats / marchés', 'PV de réception',
     'Courriers / emails', 'Constat commissaire de justice', 'Rapport expert / assureur',

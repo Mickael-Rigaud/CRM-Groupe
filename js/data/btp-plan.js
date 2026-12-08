@@ -49,11 +49,29 @@ function forme(e, d, tx, ty, opt = {}) {
   </g>`;
 }
 
-// Repartit n zones sur une largeur, ecart constant.
-function bande(liste, x, y, w, h, gap = 6) {
-  if (!liste.length) return '';
-  const lw = (w - gap * (liste.length - 1)) / liste.length;
-  return liste.map((e, k) => zone(e, x + k * (lw + gap), y, lw, h)).join('');
+// Repartit n zones sur une largeur, en RANGEES de quatre au plus, et rend la
+// hauteur qu'elles occupent -- c'est elle qui fait descendre tout ce qui suit.
+// ⚠ AU-DELA DE QUATRE, UNE RANGEE UNIQUE DEVIENT ILLISIBLE : six zones sur
+// 460 px font 72 px de large, sous le seuil de 124 px ou `zone()` bascule en
+// « petit » et ou un nom comme « Buanderie / cellier » ne tient plus.
+// ⚠ LES RANGEES SONT EQUILIBREES, PAS REMPLIES : cinq zones donnent 3 + 2,
+// pas 4 + 1, pour que deux rangees cote a cote ne se contredisent pas.
+const PAR_RANGEE = 4;
+function bandes(liste, x, y, w, h, gap = 6) {
+  if (!liste.length) return { svg: '', hauteur: 0 };
+  const r = Math.max(1, Math.ceil(liste.length / PAR_RANGEE));
+  const parRangee = Math.ceil(liste.length / r);
+  // ⚠ LA LARGEUR SE CALCULE SUR LA RANGEE PLEINE, pas sur chaque rangee : sinon
+  // une derniere rangee incomplete s'etire et ses cases deviennent plus larges
+  // que celles du dessus, ce qui se lit comme des pieces plus importantes.
+  const lw = (w - gap * (parRangee - 1)) / parRangee;
+  let svg = '', k = 0;
+  for (let i = 0; i < r; i += 1) {
+    const bout = liste.slice(k, k + parRangee);
+    k += parRangee;
+    svg += bout.map((e, j) => zone(e, x + j * (lw + gap), y + i * (h + gap), lw, h)).join('');
+  }
+  return { svg, hauteur: r * h + (r - 1) * gap };
 }
 
 // ⚠ CE QUE CHAQUE DESSIN SAIT PORTER, declare ici et nulle part ailleurs.
@@ -71,7 +89,11 @@ const ANNEXES_DESSINEES = {
 };
 export const DESSINES = (type) => ANNEXES_DESSINEES[type] || ANNEXES_DESSINEES.defaut;
 
-const HAUTEUR = { Maison: 496, Appartement: 400, Immeuble: 436, 'Local pro': 496 };
+// ⚠ PLUS DE TABLE DE HAUTEURS : chaque dessin rend `{ svg, hauteur }` et la
+// calcule en descendant. Une constante ne pouvait pas suivre un bien de douze
+// pieces, qui prend trois rangees au lieu d'une.
+// Reperes, a quatre principales et quatre services : Maison 496, Appartement
+// 400, Immeuble 436, Local pro 496 -- exactement les valeurs d'avant.
 
 // ⚠ `ouvert` EST L'INDEX DE LA ZONE QU'ON REMPLIT, pas une zone qui porte un
 // desordre. Les deux marques coexistent : `a-desordre` dit << il y a quelque
@@ -92,8 +114,9 @@ export function planSvg(espaces, type, ouvert = null) {
   const principales = E.filter(e => e.groupe === 'principal');
   const service = E.filter(e => e.groupe === 'service');
   const dessin = { Appartement: appart, Immeuble: immeuble, 'Local pro': local }[type] || maison;
-  return `<svg class="pl-svg" viewBox="0 0 ${W} ${HAUTEUR[type] || HAUTEUR.Maison}" xmlns="http://www.w3.org/2000/svg">
-    ${dessin({ par, principales, service })}
+  const { svg, hauteur } = dessin({ par, principales, service });
+  return `<svg class="pl-svg" viewBox="0 0 ${W} ${hauteur}" xmlns="http://www.w3.org/2000/svg">
+    ${svg}
   </svg>`;
 }
 
@@ -108,8 +131,11 @@ function maison({ par, principales, service }) {
   const sol = par('Extérieur'), cave = par('Sous-sol / cave');
   const X = 180, Wm = 540, mur = 32, D = X + Wm, MI = X + Wm / 2;
   const ix = X + mur + 8, iw = Wm - 2 * mur - 16;
-  const TERRE = 372;
-  return `
+  const bp = bandes(principales, ix, 204, iw, 78);
+  const yServ = 204 + bp.hauteur + 8;
+  const bs = bandes(service, ix, yServ, iw, 60);
+  const TERRE = yServ + bs.hauteur + 22;
+  const svg = `
   <!-- le terrain : une bande SOUS le trait de sol, dans laquelle la cave est creusee -->
   ${sol ? forme(sol, `<rect x="36" y="${TERRE}" width="${W - 72}" height="100" rx="8"/>`,
     100, TERRE + 26, { cls: 'pl-sol', px: 166, py: TERRE + 22 }) : ''}
@@ -117,12 +143,13 @@ function maison({ par, principales, service }) {
     MI, 112, { px: MI + 68, py: 96 }) : ''}
   ${fac ? forme(fac,
     `<rect x="${X}" y="146" width="${mur}" height="${TERRE - 146}"/><rect x="${D - mur}" y="146" width="${mur}" height="${TERRE - 146}"/>`,
-    X + mur / 2, 280, { rotation: true, px: X + mur / 2, py: 168 }) : ''}
+    X + mur / 2, (146 + TERRE) / 2, { rotation: true, px: X + mur / 2, py: 168 }) : ''}
   ${comb ? zone(comb, ix, 152, iw, 44) : ''}
-  ${bande(principales, ix, 204, iw, 78)}
-  ${bande(service, ix, 290, iw, 60)}
+  ${bp.svg}
+  ${bs.svg}
   <line class="pl-terre" x1="36" y1="${TERRE}" x2="${W - 36}" y2="${TERRE}"/>
   ${cave ? zone(cave, ix, TERRE + 22, iw, 54, { cls: 'pl-creuse' }) : ''}`;
+  return { svg, hauteur: TERRE + 124 };
 }
 
 // ------------------------------------------------------------ APPARTEMENT
@@ -130,15 +157,21 @@ function appart({ par, principales, service }) {
   const fac = par('Façade'), pc = par('Parties communes');
   const balc = par('Balcon / terrasse'), cave = par('Cave');
   const X = 130, Wm = 540;
-  return `
-  <rect class="pl-cadre" x="96" y="44" width="716" height="330" rx="12"/>
+  const bp = bandes(principales, X, 132, Wm, 86);
+  const yServ = 132 + bp.hauteur + 8;
+  const bs = bandes(service, X, yServ, Wm, 68);
+  const yBalc = yServ + bs.hauteur + 8;
+  const basCadre = yBalc + 46 + 26;
+  const svg = `
+  <rect class="pl-cadre" x="96" y="44" width="716" height="${basCadre - 44}" rx="12"/>
   <text class="pl-etiq" x="114" y="70">L’immeuble</text>
   ${fac ? zone(fac, X, 92, Wm, 30, { rx: 4 }) : ''}
-  ${bande(principales, X, 132, Wm, 86)}
-  ${bande(service, X, 226, Wm, 68)}
-  ${balc ? zone(balc, X, 302, Wm, 46) : ''}
-  ${pc ? zone(pc, 694, 132, 102, 162, { cls: 'pl-annexe' }) : ''}
-  ${cave ? zone(cave, 694, 302, 102, 46, { cls: 'pl-annexe' }) : ''}`;
+  ${bp.svg}
+  ${bs.svg}
+  ${balc ? zone(balc, X, yBalc, Wm, 46) : ''}
+  ${pc ? zone(pc, 694, 132, 102, yServ + bs.hauteur - 132, { cls: 'pl-annexe' }) : ''}
+  ${cave ? zone(cave, 694, yBalc, 102, 46, { cls: 'pl-annexe' }) : ''}`;
+  return { svg, hauteur: basCadre + 26 };
 }
 
 // --------------------------------------------------------------- IMMEUBLE
@@ -146,19 +179,24 @@ function immeuble({ par, principales, service }) {
   const toit = par('Toiture'), fac = par('Façade'), pc = par('Parties communes');
   const ss = par('Sous-sol / cave'), ext = par('Extérieur');
   const X = 190, Wm = 520, mur = 28, D = X + Wm;
-  const TERRE = 320;
-  return `
+  const bp = bandes(principales, X, 88, Wm, 82);
+  const yServ = 88 + bp.hauteur + 8;
+  const bs = bandes(service, X, yServ, Wm, 64);
+  const yPc = yServ + bs.hauteur + 8;
+  const TERRE = yPc + 48 + 22;
+  const svg = `
   ${ext ? forme(ext, `<rect x="36" y="${TERRE}" width="${W - 72}" height="96" rx="8"/>`,
     100, TERRE + 26, { cls: 'pl-sol', px: 166, py: TERRE + 22 }) : ''}
   ${toit ? zone(toit, X - mur, 38, Wm + 2 * mur, 38, { rx: 4 }) : ''}
   ${fac ? forme(fac,
     `<rect x="${X - mur}" y="84" width="${mur}" height="${TERRE - 84}"/><rect x="${D}" y="84" width="${mur}" height="${TERRE - 84}"/>`,
-    X - mur / 2, 250, { rotation: true, px: X - mur / 2, py: 106 }) : ''}
-  ${bande(principales, X, 88, Wm, 82)}
-  ${bande(service, X, 178, Wm, 64)}
-  ${pc ? zone(pc, X, 250, Wm, 48) : ''}
+    X - mur / 2, (84 + TERRE) / 2, { rotation: true, px: X - mur / 2, py: 106 }) : ''}
+  ${bp.svg}
+  ${bs.svg}
+  ${pc ? zone(pc, X, yPc, Wm, 48) : ''}
   <line class="pl-terre" x1="36" y1="${TERRE}" x2="${W - 36}" y2="${TERRE}"/>
   ${ss ? zone(ss, X, TERRE + 20, Wm, 52, { cls: 'pl-creuse' }) : ''}`;
+  return { svg, hauteur: TERRE + 116 };
 }
 
 // -------------------------------------------------------------- LOCAL PRO
@@ -166,15 +204,20 @@ function local({ par, principales, service }) {
   const toit = par('Toiture'), fac = par('Façade');
   const res = par('Réserve / local technique'), ext = par('Extérieur');
   const X = 170, Wm = 560, D = X + Wm;
-  const TERRE = 392;
-  return `
+  const bp = bandes(principales, X, 158, Wm, 86);
+  const yServ = 158 + bp.hauteur + 8;
+  const bs = bandes(service, X, yServ, Wm, 64);
+  const yRes = yServ + bs.hauteur + 8;
+  const TERRE = yRes + 50 + 18;
+  const svg = `
   ${ext ? forme(ext, `<rect x="36" y="${TERRE}" width="${W - 72}" height="82" rx="8"/>`,
     100, TERRE + 30, { cls: 'pl-sol', px: 166, py: TERRE + 26 }) : ''}
   ${toit ? forme(toit, `<path d="M${X - 38} 104 L${D + 38} 104 L${D} 48 L${X} 48 Z"/>`,
     X + Wm / 2, 84, { px: X + Wm / 2 + 80, py: 76 }) : ''}
   ${fac ? zone(fac, X, 116, Wm, 32, { rx: 4 }) : ''}
-  ${bande(principales, X, 158, Wm, 86)}
-  ${bande(service, X, 252, Wm, 64)}
-  ${res ? zone(res, X, 324, Wm, 50) : ''}
+  ${bp.svg}
+  ${bs.svg}
+  ${res ? zone(res, X, yRes, Wm, 50) : ''}
   <line class="pl-terre" x1="36" y1="${TERRE}" x2="${W - 36}" y2="${TERRE}"/>`;
+  return { svg, hauteur: TERRE + 104 };
 }
