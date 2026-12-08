@@ -671,6 +671,7 @@ export const btpHomePage = {
   render(root) {
     if (guard(root)) return {};
     const coquille = poser(root);
+    let premierDessin = true;
 
     const draw = () => {
       const a = act();
@@ -702,22 +703,24 @@ export const btpHomePage = {
       const caAmo = caDe('amo');
       const part = (v) => (caAnnee ? Math.round((v / caAnnee) * 100) : 0);
 
-      // Le récapitulatif d'une pipeline : ses étapes en une ligne, et le lien vers l'écran
-      // du métier, où elle se déplie en entier.
+      // Le récapitulatif d'une pipeline : une barre par étape, dont la hauteur suit
+      // le nombre de missions, et le lien vers l'écran du métier, où elle se déplie
+      // en entier. Une étape vide garde un socle bas : on voit qu'elle existe.
       const recap = (mission) => {
         const { siennes, colonnes, potentiel } = pipelineDe(mission);
         const m = MISSIONS[mission];
-        return `<div class="card btp-recap">
-          <div class="card-head"><h2>Pipeline ${esc(m.titre)}</h2>
-            <span class="grow"></span>
-            <a class="btn ghost sm" href="${m.hash}">Voir tout →</a>
-          </div>
-          <div class="btp-recap-etapes">${colonnes.map(({ st, cartes }) => `
-            <a class="btp-recap-etape" href="${m.hash}">
-              <span>${esc(st.label)}</span><b>${cartes.length}</b>
+        const max = Math.max(1, ...colonnes.map(c => c.cartes.length));
+        return `<section class="card bd-carte bd-pipe" style="${teinteMission(mission)}">
+          <div class="bd-tete"><i class="bd-puce"></i><h2>Pipeline ${esc(m.titre)}</h2>
+            <a class="bd-lien" href="${m.hash}">Voir tout →</a></div>
+          <div class="bd-etapes">${colonnes.map(({ st, cartes }) => `
+            <a class="bd-etape${cartes.length ? ' plein' : ''}" href="${m.hash}" title="${esc(st.label)} : ${cartes.length}">
+              <b>${cartes.length}</b>
+              <span class="bd-fut"><i style="height:${cartes.length ? Math.max(18, Math.round((cartes.length / max) * 100)) : 7}%"></i></span>
+              <em>${esc(st.label)}</em>
             </a>`).join('')}</div>
-          <div class="btp-recap-pied">${siennes.length} mission${siennes.length > 1 ? 's' : ''} en cours · ${eur(potentiel)} de CA potentiel HT</div>
-        </div>`;
+          <p class="bd-pied">${siennes.length} mission${siennes.length > 1 ? 's' : ''} en cours · ${eur(potentiel)} de CA potentiel HT</p>
+        </section>`;
       };
 
       // Encaissé : la même définition que l'écran Facturation, lue au même endroit.
@@ -745,53 +748,67 @@ export const btpHomePage = {
           .sort((x, y) => y.points - x.points || x.u.full_name.localeCompare(y.u.full_name, 'fr'))
         : [];
 
-      root.innerHTML = cadre('#/btp', 'Tableau de bord', `
-        <div class="esp-kpis">
-          ${kpi({ label: 'Nouvelles demandes', valeur: nouveaux.length, sous: 'nouveau et RDV tel', icone: '📨', ton: 'accent', href: '#/pipeline/btp' })}
-          ${kpi({ label: 'Missions en cours', valeur: enCours.length, sous: 'expertise et AMO confondues', icone: '🏗', ton: 'amber', href: '#/btp/expertise' })}
-          ${kpi({ label: 'CA prévisionnel', valeur: eur(caAnnee), sous: `${engagees.length} mission${engagees.length > 1 ? 's' : ''} engagée${engagees.length > 1 ? 's' : ''} en ${anneeEnCours}`,
-            note: maPartPrev ? `≈ ${eur(maPartPrev)} pour vous, une fois encaissé` : null, icone: '📈', ton: 'green', href: '#/btp/facturation' })}
-          ${kpi({ label: 'CA encaissé', valeur: eur(caEncaisse), sous: `${payees.length} mission${payees.length > 1 ? 's' : ''} payée${payees.length > 1 ? 's' : ''} en ${anneeEnCours}`,
-            note: maPartEnc ? `dont ${eur(maPartEnc)} pour vous` : null, icone: '✅', ton: 'green', href: '#/btp/facturation' })}
-        </div>
+      // ⚠ LE BANDEAU REPREND LE BLEU DU MENU (`--accent-ink`, #004B62) en dégradé
+      // vers un bleu plus clair — choix d'Élodie le 08/12/2026, sur quatre
+      // propositions (la version « nuit » était trop sombre). Les chiffres clés y
+      // sont posés, les cartes blanches le chevauchent.
+      // L'animation d'entrée ne joue qu'au premier dessin : `draw()` est rappelé à
+      // chaque actualisation des données, et la page ne doit pas se rejouer à chaque
+      // fois.
+      const tuile = ({ label, valeur, sous, note, puce, href }) => `
+        <a class="bd-tuile" href="${href}">
+          <span class="bd-tuile-lbl"><i style="background:${puce}"></i>${esc(label)}</span>
+          <b>${esc(String(valeur))}</b>
+          <span class="bd-tuile-sous">${esc(sous)}</span>
+          ${note ? `<span class="bd-tuile-note">${esc(note)}</span>` : ''}
+        </a>`;
+      const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
-        <div class="btp-duo">${recap('expertise')}${recap('amo')}</div>
-
-        <div class="btp-duo${scope.isDirection ? '' : ' btp-duo-seul'}">
-          ${scope.isDirection ? `<div class="card">
-            <div class="card-head"><h2>Charge des chargés d'affaires</h2>
-              <span class="grow"></span>
-              <a class="btn ghost sm" href="#/btp/charges">Voir l'équipe →</a>
+      root.innerHTML = cadre('#/btp', 'Tableau de bord', `${STYLE_ACCUEIL_BTP}
+        <div class="bd${premierDessin ? ' bd-anim' : ''}">
+          <section class="bd-bandeau">
+            <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+            <div class="bd-tuiles">
+              ${tuile({ label: 'Nouvelles demandes', valeur: nouveaux.length, sous: 'nouveau et RDV tel', puce: '#7FE0FF', href: '#/pipeline/btp' })}
+              ${tuile({ label: 'Missions en cours', valeur: enCours.length, sous: 'expertise et AMO confondues', puce: couleurMission('amo').couleur, href: '#/btp/expertise' })}
+              ${tuile({ label: 'CA prévisionnel', valeur: eur(caAnnee), sous: `${pluriel(engagees.length, 'mission')} engagée${engagees.length > 1 ? 's' : ''} en ${anneeEnCours}`,
+                note: maPartPrev ? `≈ ${eur(maPartPrev)} pour vous, une fois encaissé` : null, puce: '#34D399', href: '#/btp/facturation' })}
+              ${tuile({ label: 'CA encaissé', valeur: eur(caEncaisse), sous: `${pluriel(payees.length, 'mission')} payée${payees.length > 1 ? 's' : ''} en ${anneeEnCours}`,
+                note: maPartEnc ? `dont ${eur(maPartEnc)} pour vous` : null, puce: '#FFFFFF', href: '#/btp/facturation' })}
             </div>
-            <div class="table-wrap"><table>
-              <thead><tr>
-                <th>Chargé d'affaires</th><th>Charge</th>
-                <th class="num" style="color:${couleurMission('expertise').encre}">${marqueMission('expertise')}Expertise</th>
-                <th class="num" style="color:${couleurMission('amo').encre}">${marqueMission('amo')}AMO</th>
-                <th class="num">CA ${esc(anneeEnCours)}</th>
-              </tr></thead>
-              <tbody>${gens.map(g => ligneCharge(g)).join('')
-                || `<tr><td colspan="5"><div class="empty">Aucun chargé d'affaires sur BTP Expertise. Cochez l'activité sur leur profil, dans Paramètres.</div></td></tr>`}</tbody>
-            </table></div>
-          </div>` : ''}
+          </section>
 
-          <div class="card">
-            <div class="card-head"><h2>Répartition du CA prévisionnel ${esc(anneeEnCours)}</h2></div>
-            <div class="btp-ca">
-              ${anneau(caExp, caAmo, caAnnee)}
-              <div class="btp-ca-parts">
-                ${[['expertise', caExp], ['amo', caAmo]].map(([m, v]) => `
-                  <div class="btp-ca-part" style="${teinteMission(m)}">
-                    <div class="btp-ca-lbl">${marqueMission(m)}${esc(couleurMission(m).label)}<span class="grow"></span><b>${eur(v)}</b><em>${part(v)} %</em></div>
-                    <div class="btp-ca-bar"><i style="width:${part(v)}%;background:var(--m)"></i></div>
-                  </div>`).join('')}
-              </div>
+          <div class="bd-corps">
+            <div class="bd-duo">${recap('expertise')}${recap('amo')}</div>
+
+            <div class="bd-duo${scope.isDirection ? ' bd-duo-charge' : ' bd-duo-seul'}">
+              ${scope.isDirection ? `<section class="card bd-carte">
+                <div class="bd-tete"><h2>Charge des chargés d'affaires</h2>
+                  <a class="bd-lien" href="#/btp/charges">Voir l'équipe →</a></div>
+                <div class="bd-gens">${gens.map(g => rangCharge(g)).join('')
+                  || `<div class="empty">Aucun chargé d'affaires sur BTP Expertise. Cochez l'activité sur leur profil, dans Paramètres.</div>`}</div>
+              </section>` : ''}
+
+              <section class="card bd-carte">
+                <div class="bd-tete"><h2>Répartition du CA prévisionnel ${esc(anneeEnCours)}</h2></div>
+                <div class="bd-ca">
+                  ${anneau(caExp, caAmo, caAnnee)}
+                  <div class="bd-ca-parts">
+                    ${[['expertise', caExp], ['amo', caAmo]].map(([m, v]) => `
+                      <div class="bd-ca-part" style="${teinteMission(m)}">
+                        <div class="bd-ca-lbl"><span>${esc(couleurMission(m).label)}</span><b>${eur(v)}</b><em>${part(v)} %</em></div>
+                        <div class="bd-ca-bar"><i style="width:${part(v)}%"></i></div>
+                      </div>`).join('')}
+                  </div>
+                </div>
+                ${!caAnnee ? '<p class="muted small">Aucune mission engagée cette année : la répartition apparaîtra dès la première.</p>' : ''}
+              </section>
             </div>
-            ${!caAnnee ? '<p class="muted small">Aucune mission engagée cette année : la répartition apparaîtra dès la première.</p>' : ''}
+
+            ${agenda()}
           </div>
-        </div>
-
-        ${agenda()}`);
+        </div>`);
+      premierDessin = false;
 
       lierAffaires(root, draw);
       lierAgenda(root, draw);
@@ -823,23 +840,118 @@ function anneau(caExp, caAmo, total) {
   </svg>`;
 }
 
-// Une ligne du tableau de charge : la jauge dit d'un coup d'œil qui peut encore prendre.
-function ligneCharge(g) {
+// Une rangée de la carte « Charge » du tableau de bord : initiales, nom, jauge
+// partagée entre les deux métiers, puis les compteurs. Le détail complet reste
+// sur l'écran Chargés d'affaires (`#/btp/charges`).
+function rangCharge(g) {
   const pct = (v) => Math.min(100, (v / CAPACITE_BTP.points) * 100);
-  return `<tr>
-    <td><b>${esc(g.u.full_name)}</b></td>
-    <td class="btp-col-charge">
-      <div class="btp-jauge-val">${g.points} / ${CAPACITE_BTP.points} pts${g.sansNiveau ? ` <span class="muted small" title="${g.sansNiveau} mission(s) sans niveau renseigné : elles ne pèsent aucun point">· ${g.sansNiveau} sans niveau</span>` : ''}</div>
-      <div class="btp-jauge btp-jauge-duo">
-        <i style="width:${pct(g.ptsExpertise)}%;background:${couleurMission('expertise').couleur}" title="Expertise : ${g.ptsExpertise} pts"></i>
-        <i style="width:${pct(g.ptsAmo)}%;background:${couleurMission('amo').couleur}" title="AMO : ${g.ptsAmo} pts"></i>
+  const initiales = (g.u.full_name || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+  const cExp = couleurMission('expertise');
+  const cAmo = couleurMission('amo');
+  return `<div class="bd-gars${g.sature ? ' sature' : ''}">
+    <span class="bd-ini">${esc(initiales)}</span>
+    <div class="bd-gars-nom">
+      <b>${esc(g.u.full_name)}</b>
+      <span>${g.points} / ${CAPACITE_BTP.points} pts${g.sansNiveau ? ` · <em title="${g.sansNiveau} mission(s) sans niveau renseigné : elles ne pèsent aucun point">${g.sansNiveau} sans niveau</em>` : ''}</span>
+      <div class="bd-jauge">
+        <i style="width:${pct(g.ptsExpertise)}%;background:${cExp.couleur}" title="Expertise : ${g.ptsExpertise} pts"></i>
+        <i style="width:${pct(g.ptsAmo)}%;background:${cAmo.couleur}" title="AMO : ${g.ptsAmo} pts"></i>
       </div>
-    </td>
-    <td class="num"><span class="btp-compteur" style="${teinteMission('expertise')}">${g.expertises}<em>${g.ptsExpertise} pts</em></span></td>
-    <td class="num"><span class="btp-compteur ${g.amo.length >= CAPACITE_BTP.amoActives ? 'plein' : ''}" style="${teinteMission('amo')}">${g.amo.length} / ${CAPACITE_BTP.amoActives}<em>${g.ptsAmo} pts</em></span></td>
-    <td class="num">${g.ca ? eur(g.ca) : '—'}</td>
-  </tr>`;
+    </div>
+    <span class="bd-cpt" style="color:${cExp.encre}" title="Missions d'expertise en cours">Exp. <b>${g.expertises}</b></span>
+    <span class="bd-cpt${g.amo.length >= CAPACITE_BTP.amoActives ? ' plein' : ''}" style="color:${cAmo.encre}" title="Missions AMO actives sur ${CAPACITE_BTP.amoActives} possibles">AMO <b>${g.amo.length}/${CAPACITE_BTP.amoActives}</b></span>
+    <span class="bd-cpt bd-cpt-ca">${g.ca ? eur(g.ca) : '—'}</span>
+  </div>`;
 }
+
+// ⚠ LE STYLE DU TABLEAU DE BORD VIT ICI, PAS DANS css/app.css : la feuille
+// commune est retravaillée en parallèle, et tout est préfixé `bd-` pour ne rien
+// toucher ailleurs. Les couleurs de métier arrivent par `--m` / `--m-encre`
+// (teinteMission), le bleu du bandeau par `--accent-ink`, celui du menu.
+const STYLE_ACCUEIL_BTP = `<style>
+.bd { --bd-ombre: 0 20px 44px -34px rgba(0,40,60,.55); }
+.bd-bandeau { position: relative; overflow: hidden; border-radius: 22px; padding: 22px 22px 74px;
+  background: linear-gradient(115deg, var(--accent-ink, #004B62) 0%, #006B88 50%, #0092B8 100%); }
+.bd-halo { position: absolute; border-radius: 50%; pointer-events: none; }
+.bd-halo-1 { width: 520px; height: 520px; top: -260px; right: -80px; background: radial-gradient(circle, rgba(0,187,246,.55), transparent 65%); animation: bd-derive 18s ease-in-out infinite; }
+.bd-halo-2 { width: 440px; height: 440px; bottom: -280px; left: 120px; background: radial-gradient(circle, rgba(247,147,30,.5), transparent 65%); animation: bd-derive 24s ease-in-out infinite reverse; }
+.bd-tuiles { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.bd-tuile { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border-radius: 18px; text-decoration: none; color: #fff;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.26); transition: transform .25s, background .25s; }
+.bd-tuile:hover { transform: translateY(-3px); background: rgba(255,255,255,.22); color: #fff; }
+.bd-tuile-lbl { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: rgba(255,255,255,.9); }
+.bd-tuile-lbl i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.bd-tuile b { margin-top: 8px; font-family: var(--font-display); font-size: 32px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.bd-tuile-sous { font-size: 12.5px; color: rgba(255,255,255,.86); }
+.bd-tuile-note { margin-top: 4px; font-size: 12px; font-weight: 600; color: #FFE2BF; }
+.bd-corps { position: relative; margin: -52px 14px 0; display: flex; flex-direction: column; gap: 18px; }
+.bd-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.bd-duo-charge { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+.bd-duo-seul { grid-template-columns: minmax(0, 1fr); }
+.bd-carte { margin: 0; border-radius: 20px; box-shadow: var(--bd-ombre); transition: transform .3s, box-shadow .3s; }
+.bd-carte:hover { transform: translateY(-2px); box-shadow: 0 26px 50px -30px rgba(0,40,60,.5); }
+.bd-tete { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.bd-tete h2 { margin: 0; font-size: 17px; }
+.bd-puce { width: 12px; height: 12px; border-radius: 4px; background: var(--m); flex: none; }
+.bd-lien { margin-left: auto; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+.bd-etapes { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 7px; align-items: end; }
+.bd-etape { display: flex; flex-direction: column; gap: 6px; min-width: 0; text-decoration: none; color: var(--text); }
+.bd-etape b { text-align: center; font-family: var(--font-display); font-size: 19px; font-weight: 700; color: var(--muted-2); }
+.bd-etape.plein b { color: var(--m-encre); }
+.bd-fut { height: 66px; display: flex; align-items: flex-end; background: var(--card-2); border-radius: 10px; overflow: hidden; }
+.bd-fut i { display: block; width: 100%; border-radius: 10px; background: var(--line-strong); transform-origin: bottom; }
+.bd-etape.plein .bd-fut i { background: linear-gradient(180deg, color-mix(in srgb, var(--m) 70%, #fff), var(--m)); }
+.bd-etape:hover .bd-fut { box-shadow: inset 0 0 0 1.5px var(--m); }
+.bd-etape em { font-style: normal; font-size: 10.5px; line-height: 1.25; font-weight: 600; color: var(--muted); text-align: center; min-height: 26px; overflow-wrap: anywhere; }
+.bd-pied { margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.bd-gars { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto auto auto; gap: 14px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.bd-gars:last-child { border-bottom: 0; }
+.bd-ini { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-ink, #004B62); color: #7FE0FF; font-weight: 700; font-size: 13px; }
+.bd-gars-nom { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bd-gars-nom b { font-size: 14px; }
+.bd-gars-nom > span { font-size: 12.5px; color: var(--muted); }
+.bd-gars-nom em { font-style: normal; color: var(--amber); }
+.bd-gars.sature .bd-gars-nom > span { color: var(--red); font-weight: 700; }
+.bd-jauge { height: 7px; border-radius: 999px; background: var(--card-2); overflow: hidden; display: flex; margin-top: 3px; }
+.bd-jauge i { display: block; height: 100%; }
+.bd-cpt { font-size: 12px; font-weight: 600; white-space: nowrap; }
+.bd-cpt b { font-size: 15px; }
+.bd-cpt.plein { padding: 2px 8px; border-radius: 999px; box-shadow: inset 0 0 0 1.5px currentColor; }
+.bd-cpt-ca { color: var(--text); font-weight: 700; font-size: 13px; min-width: 64px; text-align: right; }
+.bd-ca { display: flex; align-items: center; gap: 24px; flex-wrap: wrap; }
+.bd-ca .btp-anneau { width: 140px; height: 140px; flex: none; }
+.bd-ca-parts { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 14px; }
+.bd-ca-lbl { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; }
+.bd-ca-lbl span { color: var(--m-encre); }
+.bd-ca-lbl b { margin-left: auto; }
+.bd-ca-lbl em { font-style: normal; width: 42px; text-align: right; color: var(--muted); }
+.bd-ca-bar { height: 8px; border-radius: 999px; background: var(--card-2); margin-top: 6px; overflow: hidden; }
+.bd-ca-bar i { display: block; height: 100%; background: var(--m); border-radius: 999px; }
+.bd .agenda-card, .bd-corps > .card:last-child { margin: 0; border-radius: 20px; box-shadow: var(--bd-ombre); }
+@keyframes bd-derive { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(60px, 30px); } }
+/* ⚠ PAS D'OPACITÉ DANS L'ENTRÉE : si l'animation ne joue pas (onglet en veille,
+   navigateur qui la coupe), l'écran doit rester lisible à sa première image. */
+@keyframes bd-monte { from { transform: translateY(16px); } to { transform: none; } }
+@keyframes bd-pousse { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
+@keyframes bd-remplit { from { width: 0; } }
+@keyframes bd-trace { from { stroke-dashoffset: 327; } }
+.bd-anim .bd-tuile, .bd-anim .bd-carte, .bd-anim .bd-corps > .card { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) both; }
+.bd-anim .bd-tuile:nth-child(2) { animation-delay: .07s; } .bd-anim .bd-tuile:nth-child(3) { animation-delay: .14s; } .bd-anim .bd-tuile:nth-child(4) { animation-delay: .21s; }
+.bd-anim .bd-duo:first-child .bd-carte { animation-delay: .18s; } .bd-anim .bd-duo + .bd-duo .bd-carte { animation-delay: .3s; } .bd-anim .bd-corps > .card { animation-delay: .4s; }
+.bd-anim .bd-fut i { animation: bd-pousse 1s cubic-bezier(.2,.8,.2,1) .45s both; }
+.bd-anim .bd-jauge i, .bd-anim .bd-ca-bar i { animation: bd-remplit 1.2s .55s both; }
+.bd-anim .btp-anneau circle + circle { animation: bd-trace 1.4s .5s both; }
+@media (prefers-reduced-motion: reduce) { .bd *, .bd { animation: none !important; transition: none !important; } }
+@media screen and (max-width: 1100px) { .bd-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bd-duo, .bd-duo-charge { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 640px) {
+  .bd-bandeau { padding: 14px 14px 64px; border-radius: 18px; }
+  .bd-tuiles { gap: 10px; } .bd-tuile { padding: 12px 13px; } .bd-tuile b { font-size: 24px; }
+  .bd-corps { margin: -48px 6px 0; }
+  .bd-etapes { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 12px; }
+  .bd-gars { grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 10px; }
+  .bd-cpt-ca { display: none; }
+}
+</style>`;
 
 // ---------------------------------------------------------------- Le référentiel AMO
 // Le manuel opérationnel V5 porte la doctrine du cabinet : le catalogue, la façon de

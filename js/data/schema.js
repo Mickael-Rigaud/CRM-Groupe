@@ -1,14 +1,17 @@
 // Référentiel métier du CRM — la seule source de vérité pour les pipelines,
 // les champs par activité, les canaux et les listes de valeurs.
 
-// Les deux metiers de BTP Expertise et leurs couleurs. Ce sont celles des deux agendas
-// Google du cabinet — violet « Grape » pour l'expertise, orange « Tangerine » pour
-// l'AMO —, pour qu'un rendez-vous ait la meme couleur dans l'agenda et dans le CRM.
-// Une exception assumee a la regle « la couleur ne sert qu'au reperage des activites » :
-// ici elle distingue deux metiers a l'interieur d'une meme structure.
+// Les deux metiers de BTP Expertise et leurs couleurs : celles de la charte de la
+// marque depuis le 08/12/2026 (Elodie : « l'expertise en bleu vif clair et l'AMO en
+// orange de BTP Expertise, pour rester dans les couleurs de la charte »). Le bleu est
+// le « Paon » de la palette Google (#039BE5) : l'agenda Google de l'expertise peut
+// prendre la meme teinte, comme le violet « Grape » d'avant. L'orange est celui du
+// logo. Une exception assumee a la regle « la couleur ne sert qu'au reperage des
+// activites » : ici elle distingue deux metiers a l'interieur d'une meme structure.
+// `encre` est la version assombrie, pour un texte lisible sur blanc (>= 4,5:1).
 export const MISSIONS_BTP = {
-  expertise: { label: 'Expertise', couleur: '#8E24AA', clair: '#F6EAF9', encre: '#6A1B7D' },
-  amo: { label: 'AMO', couleur: '#F09300', clair: '#FEF2DF', encre: '#9A5E00' },
+  expertise: { label: 'Expertise', couleur: '#039BE5', clair: '#E3F4FC', encre: '#00729F' },
+  amo: { label: 'AMO', couleur: '#F7931E', clair: '#FEF1E2', encre: '#9A5600' },
 };
 export const couleurMission = (m) => (MISSIONS_BTP[m] || MISSIONS_BTP.expertise);
 

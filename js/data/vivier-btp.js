@@ -14,11 +14,11 @@ import { MISSIONS_BTP } from './schema.js';
 export const CIBLES = {
   expertise: { label: 'Expertise', couleur: MISSIONS_BTP.expertise.couleur, clair: MISSIONS_BTP.expertise.clair, encre: MISSIONS_BTP.expertise.encre },
   amo: { label: 'AMO', couleur: MISSIONS_BTP.amo.couleur, clair: MISSIONS_BTP.amo.clair, encre: MISSIONS_BTP.amo.encre },
-  mixte: { label: 'Mixte', couleur: '#B5591F', clair: 'linear-gradient(90deg,#F6EAF9,#FEF2DF)', encre: '#5C3A6B' },
+  mixte: { label: 'Mixte', couleur: '#B5591F', clair: 'linear-gradient(90deg,#E3F4FC,#FEF1E2)', encre: '#3F4A56' },
 };
 export const badgeCible = (k) => {
   const c = CIBLES[k] || CIBLES.mixte;
-  if (k === 'mixte') return `<span class="badge" style="background:${c.clair};color:${c.encre};border:1px solid #D9C3E3">Mixte</span>`;
+  if (k === 'mixte') return `<span class="badge" style="background:${c.clair};color:${c.encre};border:1px solid #CBDDE6">Mixte</span>`;
   return `<span class="badge" style="--c:${c.couleur}">${c.label}</span>`;
 };
 

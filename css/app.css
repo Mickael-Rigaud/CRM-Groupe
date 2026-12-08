@@ -5305,7 +5305,7 @@ img.photo-ko { border: 1px dashed var(--red); box-sizing: border-box;
 .vb-scores3 > div { text-align: center; background: var(--card-2); border-radius: 10px; padding: 6px 14px; min-width: 76px; }
 .vb-scores3 span { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--muted-2); }
 .vb-score { font-family: var(--font-display); font-size: 22px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.vb-score.exp { color: #6A1B7D; } .vb-score.amo { color: #9A5E00; } .vb-score.glo { color: var(--accent-ink); }
+.vb-score.exp { color: #00729F; } .vb-score.amo { color: #9A5600; } .vb-score.glo { color: var(--accent-ink); }
 .vb-crit { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 12px; }
 .vb-crit label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; }
 .vb-crit label span { flex: 1; }
