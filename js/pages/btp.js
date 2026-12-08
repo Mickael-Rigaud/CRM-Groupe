@@ -3437,14 +3437,25 @@ const STYLE_MISSIONS_BTP = `<style>
    visuellement la page de l'expertise et l'AMO avec les couleurs qui les
    représentent »). Bandeau bleu pour l'expertise, orange pour l'AMO — les
    couleurs de MISSIONS_BTP — et un liseré de la même couleur sur chaque carte. */
-.mi-expertise .bd-bandeau { background: linear-gradient(115deg, #004B6E 0%, #0078B0 50%, #039BE5 100%); }
-.mi-amo .bd-bandeau { background: linear-gradient(115deg, #7A4200 0%, #C26A06 50%, #F7931E 100%); }
-.mi-amo .bd-halo-1 { background: radial-gradient(circle, rgba(255,196,110,.55), transparent 65%); }
-.mi-amo .bd-halo-2 { background: radial-gradient(circle, rgba(255,232,190,.35), transparent 65%); }
-.mi-expertise .bd-halo-2 { background: radial-gradient(circle, rgba(120,210,255,.4), transparent 65%); }
-.mi .bd-corps > .card, .mi .bd-corps > .btp-duo > .card { border-top: 4px solid var(--m); }
-.mi .bd-corps > .card > h2, .mi .bd-corps > .card h2:first-child, .mi .bd-corps > .btp-duo > .card h2 { color: var(--m-encre); }
-.mi { --bd-ombre: 0 20px 44px -30px color-mix(in srgb, var(--m-encre) 60%, transparent); }
+/* Puis « mets plus les couleurs de la charte en avant » (08/12) : les teintes
+   du logo — cyan #0BBBF6, orange #FF8A00, bleu nuit #262C42. Bandeau parti du
+   bleu nuit vers la couleur vive du métier, filet cyan | orange en tête comme les deux bâtiments du logo. */
+.mi-expertise { --vif: #0BBBF6; --vif-encre: #0A7FB5; }
+.mi-amo { --vif: #FF8A00; --vif-encre: #B35F00; }
+.mi-expertise .bd-bandeau { background: linear-gradient(115deg, #262C42 0%, #0A93D4 38%, #0BBBF6 72%, #4FD3FF 100%); }
+.mi-amo .bd-bandeau { background: linear-gradient(115deg, #262C42 0%, #E87A00 38%, #FF8A00 72%, #FFA43D 100%); }
+.mi .bd-bandeau::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px;
+  background: linear-gradient(90deg, #0BBBF6 0 50%, #FF8A00 50% 100%); }
+.mi-expertise .bd-halo-1 { background: radial-gradient(circle, rgba(11,187,246,.7), transparent 65%); }
+.mi-expertise .bd-halo-2 { background: radial-gradient(circle, rgba(170,232,255,.4), transparent 65%); }
+.mi-amo .bd-halo-1 { background: radial-gradient(circle, rgba(255,170,60,.7), transparent 65%); }
+.mi-amo .bd-halo-2 { background: radial-gradient(circle, rgba(255,214,150,.4), transparent 65%); }
+.mi-expertise .bd-sur { color: #FFB45C; } .mi-amo .bd-sur { color: #9FE6FF; }
+.mi .btp-metier.on { box-shadow: inset 0 -4px 0 var(--mc), 0 14px 30px -18px rgba(0,0,0,.45); }
+.mi .btp-metier.on .btp-metier-nom { color: #262C42; }
+.mi .bd-corps > .card, .mi .bd-corps > .btp-duo > .card { border-top: 5px solid var(--vif); }
+.mi .bd-corps > .card > h2, .mi .bd-corps > .card h2:first-child, .mi .bd-corps > .btp-duo > .card h2 { color: var(--vif-encre); }
+.mi { --bd-ombre: 0 22px 44px -28px color-mix(in srgb, var(--vif) 55%, transparent); }
 .bd-anim.mi .btp-metier { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) both; }
 .bd-anim.mi .btp-metier + .btp-metier { animation-delay: .07s; }
 .bd-anim.mi .bd-corps > .card, .bd-anim.mi .bd-corps > .btp-duo { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .15s both; }
