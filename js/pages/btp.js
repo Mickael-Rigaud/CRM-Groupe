@@ -3985,14 +3985,150 @@ const rdvTelephonique = (d) => {
   return { texte: `${fmtDate(jour)}${heure ? ` à ${heure}` : ''}`, passe: quand < new Date() };
 };
 
+// ⚠ LES SIX VUES SONT LES TUILES DU BANDEAU depuis le 08/12/2026, d'où la
+// pastille : elle tient le rôle du point de couleur des tuiles du tableau de
+// bord. L'orange va à la pile qui demande une action, le cyan aux clients —
+// les deux teintes de la charte —, le gris à ce qui dort.
 const VUES = [
-  { key: 'leads', label: 'Nouveaux leads' },
-  { key: 'clients', label: 'Clients' },
-  { key: 'partenaires', label: 'Partenaires' },
-  { key: 'courtiers', label: 'Courtiers' },
-  { key: 'tous', label: 'Dossiers clos' },
-  { key: 'archives', label: 'Archivés' },
+  { key: 'leads', label: 'Nouveaux leads', puce: '#FF8A00' },
+  { key: 'clients', label: 'Clients', puce: '#0BBBF6' },
+  { key: 'partenaires', label: 'Partenaires', puce: '#34D399' },
+  { key: 'courtiers', label: 'Courtiers', puce: '#7FE0FF' },
+  { key: 'tous', label: 'Dossiers clos', puce: '#9AA3B2' },
+  { key: 'archives', label: 'Archivés', puce: '#C9D6E3' },
 ];
+
+// ⚠ STYLES DE LA BASE DE DONNÉES, préfixe `bb`. Le bandeau, les cartes et le
+// bandeau compact viennent de STYLE_ACCUEIL_BTP et STYLE_CHARGES_BTP (`.ca`),
+// les onglets posés DANS le bandeau de STYLE_MISSIONS_BTP : c'est le gabarit
+// déjà validé sur le tableau de bord, les chargés d'affaires et les missions
+// (08/12/2026, « inspire-toi des écrans tableau de bord, chargés d'affaires et
+// missions »). Seul ce qui est propre à cet écran est ici.
+//
+// ⚠ LES SIX VUES SONT LES TUILES DU BANDEAU, ce ne sont pas deux rangées. Le
+// segment d'onglets et la rangée de chiffres disaient la même chose à deux
+// centimètres l'un de l'autre : la tuile porte le nom ET le compte, et celle
+// qu'on ouvre devient blanche — un seul objet à l'écran au lieu de deux.
+//
+// ⚠ LA LISTE GARDE SES COLONNES ALIGNÉES. La grille d'une vue est écrite UNE
+// FOIS, en `--cols` sur le conteneur : la ligne d'étiquettes et toutes les
+// lignes la partagent, donc elles ne peuvent pas se désaligner. Un tableau
+// aurait fait ça aussi, mais pas les pastilles, les avatars ni les deux niveaux
+// de texte qui remplacent quatre colonnes de l'ancienne version (Type, Ville,
+// Téléphone, E-mail tiennent dans la cellule du nom).
+const STYLE_BASE_BTP = `<style>
+.bb .bd-bandeau { padding: 20px 28px 64px; }
+.bb .bd-corps { margin-top: -40px; }
+.bb-onglets { position: relative; display: flex; gap: 10px; flex-wrap: wrap; }
+.bb-onglet { display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: 9px 15px; border-radius: 14px; cursor: pointer;
+  color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.26); transition: transform .25s, background .25s; }
+.bb-onglet:hover { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.4); transform: translateY(-2px); }
+.bb-onglet-nom { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: rgba(255,255,255,.9); white-space: nowrap; }
+.bb-onglet-nom i { width: 9px; height: 9px; border-radius: 50%; background: var(--p); flex: none; }
+.bb-onglet b { font-family: var(--font-display); font-size: 23px; font-weight: 700; line-height: 1.15; }
+.bb-onglet.on { background: #fff; border-color: #fff; color: var(--accent-ink, #004B62);
+  box-shadow: inset 0 -4px 0 var(--p), 0 14px 30px -18px rgba(0,0,0,.45); }
+.bb-onglet.on .bb-onglet-nom { color: var(--muted); }
+.bb-onglet.on:hover { transform: none; }
+.bb-carte { padding: 0; overflow: hidden; }
+.bb-barre { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid #EEF1F5; }
+.bb-barre .grow { flex: 1; }
+.bb-cpt { font-size: 12.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.bb-note { margin: 0; padding: 12px 18px; background: #F7F8FA; border-bottom: 1px solid #EEF1F5; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
+.bb-note b { color: var(--text); }
+.bb-liste { padding: 4px 10px 10px; }
+.bb-entetes, .bb-ligne { display: grid; grid-template-columns: var(--cols); gap: 14px; align-items: center; }
+.bb-entetes { padding: 10px 10px 8px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9AA3B2; }
+.bb-entetes span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bb-entetes .a-d { text-align: right; }
+.bb-entetes .a-c { justify-self: center; }
+.bb-ligne { padding: 11px 10px; border-radius: 14px; cursor: pointer; transition: background .2s; }
+.bb-ligne + .bb-ligne { border-top: 1px solid #EEF1F5; }
+.bb-ligne:hover, .bb-ligne:focus-visible { background: #F1FAFE; outline: none; }
+.bb-ligne:hover + .bb-ligne, .bb-ligne:hover { border-top-color: transparent; }
+.bb-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; background: #262C42; }
+.bb-av.dort { background: #C9D6E3; color: #5A6B7A; }
+.bb-jour { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 46px; padding: 5px 0; border-radius: 12px; background: #F4F6F9; }
+.bb-jour b { font-family: var(--font-display); font-size: 17px; line-height: 1; color: #262C42; }
+.bb-jour span { font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.bb-txt { min-width: 0; }
+.bb-txt b { display: block; font-size: 14.5px; line-height: 1.3; color: #262C42; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-txt b .btp-puce { margin-right: 7px; }
+.bb-txt span { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bb-txt span a { color: var(--accent-ink, #004B62); text-decoration: none; }
+.bb-txt span a:hover { text-decoration: underline; }
+.bb-txt span i { font-style: normal; color: #C9D6E3; margin: 0 3px; }
+.bb-txt span em { font-style: normal; color: #9AA3B2; }
+.bb-cell { min-width: 0; }
+.bb-cell.bb-txt b { font-size: 13.5px; font-weight: 600; color: #4A5868; }
+.bb-eti { justify-self: start; max-width: 100%; padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: #EEF1F5; color: #4A5868; }
+.bb-eti.accent { background: #E3F4FC; color: #00729F; }
+.bb-eti.chaud { background: #FEF1E2; color: #9A5600; }
+.bb-eti.froid { background: var(--red-soft); color: var(--red); }
+.bb-eti.creux { background: transparent; color: #9AA3B2; font-weight: 600; padding-left: 0; }
+.bb-mt { font-family: var(--font-display); font-size: 16.5px; color: #262C42; text-align: right; white-space: nowrap; }
+.bb-mt.vide { font-family: inherit; font-size: 13px; color: #9AA3B2; }
+.bb-nb { justify-self: center; min-width: 34px; height: 34px; padding: 0 9px; box-sizing: border-box; border-radius: 99px; display: inline-grid; place-items: center;
+  font-family: var(--font-display); font-size: 16px; background: #EEF1F5; color: #9AA3B2; }
+.bb-nb.plein { background: #E3F6EE; color: #0E7A55; }
+/* ⚠ LE CHOIX DU CHARGÉ D'AFFAIRES RESTE UNE LISTE DÉROULANTE, mais elle ne
+   ressemble plus à un champ de formulaire posé dans un tableau : pastille
+   arrondie, sans flèche tant qu'on ne la survole pas. Le geste ne change pas. */
+.bb-ligne select { max-width: 100%; padding: 6px 10px; border-radius: 99px; border: 1px solid var(--line-strong); background: #fff;
+  font-size: 12.5px; font-weight: 600; color: #262C42; box-shadow: none; }
+.bb-ligne select:hover, .bb-ligne select:focus { border-color: #0BBBF6; }
+.bb-acts { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.bb-acts .btn { padding: 6px 9px; border-radius: 10px; }
+.bb-rond { width: 32px; height: 32px; padding: 0; display: inline-grid; place-items: center; border-radius: 50%; border: 1px solid var(--line-strong);
+  background: #fff; color: var(--accent-ink, #004B62); font-size: 14px; cursor: pointer; text-decoration: none; }
+.bb-rond:hover { border-color: #0BBBF6; background: #F1FAFE; }
+.bb-rond.danger { color: var(--red); }
+.bb-rond.danger:hover { border-color: var(--red); background: var(--red-soft); }
+.bb-rond.mort { border-style: dashed; color: #C9D6E3; cursor: default; }
+.bb-vide { padding: 34px 18px; text-align: center; color: var(--muted); font-size: 13.5px; }
+.bd-anim .bb-ligne { animation: bd-monte .5s cubic-bezier(.2,.8,.2,1) both; }
+.bd-anim .bb-onglet { animation: bd-monte .6s cubic-bezier(.2,.8,.2,1) both; }
+@media screen and (max-width: 1100px) {
+  /* Sans etiquettes de colonne, chaque valeur descend sous le nom. Le titre peut
+     alors tenir sur deux lignes au lieu de se couper, et les trois gestes de la
+     fiche s'alignent a droite sous la ligne — jamais coupes, c'etait le defaut
+     de l'ancien tableau. */
+  .bb-entetes { display: none; }
+  .bb-ligne { grid-template-columns: 46px minmax(0, 1fr) auto; row-gap: 6px; column-gap: 10px; }
+  .bb-txt b { white-space: normal; overflow-wrap: anywhere; }
+  .bb-ligne > .bb-eti, .bb-ligne > .bb-mt, .bb-ligne > .bb-nb, .bb-ligne > select, .bb-ligne > .bb-cell { grid-column: 2 / -1; justify-self: start; text-align: left; }
+  .bb-acts { grid-column: 2 / -1; justify-content: flex-end; flex-wrap: wrap; }
+  /* Le ✉ d'un lead est seul : il monte au coin de la ligne. Les trois boutons
+     d'une fiche vivent dans la classe .bb-acts et ne sont donc pas vises ici. */
+  .bb-ligne > .bb-rond { grid-column: 3; grid-row: 1; justify-self: end; }
+}
+@media screen and (max-width: 640px) {
+  .bb .bd-bandeau { padding: 16px 16px 50px; }
+  .bb .bd-corps { margin-top: -34px; }
+  .bb-onglets { gap: 8px; }
+  .bb-onglet { flex: 1 1 calc(50% - 4px); padding: 8px 11px; }
+  .bb-onglet b { font-size: 19px; }
+  .bb-barre { padding: 12px 14px; }
+  .bb-liste { padding: 2px 6px 8px; }
+  .bb-ligne { padding: 10px 8px; }
+}
+</style>`;
+
+
+// Les initiales d'un nom, pour l'avatar d'une ligne.
+const initialesBtp = (nom) => String(nom || '?').split(/\s+/).filter(Boolean)
+  .slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?';
+
+// Le timbre de date d'un lead : le jour en gros, le mois dessous. Une date
+// complète dans une colonne de 46 px se serait coupée ; l'année ne dit rien
+// d'utile sur une pile qui se vide en quelques jours (elle reste dans le CSV).
+const timbreBtp = (iso) => {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d.getTime())) return '<span class="bb-jour"><b>—</b></span>';
+  return `<span class="bb-jour" title="${esc(fmtDate(iso))}"><b>${d.getDate()}</b>`
+    + `<span>${esc(d.toLocaleDateString('fr-FR', { month: 'short' }).replace('.', ''))}</span></span>`;
+};
 
 export const btpBasePage = {
   title: () => 'BTP Expertise — Base de données',
@@ -4014,6 +4150,9 @@ export const btpBasePage = {
       d.contact_id === c.id && d.status === 'open' && !estNouveauLead(d));
     const enPile = (c) => deals().some(d => d.contact_id === c.id && estNouveauLead(d));
     const state = { vue: aTraiter().length ? 'leads' : 'clients', q: '', canal: '', focus: null };
+    // L'animation d'entrée ne joue qu'à l'ouverture : elle rejouerait à chaque
+    // frappe dans la recherche, et la liste sauterait sous les doigts.
+    let premierDessin = true;
 
     // Créer depuis cet écran, c'est créer pour BTP Expertise : l'activité est cochée
     // d'avance, et le type suit la vue ouverte. Sans cela la fiche n'apparaîtrait pas ici.
@@ -4089,7 +4228,6 @@ export const btpBasePage = {
       const surArchives = state.vue === 'archives';
 
       let lignes = [];
-      let colonnes = [];
       if (surLeads) {
         lignes = aTraiter()
           .filter(d => hit([d.title, dealParty(d), d.fields?.problematique, origineDe(d)], ts))
@@ -4100,12 +4238,11 @@ export const btpBasePage = {
                      client: dealParty(d), rdv: r.texte, rdvPasse: r.passe, chiffre: chiffreDe(d),
                      responsable: userName(d.owner_id), mission: missionDe(d), activity: d.activity,
                      ownerId: d.owner_id, detailOrigine: d.fields?.origine || d.channel || '',
-                     mail: mailTransfert(d) };
+                     mailto: mailTransfert(d) };
           });
         // Les coordonnées ne sont plus ici : elles vivent dans la fiche du contact,
         // qu'un clic sur la ligne ouvre. Ce que la pile doit montrer, c'est quand
         // l'appel est prévu — c'est lui qui fait sortir le lead de la pile.
-        colonnes = ['Reçu', 'Origine', 'Demande', 'Client', 'Budget', 'RDV téléphonique', "Chargé d'affaires", ''];
       } else if (surArchives) {
         lignes = [
           ...tousContacts.filter(c => !estActive(c)).map(c => ({
@@ -4118,7 +4255,6 @@ export const btpBasePage = {
           })),
         ].filter(r => hit([r.nom, r.detail, r.ville, r.mail, r.tel], ts))
          .sort((a, b) => (b.archive || '').localeCompare(a.archive || ''));
-        colonnes = ['Nom', 'Type', 'Ville', 'Téléphone', 'Email', 'Archivé le'];
       } else if (surOrg) {
         const filtre = state.vue === 'courtiers' ? (o) => o.partner_job === 'Courtier' : (o) => o.type === 'Partenaire';
         lignes = orgs.filter(filtre)
@@ -4127,7 +4263,6 @@ export const btpBasePage = {
             id: o.id, org: true, nom: o.name, detail: o.partner_job || o.type, ville: o.city,
             tel: o.phone, mail: o.email, apports: deals().filter(d => d.referrer_org_id === o.id).length,
           }));
-        colonnes = ['Nom', 'Métier', 'Ville', 'Téléphone', 'Email', 'Affaires apportées'];
       } else {
         const filtre = {
           clients: clientActif,
@@ -4144,8 +4279,6 @@ export const btpBasePage = {
               responsable: d ? userName(d.owner_id) : '', ownerId: d ? d.owner_id : null,
             };
           });
-        colonnes = ['Nom', "Chargé d'affaires", 'Type', 'Ville', 'Téléphone', 'Email', 'Canal', 'Affaire',
-          state.vue === 'clients' ? 'Montant' : 'Budget'];
       }
 
       // Le choix du responsable, partout ou il a un sens. Sans affaire rattachee il
@@ -4160,6 +4293,14 @@ export const btpBasePage = {
         </select>`;
       };
 
+      // Les trois gestes d'une ligne, ecrits une fois pour les fiches et pour
+      // les organisations. Ils vivent dans leur propre colonne a droite : c'est
+      // ce qui les empechait d'etre coupes quand ils suivaient la derniere
+      // cellule d'un tableau de dix colonnes.
+      const ligneOutils = (r) => `<button type="button" class="bb-rond" data-modif="${r.id}" title="Modifier">✎</button>
+        <button type="button" class="bb-rond" data-archiver="${r.id}" title="Archiver : la fiche sort des listes, rien n'est supprimé">🗄</button>${scope.canSupprimerFiche
+          ? `<button type="button" class="bb-rond danger" data-suppr="${r.id}" data-org="${r.org ? 1 : ''}" title="Supprimer définitivement, avec ses affaires et son historique">🗑</button>` : ''}`;
+
       const compte = (v) => {
         if (v === 'leads') return aTraiter().length;
         if (v === 'archives') return tousContacts.filter(c => !estActive(c)).length + toutesOrgs.filter(o => !estActive(o)).length;
@@ -4169,55 +4310,112 @@ export const btpBasePage = {
         return contacts.filter(clientActif).length;
       };
 
-      root.innerHTML = cadre('#/btp/base', "Base de données", `
-        <div class="toolbar">
-          <div class="seg">${vues().map(v => `<button data-vue="${v.key}" class="${state.vue === v.key ? 'active' : ''}">${v.label} <span class="cnt">${compte(v.key)}</span></button>`).join('')}</div>
-          <span class="grow"></span>
-          <button class="btn ghost sm" id="b-export">Export CSV</button>
-          ${surLeads ? '<button class="btn" id="b-lead">+ Nouveau lead</button>'
-            : surArchives ? ''
-            : `<button class="btn" id="b-new">+ ${surOrg ? (state.vue === 'courtiers' ? 'Courtier' : 'Partenaire') : 'Contact'}</button>`}
-        </div>
-        ${surArchives ? `<p class="muted small" style="margin:-4px 0 12px">Les fiches mises de côté. <b>Rien n'a été supprimé</b>&nbsp;: affaires, tâches et historique sont intacts, et une fiche restaurée revient exactement là où elle était.${scope.canSupprimerFiche ? ' La suppression définitive, elle, n\'est possible que d\'ici et n\'appartient qu\'à la direction.' : ''}</p>` : ''}
-        ${surLeads ? `<p class="muted small" style="margin:-4px 0 12px">Les demandes dont le premier entretien téléphonique n'a pas encore eu lieu&nbsp;: formulaire du site, apport d'un partenaire ou d'un courtier, ou saisie à la main. Choisissez un chargé d'affaires pour la confier ; le lead quitte cette pile une fois l'entretien passé, et son contact devient client.</p>` : ''}
-        <div class="toolbar">
-          ${searchInput('b-q', state, 'Rechercher un nom, une ville, un email…')}
-          ${surOrg || surLeads ? '' : `<select id="b-canal"><option value="">Tous les canaux</option>${CHANNELS.map(c => `<option ${state.canal === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`}
-          <span class="muted small">${lignes.length} ligne${lignes.length > 1 ? 's' : ''}</span>
-        </div>
-        <div class="card">
-          <div class="table-wrap"><table>
-            <thead><tr>${colonnes.map(c => `<th>${c}</th>`).join('')}${surLeads ? '' : '<th></th>'}</tr></thead>
-            <tbody>${surLeads ? lignes.map(r => `<tr class="click" data-lead="${r.id}">
-              <td class="small">${esc(fmtDate(r.recu))}</td>
-              <td class="small"${r.detailOrigine ? ` title="${esc(r.detailOrigine)}"` : ''}>${r.origine ? esc(r.origine) : '<span class="muted">—</span>'}</td>
-              <td>${marqueMission(r.mission)}<b>${esc(r.nom)}</b></td>
-              <td>${esc(r.client || '—')}</td>
-              <td class="num">${r.chiffre.texte ? esc(r.chiffre.texte) : '<span class="muted">—</span>'}</td>
-              <td class="${r.rdvPasse ? 'status-lost' : ''}">${r.rdv ? esc(r.rdv) : '<span class="pill warn">À planifier</span>'}</td>
-              <td>${choixResponsable(r.id, r.ownerId, r.activity)}</td>
-              <td class="num acts">${r.mail
-                ? `<a class="btn ghost sm" href="${esc(r.mail)}" title="Préparer le message de transmission au chargé d'affaires">✉</a>`
-                : `<span class="muted small" title="${r.ownerId ? "Ce chargé d'affaires n'a pas d'adresse e-mail dans son profil" : 'Attribuez le lead pour pouvoir le transmettre'}">—</span>`}</td>
-            </tr>`).join('') || `<tr><td colspan="8"><div class="empty">Aucun lead en attente. Tout est distribué.</div></td></tr>` : lignes.map(r => `<tr class="click" data-fiche="${r.id}">
-              <td><b>${esc(r.nom)}</b></td>
-              ${r.org || surArchives ? '' : `<td>${choixResponsable(r.dealId, r.ownerId)}</td>`}
-              <td>${esc(r.detail || '—')}</td>
-              <td>${esc(r.ville || '—')}</td>
-              <td>${r.tel ? `<a href="tel:${esc(r.tel)}">${esc(r.tel)}</a>` : '—'}</td>
-              <td>${r.mail ? `<a href="mailto:${esc(r.mail)}">${esc(r.mail)}</a>` : '—'}</td>
-              ${surArchives ? `<td class="small">${esc(fmtDate(r.archive))}</td>`
-                : r.org ? `<td class="num">${r.apports}</td>`
-                : `<td>${esc(r.canal)}</td><td>${r.affaire ? esc(r.affaire) : '—'}</td>
-                   <td class="num">${r.chiffre?.texte ? esc(r.chiffre.texte) : '<span class="muted">—</span>'}</td>`}
-              <td class="num acts">${surArchives
-                ? `<button type="button" class="btn ghost sm" data-restaurer="${r.id}" data-org="${r.org ? 1 : ''}" title="Remettre cette fiche dans les listes actives">↩ Restaurer</button>${scope.canSupprimerFiche
-                    ? `<button type="button" class="btn ghost sm danger" data-suppr="${r.id}" data-org="${r.org ? 1 : ''}" title="Supprimer définitivement, avec ses affaires et son historique">🗑</button>` : ''}`
-                : `<button type="button" class="btn ghost sm" data-modif="${r.id}" title="Modifier">✎</button><button type="button" class="btn ghost sm" data-archiver="${r.id}" title="Archiver : la fiche sort des listes, rien n'est supprimé">🗄</button>${scope.canSupprimerFiche
-                    ? `<button type="button" class="btn ghost sm danger" data-suppr="${r.id}" data-org="${r.org ? 1 : ''}" title="Supprimer définitivement, avec ses affaires et son historique">🗑</button>` : ''}`}</td>
-            </tr>`).join('') || `<tr><td colspan="${colonnes.length + 1}"><div class="empty">Aucune fiche dans cette vue.</div></td></tr>`}</tbody>
-          </table></div>
+      // Une vue = une grille, écrite UNE SEULE FOIS : la ligne d'étiquettes et
+      // toutes les lignes de la liste la partagent par `--cols`, elles ne
+      // peuvent donc pas se désaligner. Les quatre anciennes colonnes Type,
+      // Ville, Téléphone et E-mail tiennent dans la cellule du nom.
+      const mt = state.vue === 'clients' ? 'Montant' : 'Budget';
+      const grille = surLeads
+        ? { cols: '46px minmax(0,1.4fr) minmax(0,1fr) 92px 150px 196px 42px',
+            tetes: ['Reçu', 'Demande', 'Origine', ['Budget', 'd'], 'RDV téléphonique', "Chargé d'affaires", ''] }
+        : surArchives
+          ? { cols: '40px minmax(0,1.6fr) 130px 130px 140px', tetes: ['', 'Nom', 'Type', 'Archivé le', ''] }
+          : surOrg
+            ? { cols: '40px minmax(0,1.6fr) 150px 164px 92px',
+                tetes: ['', 'Nom', 'Métier', ['Affaires apportées', 'c'], ''] }
+            : { cols: '40px minmax(0,1.6fr) 118px minmax(0,1fr) 196px 110px 92px',
+                tetes: ['', 'Nom', 'Canal', 'Affaire', "Chargé d'affaires", [mt, 'd'], ''] };
+
+      // Les coordonnées sous le nom : ce qui existe, séparé par des points
+      // médians. Un tiret pour quatre champs vides ne dirait rien de plus.
+      const coords = (parts) => parts.filter(Boolean).join(' <i>·</i> ')
+        || '<em>aucune coordonnée</em>';
+      const lienTel = (t) => (t ? `<a href="tel:${esc(t)}">${esc(t)}</a>` : null);
+      const lienMail = (m) => (m ? `<a href="mailto:${esc(m)}">${esc(m)}</a>` : null);
+      const fiche = (r) => `<div class="bb-txt"><b>${esc(r.nom)}</b>
+        <span title="${esc([r.detail, r.ville, r.tel, r.mail].filter(Boolean).join(' · '))}">${coords([
+          r.org || surArchives ? null : esc(r.detail || ''), esc(r.ville || ''), lienTel(r.tel), lienMail(r.mail),
+        ])}</span></div>`;
+      const acts = (dedans) => `<div class="bb-acts">${dedans}</div>`;
+      const vide = (quoi) => `<div class="bb-vide">${quoi}</div>`;
+
+      const corps = surLeads
+        ? lignes.map(r => `<div class="bb-ligne" role="button" tabindex="0" data-lead="${r.id}">
+            ${timbreBtp(r.recu)}
+            <div class="bb-txt"><b>${marqueMission(r.mission)}${esc(r.nom)}</b>
+              <span>${r.client ? esc(r.client) : '<em>client à rattacher</em>'}</span></div>
+            <span class="bb-eti ${r.origine ? '' : 'creux'}"${r.detailOrigine ? ` title="${esc(r.detailOrigine)}"` : ''}>${esc(r.origine || '—')}</span>
+            <span class="bb-mt ${r.chiffre.texte ? '' : 'vide'}">${esc(r.chiffre.texte || '—')}</span>
+            ${r.rdv
+              ? `<span class="bb-eti ${r.rdvPasse ? 'froid' : 'accent'}">${esc(r.rdv)}</span>`
+              : '<span class="bb-eti chaud">À planifier</span>'}
+            ${choixResponsable(r.id, r.ownerId, r.activity)}
+            ${r.mailto
+              ? `<a class="bb-rond" href="${esc(r.mailto)}" title="Préparer le message de transmission au chargé d'affaires">✉</a>`
+              : `<span class="bb-rond mort" title="${r.ownerId ? "Ce chargé d'affaires n'a pas d'adresse e-mail dans son profil" : 'Attribuez le lead pour pouvoir le transmettre'}">✉</span>`}
+          </div>`).join('') || vide('Aucun lead en attente. Tout est distribué.')
+        : lignes.map(r => `<div class="bb-ligne" role="button" tabindex="0" data-fiche="${r.id}">
+            <span class="bb-av${surArchives ? ' dort' : ''}">${esc(initialesBtp(r.nom))}</span>
+            ${fiche(r)}
+            ${surArchives
+              ? `<span class="bb-eti">${esc(r.detail || '—')}</span>
+                 <span class="bb-eti creux">${esc(fmtDate(r.archive))}</span>
+                 ${acts(`<button type="button" class="btn ghost sm" data-restaurer="${r.id}" data-org="${r.org ? 1 : ''}" title="Remettre cette fiche dans les listes actives">↩ Restaurer</button>${scope.canSupprimerFiche
+                    ? `<button type="button" class="bb-rond danger" data-suppr="${r.id}" data-org="${r.org ? 1 : ''}" title="Supprimer définitivement, avec ses affaires et son historique">🗑</button>` : ''}`)}`
+              : surOrg
+                ? `<span class="bb-eti accent">${esc(r.detail || '—')}</span>
+                   <span class="bb-nb ${r.apports ? 'plein' : ''}" title="${r.apports} affaire${r.apports > 1 ? 's' : ''} apportée${r.apports > 1 ? 's' : ''}">${r.apports}</span>
+                   ${acts(ligneOutils(r))}`
+                : `<span class="bb-eti ${r.canal && r.canal !== '—' ? '' : 'creux'}">${esc(r.canal)}</span>
+                   <div class="bb-cell bb-txt">${r.affaire ? `<b>${esc(r.affaire)}</b>` : '<span class="bb-eti creux">Aucune affaire</span>'}</div>
+                   ${choixResponsable(r.dealId, r.ownerId)}
+                   <span class="bb-mt ${r.chiffre?.texte ? '' : 'vide'}">${esc(r.chiffre?.texte || '—')}</span>
+                   ${acts(ligneOutils(r))}`}
+          </div>`).join('') || vide('Aucune fiche dans cette vue.');
+
+      // ⚠ MÊME BANDEAU QUE LE TABLEAU DE BORD, LES CHARGÉS D'AFFAIRES ET LES
+      // MISSIONS (08/12/2026 : « change le visuel et la présentation de cet
+      // écran […] inspire-toi des écrans tableau de bord, chargés d'affaires et
+      // missions »). Bandeau compact des chargés, les six vues posées DEDANS en
+      // tuiles chiffrées comme les onglets de métier des missions, puis la
+      // carte blanche qui le chevauche. Les données ne changent pas.
+      root.innerHTML = cadre('#/btp/base', "Base de données", `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_BASE_BTP}
+        <div class="bd ca bb${premierDessin ? ' bd-anim' : ''}">
+          <section class="bd-bandeau">
+            <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+            <div class="bd-entete">
+              <div>
+                <p class="bd-sur">BTP Expertise</p>
+                <h1>Base de données</h1>
+              </div>
+              <div class="bd-cmd">${selecteurVueBtp()}<span class="bd-date">${esc(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span>
+                ${surArchives ? '' : `<button type="button" class="ca-nouveau" id="${surLeads ? 'b-lead' : 'b-new'}">+ ${surLeads ? 'Nouveau lead' : surOrg ? (state.vue === 'courtiers' ? 'Courtier' : 'Partenaire') : 'Contact'}</button>`}</div>
+            </div>
+            <div class="bb-onglets">${vues().map(v => `<button type="button" class="bb-onglet${state.vue === v.key ? ' on' : ''}" data-vue="${v.key}"
+              aria-pressed="${state.vue === v.key}" style="--p:${v.puce}">
+              <span class="bb-onglet-nom"><i></i>${esc(v.label)}</span><b>${compte(v.key)}</b>
+            </button>`).join('')}</div>
+          </section>
+
+          <div class="bd-corps">
+            <div class="card bd-carte bb-carte">
+              <div class="bb-barre">
+                ${searchInput('b-q', state, 'Rechercher un nom, une ville, un email…')}
+                ${surOrg || surLeads ? '' : `<select id="b-canal"><option value="">Tous les canaux</option>${CHANNELS.map(c => `<option ${state.canal === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>`}
+                <span class="grow"></span>
+                <span class="bb-cpt">${lignes.length} ligne${lignes.length > 1 ? 's' : ''}</span>
+                <button class="btn ghost sm" id="b-export">Export CSV</button>
+              </div>
+              ${surArchives ? `<p class="bb-note">Les fiches mises de côté. <b>Rien n'a été supprimé</b>&nbsp;: affaires, tâches et historique sont intacts, et une fiche restaurée revient exactement là où elle était.${scope.canSupprimerFiche ? ' La suppression définitive, elle, n\'est possible que d\'ici et n\'appartient qu\'à la direction.' : ''}</p>` : ''}
+              ${surLeads ? `<p class="bb-note">Les demandes dont le premier entretien téléphonique n'a pas encore eu lieu&nbsp;: formulaire du site, apport d'un partenaire ou d'un courtier, ou saisie à la main. Choisissez un chargé d'affaires pour la confier&nbsp;; le lead quitte cette pile une fois l'entretien passé, et son contact devient client.</p>` : ''}
+              <div class="bb-liste" style="--cols:${grille.cols}">
+                <div class="bb-entetes" aria-hidden="true">${grille.tetes.map(c => Array.isArray(c) ? `<span class="a-${c[1]}">${c[0]}</span>` : `<span>${c}</span>`).join('')}</div>
+                ${corps}
+              </div>
+            </div>
+          </div>
         </div>`);
+      premierDessin = false;
 
       bindSearch(root, 'b-q', state, draw); restoreFocus(root, state);
       root.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { state.vue = b.dataset.vue; draw(); });
@@ -4243,11 +4441,20 @@ export const btpBasePage = {
         openDeal(tr.dataset.lead, draw);
       });
       root.querySelectorAll('[data-fiche]').forEach(tr => tr.onclick = (e) => {
-        if (e.target.closest('[data-modif], [data-archiver], [data-restaurer], [data-suppr]')) return;
+        // Un téléphone, un e-mail et le choix du chargé d'affaires vivent leur
+        // vie : ouvrir la fiche par-dessus les avalerait.
+        if (e.target.closest('a, select, [data-modif], [data-archiver], [data-restaurer], [data-suppr]')) return;
         // Dans les archives les deux natures cohabitent : c'est la ligne qui dit
         // laquelle, pas l'onglet.
         const org = surArchives ? !!db.byId('organisations', tr.dataset.fiche) : surOrg;
         org ? openOrg(tr.dataset.fiche, draw) : openContact(tr.dataset.fiche, draw);
+      });
+      // Une ligne n'est plus un `<tr class="click">` : elle annonce
+      // `role="button"`, donc elle doit répondre à Entrée et à Espace. Le test
+      // sur la cible laisse les liens et le sélecteur garder leurs touches.
+      root.querySelectorAll('.bb-ligne').forEach(l => l.onkeydown = (e) => {
+        if ((e.key !== 'Enter' && e.key !== ' ') || e.target !== l) return;
+        e.preventDefault(); l.click();
       });
       root.querySelectorAll('[data-modif]').forEach(b => b.onclick = () => (surOrg
         ? orgForm(db.byId('organisations', b.dataset.modif), draw)
@@ -4262,7 +4469,17 @@ export const btpBasePage = {
       // Une affaire neuve nait a la premiere etape du pipeline : elle atterrit
       // donc dans cette pile, exactement comme un lead venu du site.
       root.querySelector('#b-lead')?.addEventListener('click', () => dealForm(KEY, null, {}, draw));
-      root.querySelector('#b-export').onclick = () => csvDownload(`btp-${state.vue}.csv`, lignes.map(({ id, org, dealId, lead, activity, ownerId, mail, rdvPasse, ...reste }) => reste));
+      // ⚠ ON ÉCARTE `mailto`, PAS `mail` (08/12/2026). Le champ à ne pas
+      // exporter est le lien de transmission d'un lead ; il s'appelait `mail`,
+      // comme l'adresse d'un contact, et l'e-mail de TOUTES les fiches manquait
+      // donc au CSV depuis le début — sans que rien le signale. Les deux champs
+      // portent maintenant deux noms.
+      // ⚠ `chiffre` EST UN OBJET {texte, engagee} : exporté tel quel, le tableur
+      // recevait `{"texte":"900 €","engagee":false}`. On n'en sort que le
+      // montant, sous le nom que la vue donne à sa colonne.
+      root.querySelector('#b-export').onclick = () => csvDownload(`btp-${state.vue}.csv`,
+        lignes.map(({ id, org, dealId, lead, activity, ownerId, mailto, rdvPasse, chiffre, ...reste }) =>
+          (chiffre ? { ...reste, [mt.toLowerCase()]: chiffre.texte } : reste)));
     };
 
     draw();
