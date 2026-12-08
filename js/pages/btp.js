@@ -4477,9 +4477,28 @@ export const btpBasePage = {
       // ⚠ `chiffre` EST UN OBJET {texte, engagee} : exporté tel quel, le tableur
       // recevait `{"texte":"900 €","engagee":false}`. On n'en sort que le
       // montant, sous le nom que la vue donne à sa colonne.
+      // ⚠ LES DATES SORTENT EN jj/mm/aaaa, ET LE PASSAGE EST GÉNÉRIQUE
+      // (08/12/2026). La date de réception d'un lead partait telle quelle,
+      // « 2026-12-07T08:00:00.000Z » : illisible, et un tableur français n'y voit
+      // pas une date — donc ni tri ni filtre par mois. La date d'archivage avait
+      // le même défaut. On ne nomme pas les deux champs : le troisième ajouté
+      // repartirait en ISO sans que rien le signale, exactement comme `mailto`
+      // ci-dessus. Le motif est strict (année-mois-jour, puis fin de chaîne, un
+      // espace ou un T) et la date doit être valide, sinon la valeur passe
+      // intacte. Une date SEULE reçoit minuit local, sans quoi elle se lirait en
+      // UTC et reculerait d'un jour — c'est ce que fait déjà `fmtDate` (ui.js).
+      // Le jour expédié est celui que la ligne affiche, le fuseau est le même.
+      const dateCsv = (v) => {
+        if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}([T ]|$)/.test(v)) return v;
+        const d = new Date(v.length === 10 ? `${v}T00:00:00` : v);
+        return isNaN(d.getTime()) ? v
+          : d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+      };
       root.querySelector('#b-export').onclick = () => csvDownload(`btp-${state.vue}.csv`,
-        lignes.map(({ id, org, dealId, lead, activity, ownerId, mailto, rdvPasse, chiffre, ...reste }) =>
-          (chiffre ? { ...reste, [mt.toLowerCase()]: chiffre.texte } : reste)));
+        lignes.map(({ id, org, dealId, lead, activity, ownerId, mailto, rdvPasse, chiffre, ...reste }) => {
+          const l = chiffre ? { ...reste, [mt.toLowerCase()]: chiffre.texte } : reste;
+          return Object.fromEntries(Object.entries(l).map(([k, v]) => [k, dateCsv(v)]));
+        }));
     };
 
     draw();
