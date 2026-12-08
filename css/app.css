@@ -11681,3 +11681,21 @@ button.u-tab { border: 0; background: transparent; }
    Elle se pose AU-DESSUS du dessin -- un retour sous un plan long se cherche. */
 .fp-lot-barre { margin: 0 0 10px; flex-wrap: wrap; }
 .fp-lot-barre .mail-champ { flex: 1 1 150px; min-width: 0; }
+
+/* Le bloc d'un appartement ouvert, posé SOUS le plan de l'immeuble
+   (08/12/2026, Élodie : « quand on fait + appartement je veux que ça apparaisse
+   en dessous de l'immeuble »). Plusieurs peuvent être ouverts à la fois : le
+   liseré à gauche et le retrait disent où l'un finit et où l'autre commence,
+   sinon deux plans d'appartement à la suite se lisent comme un seul. */
+.fp-lot-bloc { margin: 14px 0 0; padding: 10px 0 10px 14px;
+  border-left: 3px solid var(--m-encre, var(--line-strong)); }
+.fp-lot-bloc .fp-plan-tete { margin-top: 0; }
+
+/* La partie D tant que le type de bien n'est pas choisi. Sans lui le schéma
+   retombait sur la MAISON : on repérait des désordres dans des combles et un
+   sous-sol que personne n'avait dits. */
+.fp-plan-verrou { display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  padding: 18px; border: 1px dashed var(--line-strong); border-radius: 10px;
+  background: var(--card-2); }
+.fp-plan-verrou b { font-size: 14px; }
+.fp-plan-verrou span { color: var(--muted); font-size: 13px; max-width: 60ch; }
