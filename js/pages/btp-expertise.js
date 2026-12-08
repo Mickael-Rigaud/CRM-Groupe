@@ -33,6 +33,39 @@ const NIVEAUX = niveauxExpertiseParCharge();
 // pas au passage.
 const courtNiveau = (n) => { const t = n.label.replace(/^Expertise /, ''); return t.charAt(0).toUpperCase() + t.slice(1); };
 
+// ⚠ UN DÉSORDRE = UN MOTIF DANS UN ESPACE (07/12/2026, demande d'Élodie sur
+// la fiche projet). Jusque-là cette fiche imprimait la rubrique E — date
+// d'apparition, sinistre, procédure, date butoir — une seule fois pour toute
+// la mission. Chaque désordre porte maintenant la sienne, et une seule ligne
+// de mission ne pouvait plus les dire toutes.
+//
+// ⚠ LES CHAMPS DE MISSION RESTENT IMPRIMÉS QUAND IL N'Y A PAS DE DÉTAIL : une
+// fiche enregistrée avant ce découpage n'a pas de `desordres_detail`, et la
+// rubrique E partirait vide. C'est le même rattrapage que partout ailleurs
+// dans ce dossier : on montre ce qui a été saisi, on ne l'efface pas.
+const tableauDesordres = (f) => {
+  const D = f.desordres_detail || [];
+  if (!D.length) return '';
+  const col = (x) => (x ? esc(x) : '<i>—</i>');
+  return `
+  <table class="s">
+    <thead><tr>
+      <th>Espace</th><th>Désordre</th><th>Gravité</th><th>Apparu en</th>
+      <th>À traiter avant</th><th>Sinistre</th><th>Procédure</th>
+    </tr></thead>
+    <tbody>${D.map(d => `<tr>
+      <td>${col(d.espace)}</td>
+      <td><b>${esc(d.desordre)}</b>${d.note ? `<br><i>${esc(d.note)}</i>` : ''}</td>
+      <td>${col(d.gravite)}</td>
+      <td>${col(d.apparition)}</td>
+      <td>${d.butoir ? esc(fmtDate(d.butoir)) : '<i>—</i>'}</td>
+      <td>${d.sinistre === 'Oui'
+        ? esc(['Oui', d.sinistre_aupres].filter(Boolean).join(' — ')) : col(d.sinistre)}</td>
+      <td>${col((d.procedure || []).join(', '))}</td>
+    </tr>`).join('')}</tbody>
+  </table>`;
+};
+
 // ------------------------------------------------------------------ L'impression
 // La fiche decouverte Expertise a ete RETIREE le 25/09/2026, remplacee par la
 // fiche projet (`btp-projet.js`). Ce fichier ne garde que la mise en page
@@ -71,15 +104,17 @@ ${enteteFiche({
 <h2>D. Motif de la demande</h2>
 <div class="cases">${cases(FICHE_EXPERTISE.motifs, f.motifs || [])}</div>
 ${f.description ? `<div class="desc">${esc(f.description)}</div>` : ''}
+${tableauDesordres(f)}
 
 <h2>E. Historique et urgence</h2>
 <table class="i">
-  ${ligne("Date d'apparition", f.apparition)}
   ${ligne('Évolution observée', f.evolution)}
-  ${ligne('Sinistre déclaré', f.sinistre)}
-  ${ligne('Procédure déjà engagée', f.procedure)}
-  ${ligne('Date butoir', f.butoir ? fmtDate(f.butoir) : '')}
   ${ligne('Risque sécurité immédiat', f.securite)}
+  ${(f.desordres_detail || []).length ? '' : `
+    ${ligne("Date d'apparition", f.apparition)}
+    ${ligne('Sinistre déclaré', f.sinistre)}
+    ${ligne('Procédure déjà engagée', Array.isArray(f.procedure) ? f.procedure.join(', ') : f.procedure)}
+    ${ligne('Date butoir', f.butoir ? fmtDate(f.butoir) : '')}`}
 </table>
 
 <div class="p2">

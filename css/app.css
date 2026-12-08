@@ -11555,3 +11555,45 @@ button.u-tab { border: 0; background: transparent; }
   stroke-width: 3.5; }
 .pl-z.ouvert .pl-nom { fill: var(--m-encre); font-weight: 800; }
 .pl-z.ouvert .pl-sub { fill: var(--m-encre); }
+
+/* La fiche d'UN désordre, dans le panneau de son espace (07/12/2026, Élodie :
+   « les parties E. et F. [...] appartiennent à un désordre en particulier »).
+   ⚠ UNE LIGNE PAR DÉSORDRE, DÉPLIABLE : c'est la maquette qu'elle a retenue
+   sur les deux proposées. L'autre ouvrait toutes les fiches à la fois —
+   lisible à deux désordres, interminable à cinq. La ligne fermée doit donc
+   dire ce qu'elle contient, d'où `.fp-dz-resume`. */
+.fp-dz-liste { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
+.fp-dz { border: 1px solid color-mix(in srgb, var(--m) 30%, var(--line));
+  border-radius: 11px; background: var(--card); overflow: hidden; }
+.fp-dz.est-ouvert { border-color: var(--m); }
+.fp-dz-tete { display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  width: 100%; padding: 10px 13px; border: 0; background: none; font: inherit;
+  color: var(--text); text-align: left; cursor: pointer; }
+.fp-dz-pt { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 999px; background: var(--m); }
+.fp-dz-nom { flex: 1 1 auto; min-width: 110px; font-size: 13.5px; font-weight: 700; }
+.fp-dz-resume { display: flex; flex-wrap: wrap; align-items: center; gap: 7px;
+  font-size: 11.5px; color: var(--muted); }
+.fp-dz-sep { font-style: normal; color: var(--line-strong); }
+.fp-dz-vide { font-style: italic; color: var(--muted-2); }
+.fp-dz-fleche { flex: 0 0 auto; font-size: 11px; color: var(--muted-2);
+  transition: transform .15s; }
+.fp-dz.est-ouvert .fp-dz-fleche { transform: rotate(90deg); }
+.fp-dz-grav, .fp-dz-urgent { padding: 1px 9px; border-radius: 999px; font-size: 10.5px;
+  font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.fp-dz-grav.g-leger { background: var(--green-soft); color: var(--green); }
+.fp-dz-grav.g-moyen { background: var(--amber-soft); color: var(--amber); }
+.fp-dz-grav.g-grave { background: var(--red-soft); color: var(--red); }
+.fp-dz-urgent { background: var(--red-soft); color: var(--red); }
+
+.fp-dz-corps { border-top: 1px solid var(--line); padding: 13px; }
+.fp-dz-rangee { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 18px;
+  margin-bottom: 13px; }
+.fp-dz-rangee:last-child { margin-bottom: 0; }
+.fp-dz-rangee > .mail-champ { flex: 1 1 170px; }
+.fp-dz-rangee > .mail-champ.est-large { flex: 1 1 100%; }
+.fp-dz-rangee.est-depot { display: block; }
+.fp-dz-bloc { flex: 1 1 210px; min-width: 0; }
+.fp-dz-bloc.est-large { flex: 1 1 100%; }
+.fp-dz-bloc .fa-chips { margin-bottom: 0; }
+.fp-dz-lbl { display: block; margin-bottom: 5px; font-size: 10.5px; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: var(--muted-2); }

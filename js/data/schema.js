@@ -671,6 +671,20 @@ export const FICHE_EXPERTISE = {
     'Offre d’achat', 'Compromis signé', 'Achat'],
 };
 
+// ⚠ LES DOCUMENTS QUI RESTENT À LA MISSION, et seulement eux (07/12/2026,
+// Élodie : « les parties E. et F. font parties des désordres et appartiennent
+// à un désordre en particulier »). Une photo, un devis, une facture, un PV de
+// réception, un rapport : tout cela prouve UN désordre, et se dépose
+// désormais sur sa fiche. Un plan, un contrat de marché, une attestation
+// d'assurance couvrent le bien ou le contrat ENTIER -- les rattacher à un
+// désordre obligerait à les déposer autant de fois qu'il y a de fissures.
+//
+// ⚠ `FICHE_EXPERTISE.documents` N'EST PAS TOUCHÉE : elle reste la liste du
+// manuel, imprimée sur la fiche et lue par les saisies déjà enregistrées. Un
+// document coché avant ce découpage reste donc affiché là où il l'était.
+export const DOCUMENTS_MISSION = ['Plans', 'Contrats / marchés',
+  "Attestations d'assurance", 'Autres'];
+
 // §36 G — la grille de qualification. Chaque critère désigne un niveau, il n'y a pas
 // d'addition : « Livrable : rapport structuré » dit à lui seul « expertise avec
 // rapport ». Les trois colonnes sont les trois niveaux d'expertise, dans l'ordre.

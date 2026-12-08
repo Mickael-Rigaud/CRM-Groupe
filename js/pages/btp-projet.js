@@ -26,7 +26,7 @@ import {
   tarifExpertise, TVA_TAUX, couleurMission, stagesDe,
   espacesDuBien, resumeEspaces, GRAVITES, nombreLu,
   MOIS, anneesApparition, litApparition,
-  motifsDeLEspace,
+  motifsDeLEspace, DOCUMENTS_MISSION,
 } from '../data/schema.js';
 import { champsHonoraires, resultatsHonoraires } from './btp-amo.js';
 import { planSvg, DESSINES } from '../data/btp-plan.js';
@@ -132,6 +132,11 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // manque au lieu de l'inventer à un endroit plausible.
     espaces: d.espaces || null,
     espaceOuvert: null,
+    // ⚠ LE NOM DU DÉSORDRE OUVERT, pas son rang : les motifs se cochent et se
+    // décochent, un indice désignerait le voisin au premier décochage. `null`
+    // veut dire « aucun déplié », et c'est un ÉTAT, pas une absence : sans
+    // cette distinction, refermer la première fiche la rouvrait aussitôt.
+    desordreOuvert: null,
     // ⚠ LES FICHIERS ATTENDENT L'ENREGISTREMENT, TOUJOURS, même sur une affaire
     // qui existe déjà. Les téléverser au dépôt donnerait deux comportements
     // selon qu'on crée ou qu'on modifie, et laisserait des fichiers rattachés à
@@ -427,6 +432,78 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     return v.espaces;
   };
 
+  // ------------------------------------------------ le detail d'UN desordre
+  // ⚠ UN DÉSORDRE = UN MOTIF DANS UN ESPACE, et ce n'est pas une décision
+  // prise ici : c'est DÉJÀ le compte du CRM. `compteEspaces().desordres`
+  // additionne les motifs cochés, l'en-tête du schéma dit « 3 désordres dans
+  // 2 espaces », et ce chiffre entre dans la grille tarifaire. L'historique,
+  // l'urgence et les pièces descendent donc à ce niveau (07/12/2026, Élodie :
+  // « les parties E. et F. [...] appartiennent à un désordre en particulier.
+  // Chaque désordre peut avoir un historique et une urgence différente »).
+  //
+  // ⚠ `e.desordres` RESTE UNE LISTE DE NOMS, le détail vit à côté dans
+  // `e.details`, indexé par le nom du motif. En faire des objets aurait cassé
+  // d'un seul coup `resumeEspaces`, `motifsDesEspaces` -- donc `problematique`,
+  // que lisent la recherche et les mails types --, le dessin du schéma, et
+  // toutes les fiches déjà enregistrées.
+  const detailVierge = (e) => ({
+    // ⚠ LA REPRISE, PAS DES CASES VIDES. Ce qui était saisi POUR TOUTE LA
+    // MISSION s'applique à chacun de ses désordres tant que personne ne les
+    // distingue. Repartir de zéro ferait croire que rien n'avait été
+    // renseigné, et le premier enregistrement le rendrait vrai.
+    gravite: e.gravite || '', note: e.note || '',
+    apparition: v.apparition || '', butoir: v.butoir || '',
+    sinistre: v.sinistre || '', sinistre_aupres: v.sinistre_aupres || '',
+    procedure: [...v.procedure],
+  });
+  const detail = (e, mo) => {
+    if (!e.details) e.details = {};
+    if (!e.details[mo]) e.details[mo] = detailVierge(e);
+    return e.details[mo];
+  };
+  // `null` = aucune fiche dépliée. Un motif décoché pendant qu'il était ouvert
+  // ne désigne plus rien : on ne le rouvre pas à la place d'un autre.
+  const desordreOuvert = (e) => ((e.desordres || []).includes(v.desordreOuvert) ? v.desordreOuvert : null);
+  const categorieDoc = (e, mo) => `${e.nom} · ${mo}`;
+  const jourFr = (iso) => (/^\d{4}-\d{2}-\d{2}$/.test(iso || '')
+    ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : (iso || ''));
+
+  // Tous les désordres de la fiche, à plat, avec leur espace. ⚠ Il MATÉRIALISE
+  // la reprise au passage (`detail`) : c'est voulu, c'est ce qui fait qu'une
+  // ancienne fiche rouverte garde sa date d'apparition sur chaque désordre.
+  const tousLesDesordres = () => (v.espaces || []).flatMap(e =>
+    (e.desordres || []).map(mo => ({ espace: e.nom, desordre: mo, ...detail(e, mo) })));
+
+  const rangApparition = (lbl) => {
+    const a = litApparition(lbl);
+    return a ? Number(a.annee) * 100 + (MOIS.indexOf(a.mois) + 1) : null;
+  };
+  // ⚠ LES CHAMPS DE MISSION NE SE SAISISSENT PLUS, ILS SE DÉDUISENT. Deux
+  // endroits où écrire la même date auraient fini par se contredire -- le piège
+  // est déjà écrit dans ce fichier pour le nombre de désordres. La mission
+  // retient donc la plus ANCIENNE apparition et la plus PROCHE échéance de ses
+  // désordres : c'est bien elle qui rend la mission urgente.
+  // ⚠ Le repli sur `v.xxx` garde la valeur d'une fiche enregistrée avant ce
+  // découpage et qu'aucun désordre ne porte -- une fiche sans aucun espace,
+  // par exemple.
+  const historiqueMission = () => {
+    const D = tousLesDesordres();
+    const ap = D.map(x => x.apparition).filter(Boolean)
+      .sort((a, b) => (rangApparition(a) ?? 1e9) - (rangApparition(b) ?? 1e9))[0];
+    const bu = D.map(x => x.butoir).filter(Boolean).sort()[0];
+    const si = D.some(x => x.sinistre === 'Oui') ? 'Oui'
+      : (D.some(x => x.sinistre === 'Non') ? 'Non' : '');
+    const au = D.find(x => x.sinistre === 'Oui' && x.sinistre_aupres)?.sinistre_aupres || '';
+    const pr = [...new Set(D.flatMap(x => x.procedure || []))];
+    return {
+      apparition: ap || v.apparition,
+      butoir: bu || v.butoir,
+      sinistre: si || v.sinistre || v.sinistre_libre,
+      sinistre_aupres: au || v.sinistre_aupres,
+      procedure: pr.length ? pr : (v.procedure.length ? v.procedure : v.procedure_libre),
+    };
+  };
+
   // Les désordres de l'affaire sont l'UNION de ceux des espaces, jamais une
   // seconde liste. ⚠ `fields.problematique` en découle, et il est lu par la
   // recherche et par les mails types : deux listes auraient fini par ne plus
@@ -473,15 +550,146 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         ${motifsDeLEspace(e.nom, e.desordres).map(m => `
           <button type="button" class="fa-chip ${e.desordres.includes(m) ? 'on' : ''}" data-val="${esc(m)}">${esc(m)}</button>`).join('')}
       </div>
-      <div class="fp-panneau-bas">
-        <div class="fa-chips" data-gravite="${i}">
-          <span class="fp-panneau-lbl">Gravité</span>
-          ${GRAVITES.map(g => `
-            <button type="button" class="fa-chip ${e.gravite === g ? 'on' : ''}" data-val="${esc(g)}">${esc(g)}</button>`).join('')}
+      ${/* ⚠ LA GRAVITÉ ET « CE QU'ON OBSERVE » ÉTAIENT ICI, COMMUNS À L'ESPACE.
+            Ils descendent dans la fiche de chaque désordre avec le reste : une
+            infiltration grave et une isolation tassée dans la même toiture ne
+            partagent ni leur gravité ni leur constat. `e.gravite` et `e.note`
+            ne sont PAS effacés pour autant -- ils nourrissent la reprise
+            (`detailVierge`) et `resumeEspaces`, qui les lit encore. */ ''}
+      ${e.desordres.length
+        ? `<div class="fp-dz-liste">${e.desordres.map(mo => carteDesordre(e, mo)).join('')}</div>`
+        : `<p class="mf-champ-aide">Cochez un désordre ci-dessus pour le détailler : sa gravité,
+            depuis quand, son urgence et ses pièces.</p>`}
+    </div>`;
+  };
+
+  // ------------------------------------- la fiche dépliable d'UN désordre
+  // ⚠ UNE LIGNE PAR DÉSORDRE, DÉPLIABLE, et c'est le choix d'Élodie entre les
+  // deux maquettes du 07/12/2026. L'autre montrait toutes les fiches ouvertes :
+  // lisible à deux désordres, interminable à cinq. La ligne fermée doit donc
+  // DIRE ce qu'elle contient, sinon il faut l'ouvrir pour le savoir -- et
+  // « trop de clics » est l'un des quatre griefs auxquels cet écran répond.
+  const resumeDesordre = (e, mo) => {
+    const d = detail(e, mo);
+    const cat = categorieDoc(e, mo);
+    const n = v.fichiers.filter(f => f.categorie === cat).length
+      + (existing ? docsOf('deals', existing.id).filter(x => x.category === cat).length : 0);
+    const bouts = [];
+    if (d.gravite) bouts.push(`<span class="fp-dz-grav g-${esc(d.gravite.toLowerCase())}">${esc(d.gravite)}</span>`);
+    if (d.apparition) bouts.push(`depuis ${esc(d.apparition)}`);
+    if (d.butoir) bouts.push(`<span class="fp-dz-urgent">avant le ${esc(jourFr(d.butoir))}</span>`);
+    if (d.sinistre === 'Oui') bouts.push('sinistre déclaré');
+    if (d.procedure.length) bouts.push(esc(d.procedure.join(', ').toLowerCase()));
+    if (d.note.trim()) bouts.push('constat noté');
+    if (n) bouts.push(`${n} pièce${n > 1 ? 's' : ''}`);
+    return bouts.length
+      ? bouts.join(' <i class="fp-dz-sep">·</i> ')
+      : '<i class="fp-dz-vide">à détailler</i>';
+  };
+
+  const carteDesordre = (e, mo) => {
+    const d = detail(e, mo);
+    const ouvert = desordreOuvert(e) === mo;
+    const ap = litApparition(d.apparition);
+    const cat = categorieDoc(e, mo);
+    // ⚠ L'INDICE DU FICHIER EN ATTENTE EST CELUI DE `v.fichiers`, pas celui de
+    // la zone : c'est lui que lit `[data-retirer]`, branché une seule fois pour
+    // tout l'écran. Un indice local retirerait le fichier d'un autre désordre.
+    const attente = v.fichiers.map((f, n) => ({ f, n })).filter(({ f }) => f.categorie === cat);
+    const dejaLa = existing ? docsOf('deals', existing.id).filter(x => x.category === cat) : [];
+    if (!ouvert) {
+      return `
+      <div class="fp-dz">
+        <button type="button" class="fp-dz-tete" data-desordre="${esc(mo)}" aria-expanded="false">
+          <span class="fp-dz-pt"></span>
+          <span class="fp-dz-nom">${esc(mo)}</span>
+          <span class="fp-dz-resume">${resumeDesordre(e, mo)}</span>
+          <span class="fp-dz-fleche">▸</span>
+        </button>
+      </div>`;
+    }
+    return `
+    <div class="fp-dz est-ouvert">
+      <button type="button" class="fp-dz-tete" data-desordre="${esc(mo)}" aria-expanded="true">
+        <span class="fp-dz-pt"></span>
+        <span class="fp-dz-nom">${esc(mo)}</span>
+        <span class="fp-dz-fleche">▸</span>
+      </button>
+      <div class="fp-dz-corps">
+        <div class="fp-dz-rangee">
+          <div class="fp-dz-bloc"><span class="fp-dz-lbl">Gravité</span>
+            <div class="fa-chips" data-dz-gravite="1">
+              ${GRAVITES.map(g => `
+                <button type="button" class="fa-chip ${d.gravite === g ? 'on' : ''}" data-val="${esc(g)}">${esc(g)}</button>`).join('')}
+            </div>
+          </div>
+          <label class="mail-champ"><span>Apparu en</span>
+            <div class="fp-duo">
+              <select id="fp-dz-mois">
+                <option value="">Mois</option>
+                ${MOIS.map(x => `<option ${ap?.mois === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}
+              </select>
+              <select id="fp-dz-annee">
+                <option value="">Année</option>
+                ${anneesApparition().map(a => `<option ${ap?.annee === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+              </select>
+            </div>
+            ${ap ? '' : repris(d.apparition)}</label>
+          <label class="mail-champ"><span>À traiter avant le</span>
+            <input type="date" id="fp-dz-butoir" value="${esc(d.butoir)}">
+            <em class="mf-champ-aide">Une date rend CE désordre urgent.</em></label>
         </div>
-        <label class="mail-champ plein"><span>Ce qu'on observe ici</span>
-          <input id="fp-note-espace" value="${esc(e.note || '')}"
-            placeholder="Fissure en escalier au-dessus de la fenêtre, 1,5 m"></label>
+
+        <div class="fp-dz-rangee">
+          <label class="mail-champ est-large"><span>Ce qu'on observe</span>
+            <input id="fp-dz-note" value="${esc(d.note)}"
+              placeholder="Fissure en escalier au-dessus de la fenêtre, 1,5 m"></label>
+        </div>
+
+        <div class="fp-dz-rangee">
+          <div class="fp-dz-bloc"><span class="fp-dz-lbl">Sinistre déclaré ?</span>
+            <div class="fa-chips" data-dz-sinistre="1">
+              ${['Oui', 'Non'].map(x => `
+                <button type="button" class="fa-chip ${d.sinistre === x ? 'on' : ''}" data-val="${esc(x)}">${esc(x)}</button>`).join('')}
+            </div>
+          </div>
+          ${d.sinistre === 'Oui' ? `
+            <label class="mail-champ"><span>À qui ?</span>
+              <select id="fp-dz-aupres">
+                <option value="">—</option>
+                ${FICHE_EXPERTISE.sinistre_aupres.map(a => `
+                  <option ${a === d.sinistre_aupres ? 'selected' : ''}>${esc(a)}</option>`).join('')}
+              </select></label>` : ''}
+        </div>
+
+        ${/* ⚠ LA PROCÉDURE A SA PROPRE RANGÉE. Dans la modale -- environ 570 px
+              de large -- les trois blocs se cassaient en deux lignes AU MILIEU
+              des pastilles : « Mise en demeure / Expertise » en haut,
+              « Procédure » en dessous, comme si c'était un autre champ. */ ''}
+        <div class="fp-dz-rangee">
+          <div class="fp-dz-bloc est-large"><span class="fp-dz-lbl">Procédure engagée ?</span>
+            <div class="fa-chips" data-dz-procedure="1">
+              ${FICHE_EXPERTISE.procedures.map(x => `
+                <button type="button" class="fa-chip ${d.procedure.includes(x) ? 'on' : ''}" data-val="${esc(x)}">${esc(x)}</button>`).join('')}
+            </div>
+          </div>
+        </div>
+
+        <div class="fp-dz-rangee est-depot">
+          <span class="fp-dz-lbl">Pièces de ce désordre</span>
+          <div class="fp-zone" data-dz-depot="${esc(cat)}">
+            <label class="fp-zone-tete">
+              <input type="file" multiple hidden data-dz-input>
+              <span class="fp-zone-nom">Photos, devis, facture, rapport…</span>
+              <span class="fp-zone-action">Déposer ou choisir…</span>
+            </label>
+            ${attente.length || dejaLa.length ? `
+              <div class="fp-depot-liste">
+                ${attente.map(({ f, n }) => ligneFichier(f, n)).join('')}
+                ${dejaLa.map(ligneDoc).join('')}
+              </div>` : ''}
+          </div>
+        </div>
       </div>
     </div>`;
   };
@@ -550,6 +758,15 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   // ⚠ « AUTRES DOCUMENTS » EST TOUJOURS LÀ : sans elle, rien ne se dépose tant
   // qu'aucune puce n'est cochée, et un fichier qui n'entre dans aucun type
   // n'aurait nulle part où aller.
+  // Les documents généraux, PLUS ceux qu'une saisie antérieure a cochés et que
+  // la liste ne propose plus. Sans ce rattrapage ils disparaîtraient de l'écran
+  // EN RESTANT dans la donnée : impossibles à décocher, et leur zone de dépôt
+  // resterait ouverte plus bas sans qu'on sache d'où elle vient.
+  const documentsMission = () => {
+    const sus = v.documents.filter(x => !DOCUMENTS_MISSION.includes(x));
+    return sus.length ? [...DOCUMENTS_MISSION, ...sus] : DOCUMENTS_MISSION;
+  };
+
   const ZONES = () => [
     ...FICHE_EXPERTISE.documents.filter(d => v.documents.includes(d)).map(nom => ({ nom, cle: nom })),
     { nom: 'Autres documents', cle: '' },
@@ -688,45 +905,6 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   const repris = (valeur) => (valeur
     ? `<em class="mf-champ-aide est-repris">Saisi auparavant : ${esc(valeur)}</em>` : '');
 
-  const blocHistorique = () => {
-    const ap = litApparition(v.apparition);
-    return `
-    <div class="mf-grille">
-      <label class="mail-champ"><span>Date d’apparition</span>
-        <div class="fp-duo">
-          <select id="fp-ap-mois">
-            <option value="">Mois</option>
-            ${MOIS.map(m => `<option ${ap?.mois === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-          </select>
-          <select id="fp-ap-annee">
-            <option value="">Année</option>
-            ${anneesApparition().map(a => `<option ${ap?.annee === a ? 'selected' : ''}>${esc(a)}</option>`).join('')}
-          </select>
-        </div>
-        ${ap ? '' : repris(v.apparition)}</label>
-
-      <label class="mail-champ"><span>Date butoir éventuelle</span>
-        <input type="date" id="fp-butoir" value="${esc(v.butoir)}">
-        <em class="mf-champ-aide">Une date butoir marque la mission urgente.</em></label>
-    </div>
-
-    <div class="mf-sous-titre">Sinistre déclaré ?</div>
-    <div class="fp-ligne">
-      ${chipsUn('sinistre', ['Oui', 'Non'])}
-      ${v.sinistre === 'Oui' ? `
-        <label class="mail-champ fp-aqui"><span>À qui ?</span>
-          <select id="fp-sinistre-aupres">
-            <option value="">—</option>
-            ${FICHE_EXPERTISE.sinistre_aupres.map(a => `
-              <option ${a === v.sinistre_aupres ? 'selected' : ''}>${esc(a)}</option>`).join('')}
-          </select></label>` : ''}
-    </div>
-    ${repris(v.sinistre_libre)}
-
-    <div class="mf-sous-titre">Procédure déjà engagée ?</div>
-    ${chips('procedure', FICHE_EXPERTISE.procedures)}
-    ${repris(v.procedure_libre)}`;
-  };
 
   // ------------------------------------------------- 2. le desordre et le tarif
   // ⚠ LE TARIF SE CALCULE, IL NE SE DEVINE PAS. `tarifExpertise` applique la
@@ -832,15 +1010,29 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       <label class="mail-champ plein"><span>Description libre du problème</span>
         <textarea id="fp-description" rows="3" placeholder="Ce que le client décrit, dans ses mots.">${esc(v.description)}</textarea></label>
     </div>
+    ${/* ⚠ LES DEUX SAISIES LIBRES D'AVANT LE 30/09/2026 N'ONT PLUS DE CHAMP
+          OÙ S'AFFICHER. « Sinistre » et « procédure » étaient du texte libre ;
+          ils vivaient sous les cases de la rubrique E, que la fiche de chaque
+          désordre a remplacée. Elles sont de la mission, pas d'un désordre en
+          particulier : elles restent donc ici, visibles. */ ''}
+    ${v.sinistre_libre || v.procedure_libre ? `
+      <div class="mf-sous-titre">Saisi avant le découpage par désordre</div>
+      ${v.sinistre_libre ? repris(`sinistre — ${v.sinistre_libre}`) : ''}
+      ${v.procedure_libre ? repris(`procédure — ${v.procedure_libre}`) : ''}` : ''}
 
-    <div class="mf-bloc-titre">E. Historique et urgence</div>
-    ${blocHistorique()}
-
-    <div class="mf-bloc-titre">F. Documents</div>
-    ${chips('documents', FICHE_EXPERTISE.documents)}
+    ${/* ⚠ « E. HISTORIQUE ET URGENCE » A DISPARU D'ICI, ET C'EST LA DEMANDE
+          (07/12/2026, Élodie). Date d'apparition, date butoir, sinistre et
+          procédure se saisissaient une fois pour toute la mission ; ils se
+          saisissent désormais sur la fiche de CHAQUE désordre, dans le panneau
+          de l'espace ci-dessus. Les champs de mission existent toujours, mais
+          ils se DÉDUISENT -- voir `historiqueMission`. */ ''}
+    <div class="mf-bloc-titre">E. Documents généraux de la mission</div>
+    <p class="mf-aide">Les photos, devis, factures et rapports se déposent sur le désordre
+      qu'ils prouvent. Ne restent ici que les pièces qui couvrent le bien ou le contrat entier.</p>
+    ${chips('documents', documentsMission())}
     ${blocDepot()}
 
-    <div class="mf-bloc-titre">G. Tarif de l'expertise</div>
+    <div class="mf-bloc-titre">F. Tarif de l'expertise</div>
     ${blocCriteres()}
     ${blocTarif()}
 
@@ -1093,18 +1285,25 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       // ⚠ OUVRIR UN ESPACE REDESSINE L'ÉCRAN, donc on relit d'abord la note en
       // cours de frappe : `poser` n'écrit qu'au `input`, mais le panneau
       // disparaît avec le redessin et la saisie partirait avec lui.
+      const espaceCourant = () => v.espaces[v.espaceOuvert] || null;
       const noteCourante = () => {
-        const ch = corps.querySelector('#fp-note-espace');
-        if (ch && v.espaces[v.espaceOuvert]) v.espaces[v.espaceOuvert].note = ch.value;
+        const e = espaceCourant(); if (!e) return;
+        const ch = corps.querySelector('#fp-dz-note');
+        const mo = desordreOuvert(e);
+        if (ch && mo) detail(e, mo).note = ch.value;
       };
       corps.querySelectorAll('[data-espace]').forEach(b => b.onclick = () => {
         noteCourante();
         const i = Number(b.dataset.espace);
         v.espaceOuvert = v.espaceOuvert === i ? null : i;
+        // ⚠ OUVRIR UN ESPACE DÉPLIE SON PREMIER DÉSORDRE. Laisser les fiches
+        // toutes fermées ajouterait un clic à chaque espace, et « trop de
+        // clics » est l'un des quatre griefs que cet écran doit corriger.
+        v.desordreOuvert = v.espaces[v.espaceOuvert]?.desordres?.[0] || null;
         dessine();
       });
       corps.querySelector('[data-fermer-espace]')?.addEventListener('click', () => {
-        noteCourante(); v.espaceOuvert = null; dessine();
+        noteCourante(); v.espaceOuvert = null; v.desordreOuvert = null; dessine();
       });
       const grille = corps.querySelector('[data-desordres]');
       if (grille) {
@@ -1112,21 +1311,75 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         grille.querySelectorAll('.fa-chip').forEach(b => b.onclick = () => {
           noteCourante();
           const m = b.dataset.val;
-          e.desordres = e.desordres.includes(m) ? e.desordres.filter(x => x !== m) : [...e.desordres, m];
+          const avait = e.desordres.includes(m);
+          e.desordres = avait ? e.desordres.filter(x => x !== m) : [...e.desordres, m];
+          // Cocher un motif, c'est vouloir le décrire : sa fiche s'ouvre. Le
+          // décocher referme la sienne sans en ouvrir une autre à sa place.
+          if (!avait) v.desordreOuvert = m;
+          else if (v.desordreOuvert === m) v.desordreOuvert = null;
           dessine();
         });
       }
-      const grav = corps.querySelector('[data-gravite]');
-      if (grav) {
-        const e = v.espaces[Number(grav.dataset.gravite)];
-        grav.querySelectorAll('.fa-chip').forEach(b => b.onclick = () => {
-          noteCourante();
-          e.gravite = e.gravite === b.dataset.val ? '' : b.dataset.val;
-          dessine();
+
+      // ------------------------------------ la fiche dépliée d'un désordre
+      corps.querySelectorAll('[data-desordre]').forEach(b => b.onclick = () => {
+        noteCourante();
+        const mo = b.dataset.desordre;
+        v.desordreOuvert = v.desordreOuvert === mo ? null : mo;
+        dessine();
+      });
+      const eOuv = espaceCourant();
+      const moOuv = eOuv ? desordreOuvert(eOuv) : null;
+      if (eOuv && moOuv) {
+        const d = detail(eOuv, moOuv);
+        const bascule = (sel, maj) => {
+          corps.querySelector(sel)?.querySelectorAll('.fa-chip').forEach(b => b.onclick = () => {
+            noteCourante(); maj(b.dataset.val); dessine();
+          });
+        };
+        bascule('[data-dz-gravite]', (x) => { d.gravite = d.gravite === x ? '' : x; });
+        bascule('[data-dz-sinistre]', (x) => { d.sinistre = d.sinistre === x ? '' : x; });
+        bascule('[data-dz-procedure]', (x) => {
+          d.procedure = d.procedure.includes(x) ? d.procedure.filter(y => y !== x) : [...d.procedure, x];
         });
+        // ⚠ LE LIBELLÉ SE FABRIQUE ICI (« Mars 2025 »), pas un format machine --
+        // voir `litApparition`. Un mois sans année ne désigne rien : on attend
+        // l'année avant d'écrire quoi que ce soit.
+        const majApparition = () => {
+          const mois = corps.querySelector('#fp-dz-mois')?.value || '';
+          const an = corps.querySelector('#fp-dz-annee')?.value || '';
+          d.apparition = an ? [mois, an].filter(Boolean).join(' ') : '';
+        };
+        corps.querySelector('#fp-dz-mois')?.addEventListener('change', majApparition);
+        corps.querySelector('#fp-dz-annee')?.addEventListener('change', majApparition);
+        const bu = corps.querySelector('#fp-dz-butoir');
+        if (bu) bu.onchange = () => { d.butoir = bu.value; };
+        const au = corps.querySelector('#fp-dz-aupres');
+        if (au) au.onchange = () => { d.sinistre_aupres = au.value; };
+        // ⚠ LA NOTE N'ENTRAÎNE PAS DE REDESSIN à la frappe : il détruirait le
+        // champ et le curseur partirait avec. `noteCourante` la relit avant
+        // chaque redessin provoqué par autre chose.
+        const note = corps.querySelector('#fp-dz-note');
+        if (note) note.oninput = () => { d.note = note.value; };
+        // Le dépôt propre au désordre. La catégorie du document porte l'espace
+        // ET le motif (« Toiture · Infiltration ») : c'est elle qui le ramène
+        // sur la bonne fiche en rouvrant l'affaire.
+        const zone = corps.querySelector('[data-dz-depot]');
+        if (zone) {
+          const cat = zone.dataset.dzDepot;
+          const input = zone.querySelector('[data-dz-input]');
+          if (input) input.onchange = () => { ajouteFichiers(input.files, cat); input.value = ''; };
+          // Sans `preventDefault` sur `dragover`, `drop` n'existe pas et le
+          // navigateur ouvre le fichier dans l'onglet : le formulaire est perdu.
+          ['dragenter', 'dragover'].forEach(ev => zone.addEventListener(ev, e2 => {
+            e2.preventDefault(); zone.classList.add('survol');
+          }));
+          ['dragleave', 'drop'].forEach(ev => zone.addEventListener(ev, e2 => {
+            e2.preventDefault(); zone.classList.remove('survol');
+          }));
+          zone.addEventListener('drop', e2 => ajouteFichiers(e2.dataTransfer?.files || [], cat));
+        }
       }
-      const note = corps.querySelector('#fp-note-espace');
-      if (note) note.oninput = () => { v.espaces[v.espaceOuvert].note = note.value; };
       corps.querySelector('#fp-ajout-espace')?.addEventListener('click', () => {
         noteCourante();
         // `ajoute: true` le protège du ménage : un espace créé à la main est
@@ -1134,8 +1387,8 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         v.espaces.push({ nom: `Espace ${v.espaces.length + 1}`, groupe: 'annexe',
           ajoute: true, desordres: [], gravite: '', note: '' });
         v.espaceOuvert = v.espaces.length - 1;
+        v.desordreOuvert = null;
         dessine();
-        corps.querySelector('#fp-note-espace')?.focus();
       });
       poser('#fp-description', 'description');
       // ⚠ LES CRITÈRES DU TARIF S'ÉCRIVENT À LA FRAPPE MAIS NE REDESSINENT QU'AU
@@ -1153,18 +1406,6 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       critere('#fp-tarif', 'tarif');
       const coche = corps.querySelector('#fp-analyse-doc');
       if (coche) coche.onchange = () => { v.analyse_doc = coche.checked; dessine(); };
-      // ⚠ LE LIBELLÉ SE FABRIQUE ICI à partir des deux listes : c'est lui qu'on
-      // enregistre (« Mars 2025 »), pas un format machine — voir `litApparition`.
-      const majApparition = () => {
-        const m = corps.querySelector('#fp-ap-mois')?.value || '';
-        const a = corps.querySelector('#fp-ap-annee')?.value || '';
-        // Un mois sans année ne désigne rien : on attend l'année.
-        v.apparition = a ? [m, a].filter(Boolean).join(' ') : '';
-      };
-      corps.querySelector('#fp-ap-mois')?.addEventListener('change', majApparition);
-      corps.querySelector('#fp-ap-annee')?.addEventListener('change', majApparition);
-      choisir('#fp-sinistre-aupres', 'sinistre_aupres');
-      choisir('#fp-butoir', 'butoir');
       lierDepot();
       return;
     }
@@ -1245,10 +1486,17 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     adresse: [v.adresse, v.code_postal, v.ville].filter(Boolean).join(', '),
     motifs: motifsDesEspaces(), description: v.description,
     espaces: v.espaces || [], espaces_resume: resumeEspaces(v.espaces || []),
-    apparition: v.apparition, evolution: v.evolution,
-    sinistre: v.sinistre || v.sinistre_libre, sinistre_aupres: v.sinistre_aupres,
-    procedure: v.procedure.length ? v.procedure : v.procedure_libre,
-    butoir: v.butoir, securite: v.securite,
+    // La liste à plat des désordres, avec leur espace et leur détail. ⚠ C'est
+    // ELLE que lit la fiche imprimée : `espaces` garde la forme du schéma,
+    // celle-ci se lit en tableau sans connaître les espaces.
+    desordres_detail: tousLesDesordres(),
+    // ⚠ CES CINQ CHAMPS NE SE SAISISSENT PLUS, ILS SE DÉDUISENT des désordres
+    // (07/12/2026) : plus ancienne apparition, plus proche échéance, union des
+    // procédures. Ils RESTENT écrits parce que la fiche imprimée, la recherche
+    // et les mails types les lisent — ce qui change, c'est qu'il n'y a plus
+    // qu'un seul endroit où les écrire.
+    ...historiqueMission(),
+    evolution: v.evolution, securite: v.securite,
     documents: v.documents, controles: v.controles,
     cotesBrutes: { ...v.cotes },
     cotes: QUALIF_EXPERTISE.map(c => ({ label: c.label, valeurs: c.valeurs, cote: v.cotes[c.key] ?? null })),
