@@ -290,15 +290,22 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   const ECRANS = () => (v.mission === 'amo'
     ? ['mission', 'amo-fond', 'amo-cote', 'identification']
     : ['mission', 'desordre', 'identification']);
-  const TITRES = {
+  const TITRES = () => ({
     mission: 'Mission',
-    desordre: 'Le désordre & tarif',
+    // ⚠ L'ÉTAPE CHANGE DE NOM AVEC LA PRESTATION : annoncer « le désordre » sur
+    // un pré-achat promet une rubrique qui ne s'affiche plus.
+    //
+    // ⚠ ELLE SUIT LA PRESTATION, PAS L'AFFICHAGE DU SCHÉMA : un pré-achat dont
+    // le repérage a été rouvert aurait annoncé « Le désordre & tarif » au-dessus
+    // d'une rubrique intitulée « La demande du client » — deux noms pour le
+    // même écran.
+    desordre: sansSchema() ? 'Le bien & tarif' : 'Le désordre & tarif',
     'amo-fond': 'Travaux et besoin',
     'amo-cote': 'Complexité et honoraires',
     identification: 'Identification',
-  };
+  });
   const nomEcran = () => ECRANS()[v.pas - 1] || 'mission';
-  const PAS = () => ECRANS().map((n, i) => [TITRES[n], i + 1]);
+  const PAS = () => ECRANS().map((n, i) => [TITRES()[n], i + 1]);
 
   // ⚠ LA PRESTATION SE RELIT, ELLE NE SE RECOPIE PAS. Le même couple
   // libellé/tarif est affiché à deux endroits qui ne défilent pas ensemble — le
@@ -1019,6 +1026,38 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       ${blocNiveau(l.id, espaces)}
     </div>`;
 
+  // ------------------------------------------- le schema sert-il ici ?
+  // 08/12/2026, Élodie : « est-ce que dans l'expertise pré-achat et
+  // l'assistance à réception des travaux, il faut garder la partie D ? ».
+  // Non, et la grille tarifaire le disait déjà : le NOMBRE DE DÉSORDRES n'entre
+  // dans le prix que de l'expertise désordres ; le pré-achat se tarife sur le
+  // type de bien, la réception sur le montant des travaux. Surtout, cette fiche
+  // est une qualification TÉLÉPHONIQUE : un acheteur en pré-achat n'a rien vu,
+  // et les réserves d'une réception se relèvent pendant la visite. Ni l'un ni
+  // l'autre n'a quoi que ce soit à pointer sur un plan.
+  //
+  // ⚠ MAIS ON NE CACHE JAMAIS UNE SAISIE. Le schéma reparaît dès qu'une fiche
+  // en porte déjà — un désordre, une note, un espace ajouté à la main, ou les
+  // motifs d'une fiche d'avant le schéma —, et la prestation peut changer après
+  // coup. Sans cette clause, basculer une fiche de « désordres » à « pré-achat »
+  // aurait fait disparaître de l'écran des désordres qui restent enregistrés.
+  const aDuReperage = () => (v.motifs || []).length > 0
+    || (v.espaces || []).some(e => e.desordres?.length || e.note?.trim() || e.ajoute || e.repris);
+  const sansSchema = () => ['exp_preachat', 'exp_reception'].includes(cleNiveau(v.niveau));
+  const schemaUtile = () => (sansSchema() ? (v.reperageOuvert || aDuReperage()) : true);
+
+  // Les intitulés de la rubrique D, par prestation. Le pré-achat et la
+  // réception ne demandent pas OÙ, ils demandent CE QUE le client appelle pour.
+  const RUBRIQUE_D = {
+    exp_preachat: { titre: 'D. La demande du client', champ: 'Description libre de la demande',
+                    invite: 'Ce que le client attend de la visite, dans ses mots.' },
+    exp_reception: { titre: 'D. La demande du client', champ: 'Description libre de la demande',
+                     invite: 'Ce que le client attend de la visite, dans ses mots.' },
+  };
+  const rubriqueD = () => RUBRIQUE_D[cleNiveau(v.niveau)]
+    || { titre: 'D. Où sont les désordres ?', champ: 'Description libre du problème',
+         invite: 'Ce que le client décrit, dans ses mots.' };
+
   const blocPlan = () => {
     // ⚠ SANS TYPE DE BIEN, LA PARTIE D NE SE REMPLIT PAS (08/12/2026, Élodie :
     // « si l'on n'a pas sélectionné de type de bien dans mission, on ne peut pas
@@ -1328,21 +1367,29 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       départ habituel de l'expert jusqu'à l'adresse de la mission.</p>`;
   };
 
-  const ecranDesordreTarif = () => `
+  const ecranDesordreTarif = () => {
+    const D = rubriqueD();
+    const schema = schemaUtile();
+    return `
     <div class="fp-carte">
-    <div class="mf-bloc-titre">D. Où sont les désordres ?</div>
-    ${blocPlan()}
+    <div class="mf-bloc-titre">${esc(D.titre)}</div>
+    ${schema ? blocPlan() : ''}
     ${/* ⚠ LA DESCRIPTION EST DANS D, ELLE SE VERROUILLE AVEC D (08/12/2026 :
           « si l'on n'a pas sélectionné de type de bien dans mission, on ne peut
           pas remplir la partie D »). Ce qui a déjà été saisi reste À L'ÉCRAN,
           grisé : le vider aurait effacé le texte d'une fiche enregistrée dont
           le type de bien n'a jamais été renseigné. */ ''}
     <div class="mf-grille">
-      <label class="mail-champ plein"><span>Description libre du problème</span>
+      <label class="mail-champ plein"><span>${esc(D.champ)}</span>
         <textarea id="fp-description" rows="3" ${v.type_bien ? '' : 'disabled'}
-          placeholder="${v.type_bien ? 'Ce que le client décrit, dans ses mots.'
+          placeholder="${v.type_bien ? esc(D.invite)
             : 'Choisissez d’abord le type de bien à l’étape Mission.'}">${esc(v.description)}</textarea></label>
     </div>
+    ${schema ? '' : `
+      <p class="fp-t-aide">
+        <button type="button" class="btn ghost" id="fp-ouvrir-reperage">+ Ajouter un repérage dans le bien</button>
+        Utile seulement si le client pointe déjà une pièce : le schéma n'entre pas
+        dans le tarif de cette prestation.</p>`}
     ${/* ⚠ LES DEUX SAISIES LIBRES D'AVANT LE 30/09/2026 N'ONT PLUS DE CHAMP
           OÙ S'AFFICHER. « Sinistre » et « procédure » étaient du texte libre ;
           ils vivaient sous les cases de la rubrique E, que la fiche de chaque
@@ -1375,6 +1422,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     ${blocCriteres()}
     ${blocTarif()}
     </div>`;
+  };
 
   // --------------------------------------------------- 2 bis. le fond, cote AMO
   const ecran3Amo = () => `
@@ -1613,6 +1661,10 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       poser('#fp-cl-ville', 'cl_ville'); choisir('#fp-canal', 'canal');
       return;
     }
+
+    corps.querySelector('#fp-ouvrir-reperage')?.addEventListener('click', () => {
+      v.reperageOuvert = true; dessine();
+    });
 
     if (ecran === 'mission') {
       corps.querySelectorAll('[data-metier]').forEach(b => b.onclick = () => {
