@@ -14,7 +14,7 @@ import { openDeal, moveStage } from './deal.js';
 import { contactForm, openContact } from './contacts.js';
 import { orgForm, openOrg } from './organisations.js';
 import { activityRowHtml, bindActivityRows, nextActivity } from './activity.js';
-import { coquilleEspace, poserEspace, kpiEspace, archiverFiche, supprimerDefinitivement, estActive } from './espace.js';
+import { coquilleEspace, poserEspace, kpiEspace, archiverFiche, supprimerDefinitivement, estActive, DATE_DU_JOUR } from './espace.js';
 import { vivierPage } from './vivier.js';
 import { estSimulation, feuDe, feuDossier, estNouvelle, chiffresDe, depuis } from './courtage-simulateur.js';
 import { nouveauProspectCourtage } from './courtage-nouveau.js';
@@ -145,6 +145,13 @@ export const courtageHomePage = {
         <header class="ct-hero">
           <span class="ct-soleil" aria-hidden="true"></span>
           <img class="ct-baie" src="assets/courtage/baie.svg" alt="" aria-hidden="true">
+          <!-- ⚠ LA DATE EST REPRISE ICI PARCE QUE L'EN-TÊTE DISPARAÎT (08/12/2026,
+               Mickael : « je voudrais que ce bandeau monte jusqu'en haut »). La
+               coquille pose normalement titre + date au-dessus du corps ; sur cet
+               écran seul, le CSS masque cet en-tête pour que le ciel aille d'un
+               bord à l'autre. Sans cette pastille, la date s'en irait avec lui —
+               une perte que personne n'a demandée. -->
+          <div class="datepill ct-hero-date"><span>Aujourd&rsquo;hui</span>${DATE_DU_JOUR()}</div>
           <div class="ct-hero-txt">
             <span class="ct-sourcil"><i></i>Agence de courtage indépendante</span>
             <h1>${prenom ? `Bonjour ${esc(prenom)}, ` : ''}<span>${esc(phrase)}</span></h1>

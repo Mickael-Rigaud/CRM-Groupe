@@ -156,8 +156,8 @@ input, select, textarea { font: inherit; }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .content { flex: 1; }
 .topbar { background: var(--card); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); padding: 10px 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.topbar .datepill, .esp-head .datepill { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 5px 12px 5px 5px; display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 12.5px; }
-.topbar .datepill span, .esp-head .datepill span { background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: .06em; }
+.topbar .datepill, .esp-head .datepill, .ct-hero-date { background: var(--card); border: 1px solid var(--line); border-radius: 9px; padding: 5px 12px 5px 5px; display: flex; align-items: center; gap: 9px; font-weight: 600; font-size: 12.5px; }
+.topbar .datepill span, .esp-head .datepill span, .ct-hero-date span { background: var(--accent); color: var(--on-accent); font-size: 10px; font-weight: 700; padding: 4px 8px; border-radius: 6px; text-transform: uppercase; letter-spacing: .06em; }
 .content { padding: 24px 28px 60px; display: flex; flex-direction: column; gap: 18px; }
 .topbar.bare .datepill { display: none; }
 .topbar[hidden] { display: none; }
@@ -409,7 +409,7 @@ form.form, .form { display: flex; flex-wrap: wrap; gap: 14px 16px; }
   .u-tab { padding: 13px 11px 10px; }
   .u-me .nm { display: none; }
   .topbar { padding: 7px 12px; }
-  .topbar .datepill, .esp-head .datepill { display: none; }   /* la date mange une ligne entière sur un téléphone — sélecteur aussi précis que celui qu'il annule */
+  .topbar .datepill, .esp-head .datepill, .ct-hero-date { display: none; }   /* la date mange une ligne entière sur un téléphone — sélecteur aussi précis que celui qu'il annule */
   .content { padding-left: 16px; padding-right: 16px; }
   .grid.c4, .grid.c3, .grid.c2 { grid-template-columns: minmax(0, 1fr); }
   .field.half { flex-basis: 100%; }
@@ -10111,10 +10111,28 @@ td .pl-toque { color: #4f46e5; }
 .esp-app[data-espace="courtage"] .tb-tache.t3 { background: radial-gradient(circle, #FFE1B8, transparent 68%); }
 
 /* ---- le ciel de l'accueil : celui du haut du site ---- */
+
+/* ⚠ LE BANDEAU MONTE JUSQU'EN HAUT (08/12/2026, Mickael : « je voudrais que ce
+   bandeau monte jusqu'en haut »). L'en-tête blanc de la coquille — titre +
+   pastille de date — s'efface sur CET écran seulement, repéré par `:has(.ct-accueil)`,
+   qui n'existe que là (vérifié : la classe n'est posée que par l'accueil du
+   courtage). Les espaces RGD et BTP partagent la même coquille et ne bougent pas.
+
+   ⚠ ET LA DATE N'EST PAS PERDUE : elle est reposée dans le bandeau par
+   `courtage.js` (`.ct-hero-date`). Masquer l'en-tête sans la reprendre aurait
+   retiré au passage une information que personne n'avait demandé d'enlever.
+
+   Le ciel va d'un bord à l'autre par des marges négatives égales au padding
+   latéral du corps — 28px, et 16px sous 980px où `.esp-body` se resserre. Les
+   autres blocs de l'écran gardent leurs marges : rien d'autre ne bouge. */
+.esp-main:has(> .esp-body > .ct-accueil) > .esp-head { display: none; }
+.esp-body:has(> .ct-accueil) { padding-top: 0; }
 .esp-app[data-espace="courtage"] .ct-hero { position: relative; overflow: hidden; align-items: flex-start;
-  padding: 26px 28px 132px; border-radius: 26px; border: 1px solid rgba(255,255,255,.9);
+  margin: 0 -28px; padding: 26px 28px 132px; border-radius: 0; border: 0;
   background: linear-gradient(180deg, #BEE4F6 0%, #DDF0FA 30%, #FBF8F0 68%, #FFE9D2 100%);
   box-shadow: var(--ct-ombre); }
+/* La pastille de date, en haut à droite du ciel, là où l'en-tête la posait. */
+.ct-hero-date { position: absolute; top: 22px; right: 28px; z-index: 2; }
 .ct-soleil { position: absolute; top: -70px; right: 12%; width: 210px; height: 210px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #FFF6D8 0 34%, rgba(255,214,140,.75) 46%, rgba(255,190,110,0) 70%); }
 .ct-baie { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 118px; object-fit: cover; object-position: center bottom; pointer-events: none; }
@@ -10162,7 +10180,13 @@ td .pl-toque { color: #4f46e5; }
 .esp-app[data-espace="courtage"] td a { color: var(--lrc-azur-encre); }
 
 @media screen and (max-width: 820px) {
-  .esp-app[data-espace="courtage"] .ct-hero { padding: 20px 16px 104px; border-radius: 22px; }
+  /* Le corps se resserre à 16px sous cette largeur (`.esp-head, .esp-body`) :
+     la marge négative du ciel suit, sinon il cesserait d'aller bord à bord.
+     La pastille de date, elle, disparaît ici comme celle de l'en-tête et celle
+     de la barre du haut — même règle, plus haut dans ce fichier : « la date
+     mange une ligne entière sur un téléphone ». Le haut du ciel garde donc sa
+     hauteur d'origine, il n'a plus rien à loger. */
+  .esp-app[data-espace="courtage"] .ct-hero { margin: 0 -16px; padding: 20px 16px 104px; border-radius: 0; }
   .esp-app[data-espace="courtage"] .ct-hero h1 { font-size: 27px; }
   .ct-baie { height: 92px; }
   .ct-soleil { width: 150px; height: 150px; top: -50px; right: 6%; }

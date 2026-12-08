@@ -10,7 +10,11 @@ import { db } from '../data/db.js';
 import { esc, confirm, toast } from '../ui.js';
 import { scope } from '../data/scope.js';
 
-const DATE_DU_JOUR = () => new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+// ⚠ EXPORTÉE DEPUIS LE 08/12/2026 : l'accueil du courtage masque l'en-tête de la
+// coquille pour que son bandeau monte en haut, et reprend la pastille de date
+// dans le bandeau. Il la lit ici plutôt que de recopier le format — deux
+// écritures du même jour auraient fini par ne plus dire la même chose.
+export const DATE_DU_JOUR = () => new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 // La barre du CRM n'ayant que deux niveaux, c'est cette coquille qui porte la
 // navigation interne de la structure : `onglets` = [{ hash, label }], `actif` = le hash ouvert.
