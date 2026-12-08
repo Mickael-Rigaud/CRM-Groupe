@@ -10133,6 +10133,23 @@ td .pl-toque { color: #4f46e5; }
   box-shadow: var(--ct-ombre); }
 /* La pastille de date, en haut à droite du ciel, là où l'en-tête la posait. */
 .ct-hero-date { position: absolute; top: 22px; right: 28px; z-index: 2; }
+
+/* ⚠ AU-DELÀ DE ~1560px, LES TUILES REMONTENT SOUS LA DATE ET LA TOUCHENT
+   (08/12/2026, Mickael : « espace les encadrés de la date et les blocs des
+   dossiers »). Le ciel est un flex : tant qu'il est étroit, les tuiles passent
+   sous le texte et l'écart vaut 96px ; à partir d'une certaine largeur elles
+   tiennent sur la même ligne, remontent à droite, et leur haut passe 3px
+   AU-DESSUS du bas de la pastille — mesuré, 1550px laisse 96px, 1600px donne −3.
+   D'où le seuil, posé juste sous la bascule.
+
+   ⚠ ET LA MARGE EST SUR LES TUILES, PAS SUR LE HAUT DU CIEL. Augmenter le
+   `padding-top` du bandeau aurait marché aussi, mais aurait descendu du même
+   coup « Agence de courtage indépendante » et le titre, que personne n'a
+   demandé de bouger. Ici le texte ne bouge pas d'un pixel : vérifié, le
+   sourcil reste à 26px du haut dans les deux cas. */
+@media screen and (min-width: 1560px) {
+  .esp-app[data-espace="courtage"] .ct-hero .ct-tuiles { margin-top: 56px; }
+}
 .ct-soleil { position: absolute; top: -70px; right: 12%; width: 210px; height: 210px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(circle, #FFF6D8 0 34%, rgba(255,214,140,.75) 46%, rgba(255,190,110,0) 70%); }
 .ct-baie { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 118px; object-fit: cover; object-position: center bottom; pointer-events: none; }
