@@ -573,7 +573,7 @@ const teinteMission = (m) => { const c = couleurMission(m); return `--m:${c.coul
 // aussi avoir la possibilite de glisser avec la souris le projet d'une etape a
 // une autre ».
 const kanbanHtml = (colonnes) => `<div class="esp-kanban">${colonnes.map(({ st, cartes, somme }) => `
-  <div class="esp-col" data-cible="${esc(st.key)}">
+  <div class="esp-col${cartes.length ? ' plein' : ''}" data-cible="${esc(st.key)}">
     <div class="esp-col-head"><b>${esc(st.label)}</b><span>${cartes.length}</span></div>
     <div class="esp-col-sum">${somme ? eur(somme) : '—'}</div>
     <div class="esp-col-body">${cartes.map(carteAffaire).join('') || '<div class="esp-col-vide">—</div>'}</div>
@@ -1448,58 +1448,33 @@ function carteObjectifs(e) {
              ${e.decalage ? '<button type="button" class="lien" data-oq="0">aujourd\'hui</button>' : ''}
            </span>`}
       <span class="grow"></span>
+      ${r ? `<span class="mi-obj-aide" tabindex="0" title="${esc(`Le repère de période est à ${pourcent(part)} % : un objectif au-dessus est en avance. Les leads, les qualifiés et les RDV suivent la même cohorte — les affaires arrivées ${libellePlage(e, r)} —, sans quoi les taux de passage ne voudraient rien dire. Le CA, lui, est celui signé sur la période, quelle que soit la date d'arrivée du dossier.${dates ? " Sur des dates choisies à la main, l'objectif est ramené au prorata de la durée." : ''}`)}">?</span>` : ''}
       ${regle ? '<button class="btn ghost sm" id="obj-regler">Régler</button>' : ''}
     </div>
     ${!r ? `<div class="empty">Choisissez une date de début et une date de fin${
         e.debut && e.fin ? ' — la fin ne peut pas précéder le début.' : '.'}</div>`
     : rien ? `<div class="empty">Aucun objectif n'est encore réglé pour BTP Expertise.${
         regle ? ' Le bouton « Régler » ci-dessus les saisit.' : ' La direction les saisit.'}</div>`
-    : `<table class="obj-table"><tbody>${lignes.map(l => {
+    /* ⚠ DES ANNEAUX, PLUS UN TABLEAU (08/12/2026, Élodie : écran Missions
+          « dans l'esprit du tableau de bord », proposition D retenue). Chaque
+          jalon garde ses chiffres — réalisé sur visé, part de l'objectif — et
+          sa couleur d'avance ou de retard sur la période ; le taux de passage
+          et son visé suivent dessous, comme dans l'ancienne colonne.
+          ⚠ LA LÉGENDE PASSE DANS L'INFOBULLE du « ? » de l'en-tête : le texte
+          n'a pas changé, il ne prend plus cinq lignes sous les anneaux. */
+    : `<div class="mi-anneaux">${lignes.map(l => {
       const p = l.part;
       const atteint = p != null && p >= 1;
       const avance = p != null && p >= part;
-      return `<tr>
-        <th>${esc(l.label)}</th>
-        <td class="obj-barre">
-          <div class="obj-piste" title="${p == null ? 'Aucun objectif' : pourcent(p) + ' % de l’objectif'}">
-            <i style="width:${Math.min(100, pourcent(p))}%" class="${atteint ? 'ok' : avance ? '' : 'retard'}"></i>
-            <b style="left:${pourcent(part)}%" title="${pourcent(part)} % de la période écoulée"></b>
-          </div>
-        </td>
-        <td class="obj-chiffres">${l.vise > 0
-          ? `<b>${valeurJalon(l, l.realise)}</b> / ${valeurJalon(l, l.vise)}`
-          : `<b>${valeurJalon(l, l.realise)}</b> <span class="muted">sans objectif</span>`}</td>
-        <!-- ⚠ UN SEUL POURCENTAGE PAR LIGNE (25/09/2026, demandé par Mickael :
-             « le fait d'avoir deux pourcentages ça porte à confusion »).
-             Les lignes « Qualifiés » et « RDV terrain » en portaient deux, qui ne
-             répondent pas à la même question : la part de l'OBJECTIF atteinte, et
-             le taux de passage depuis la ligne du dessus. Côte à côte, on ne sait
-             plus lequel on lit. C'est le taux de passage qui reste, parce que la
-             part de l'objectif se lit déjà sur la barre juste à gauche — et que
-             l'infobulle de la barre la donne au chiffre.
-             ⚠ La cellule reste, VIDE : c'est un tableau, la retirer décalerait la
-             colonne des taux sur les lignes qui n'en ont pas. -->
-        <!-- ⚠ UNE SEULE COLONNE DE POURCENTAGES, ET C'EST LA SUITE DE LA MÊME
-             DEMANDE (25/09/2026, « aligne-les avec ceux du dessus »). Il y avait
-             deux cellules : la part de l'objectif, puis le taux de passage plus à
-             droite. En n'en gardant qu'un par ligne, les chiffres restants se
-             retrouvaient dans deux colonnes différentes selon la ligne — une
-             colonne en escalier, qu'on ne lit pas d'un regard.
-             ⚠ La couleur reste sur l'élément qui la mérite : le taux porte la
-             sienne (écart au visé) dans son propre span, la part de l'objectif
-             porte celle de la cellule (avance ou retard sur la période). Les
-             coller toutes deux sur la cellule donnerait une ligne verte parce que
-             l'objectif est tenu, avec dedans un taux rouge. -->
-        <td class="obj-part ${l.taux ? '' : (atteint ? 'ok' : avance ? '' : 'retard')}">${
-          l.taux ? tauxHtml(l.taux)
-            : `<span class="obj-pct">${p == null ? '—' : pourcent(p) + ' %'}</span>`}</td>
-      </tr>`;
-    }).join('')}</tbody></table>
-    <p class="muted small obj-legende"><i></i><span>Le repère marque ${pourcent(part)} % de la période écoulée : à droite,
-      l'objectif est en avance. Les leads, les qualifiés et les RDV suivent <b>la même cohorte</b> — les affaires
-      arrivées <b>${esc(libellePlage(e, r))}</b> —, sans quoi les taux de passage ne voudraient rien dire.
-      Le CA, lui, est celui <b>signé</b> sur la période, quelle que soit la date d'arrivée du dossier.${
-        dates ? " Sur des dates choisies à la main, l'objectif est ramené au prorata de la durée." : ''}</span></p>`}
+      const C = 2 * Math.PI * 32;
+      const ton = p == null ? 'vide' : atteint ? 'ok' : avance ? '' : 'retard';
+      return `<div class="mi-anneau ${ton}" title="${p == null ? 'Aucun objectif' : pourcent(p) + ' % de l’objectif'} · ${pourcent(part)} % de la période écoulée">
+        <svg viewBox="0 0 76 76" aria-hidden="true"><circle cx="38" cy="38" r="32"/><circle cx="38" cy="38" r="32"
+          stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - Math.min(1, p || 0))).toFixed(1)}"/></svg>
+        <div><b>${valeurJalon(l, l.realise)}</b><span>${esc(l.label)}${l.vise > 0 ? `<br>sur ${valeurJalon(l, l.vise)}` : '<br>sans objectif'}</span>
+          ${l.taux ? tauxHtml(l.taux) : `<em class="obj-pct">${p == null ? '—' : pourcent(p) + ' %'}</em>`}</div>
+      </div>`;
+    }).join('')}</div>`}
   </div>`;
 }
 
@@ -1623,7 +1598,7 @@ const pageMissions = () => ({
       // ne veut pas repasser au mois chaque fois qu'on ouvre l'autre métier.
       // L'onglet : l'adresse d'abord, le dernier ouvert ensuite. Y arriver par
       // `#/btp/amo` pose donc AUSSI l'onglet pour la prochaine fois.
-      metier: metierDuHash() || lireMetier(),
+      metier: metierDuHash() || lireMetier(), ref: { expertise: 0, amo: 0 },
       ...lireObjectifsPeriode() };
     garderMetier(state.metier);
     // L'entrée animée ne joue qu'au premier dessin (même règle qu'au tableau de
@@ -1743,9 +1718,12 @@ const pageMissions = () => ({
               ⚠ `btp-kpi-seule` reste dans app.css sans plus servir : cette
               feuille ne se modifie pas, elle s'allonge. */ ''}
 
-        ${carteObjectifs(state)}
-
-        <div class="card">
+        ${/* ⚠ OBJECTIFS ET MISSIONS CÔTE À CÔTE (08/12/2026, proposition D),
+              comme « Charge des chargés » et « Répartition du CA » au tableau de
+              bord. Un chargé d'affaires ne voit pas les objectifs : la liste
+              prend alors toute la largeur (`.mi-duo.seul`). */ ''}
+        ${(() => { const obj = carteObjectifs(state); return `<div class="mi-duo${obj ? '' : ' seul'}">${obj}`; })()}
+        <div class="card mi-missions">
           <div class="card-head"><h2>Les missions</h2>
             ${searchInput('m-q', state, 'Rechercher une mission, un client…')}
             <span class="muted small">${liste.length} ligne${liste.length > 1 ? 's' : ''}</span>
@@ -1759,37 +1737,66 @@ const pageMissions = () => ({
               ? `<button type="button" class="btn ghost sm" id="m-corbeille" title="Les affaires jetées : rien n'est détruit, elles se reprennent d'ici">🗑 Corbeille <span class="cnt">${corbeilleBtpEnAttente().length}</span></button>`
               : ''}
           </div>
-          <div class="table-wrap"><table>
-            <thead><tr><th>Mission</th><th>Client</th><th>Étape</th><th>Niveau</th><th class="num">Points</th><th>Chargé d'affaires</th><th class="num">Montant HT</th><th></th></tr></thead>
-            <tbody>${liste.map(d => {
-              const n = niveauDe(d);
-              return `<tr class="click" data-deal="${d.id}">
-                <td>${marqueMission(missionDe(d))}<b>${esc(d.title)}</b></td>
-                <td>${esc(dealParty(d))}</td>
-                <td>${esc(act().stages.find(s => s.key === d.stage)?.label || d.stage)}</td>
-                <td>${n ? esc(n.label) : '<span class="muted">à renseigner</span>'}</td>
-                <td class="num">${n ? n.points : '—'}</td>
-                <td>${marqueResponsable(d.owner_id)}</td>
-                <td class="num">${d.amount ? eur(d.amount) : '—'}</td>
-                <td class="num">${d.fields?.decouverte
-                  ? `<button type="button" class="btn ghost sm" data-fiche="${d.id}" title="Imprimer la fiche de mission">Fiche</button>`
-                  : ''}</td>
-              </tr>`;
-            }).join('') || `<tr><td colspan="8"><div class="empty">Aucune mission ${esc(MISSIONS[mission].titre)} en cours.</div></td></tr>`}</tbody>
-          </table></div>
+          ${/* ⚠ UNE LISTE À PASTILLES, PLUS UN TABLEAU (08/12/2026, proposition D
+                retenue par Élodie) : même lecture que « Charge des chargés » au
+                tableau de bord. Rien n'a disparu des huit colonnes — mission,
+                client et chargé sur la ligne de gauche, l'étape en étiquette, le
+                montant en gros avec le niveau et les points dessous (« niveau à
+                renseigner » en orange quand il manque), la fiche imprimable au bout. */ ''}
+          <div class="mi-liste">${liste.map(d => {
+            const n = niveauDe(d);
+            const resp = d.owner_id && db.byId('profiles', d.owner_id);
+            const ini = resp ? (resp.full_name || '?').split(/\s+/).map(x => x[0] || '').join('').slice(0, 2).toUpperCase() : '!';
+            return `<div class="mi-ligne click" role="button" tabindex="0" data-deal="${d.id}">
+              <span class="mi-av${resp ? '' : ' libre'}" title="${resp ? esc(resp.full_name) : 'À attribuer'}">${esc(ini)}</span>
+              <span class="mi-ligne-txt"><b>${esc(d.title)}</b><small>${esc(dealParty(d))} · ${marqueResponsable(d.owner_id)}</small></span>
+              <span class="mi-etape">${esc(act().stages.find(s => s.key === d.stage)?.label || d.stage)}</span>
+              <span class="mi-mt">${d.amount ? eur(d.amount) : '—'}${n
+                ? `<small>${esc(n.label)} · ${n.points} pts</small>`
+                : '<small class="manque">niveau à renseigner</small>'}</span>
+              ${d.fields?.decouverte
+                ? `<button type="button" class="btn ghost sm" data-fiche="${d.id}" title="Imprimer la fiche de mission">Fiche</button>`
+                : '<span></span>'}
+            </div>`;
+          }).join('') || `<div class="empty">Aucune mission ${esc(MISSIONS[mission].titre)} en cours.</div>`}</div>
         </div>
 
-        ${mission === 'amo' ? [
-          `<div class="btp-duo btp-duo-cat">${catalogueAmo()}${phasesAmo()}</div>`,
-          matriceAmo(state.scores),
-          scoreComplexite(state.scores, state.travaux, state.taux),
-          frontiereAmo(),
-        ].join('') : [
-          positionnementExpertise(),
-          `<div class="btp-duo btp-duo-cat">${offreExpertise()}${typologieExpertise()}</div>`,
-          qualificationExpertise(state.cotesExp),
-          `<div class="btp-duo">${graviteExpertise()}${specialistesExpertise()}</div>`,
-        ].join('')}
+        </div>
+
+        ${/* ⚠ LE RÉFÉRENTIEL EN SOMMAIRE (08/12/2026, Élodie : « je n'aime pas
+              comment tu présentes les référentiels du métier », puis « le
+              sommaire » devant tuiles et onglets). Une carte : la liste des fiches
+              à gauche, UNE fiche à droite — la première par défaut, la dernière
+              ouverte ensuite (`state.ref`, par métier). Les cinq ou six fiches
+              empilées faisaient les trois quarts de la hauteur de la page.
+              ⚠ SEULE LA FICHE OUVERTE EST DESSINÉE : les liaisons plus bas
+              (cotation, calculateur d'honoraires) sont toutes conditionnelles,
+              elles ne trouvent rien quand leur fiche est fermée. */ ''}
+        ${(() => {
+          const fiches = mission === 'amo' ? [
+            ['Catalogue AMO', () => catalogueAmo()],
+            ['Phases d’accompagnement', () => phasesAmo()],
+            // ⚠ MATRICE ET SCORE RESTENT ENSEMBLE : le score se calcule sur les
+            // cases cochées de la matrice (« cotez les critères ci-dessus »).
+            // Séparés en deux fiches, on cocherait sans voir le résultat.
+            ['Matrice et score de complexité', () => `<div class="mi-ref-pile">${matriceAmo(state.scores)}${scoreComplexite(state.scores, state.travaux, state.taux)}</div>`],
+            ['Frontière AMO / maîtrise d’œuvre', () => frontiereAmo()],
+          ] : [
+            ['Positionnement du pôle Expertise', () => positionnementExpertise()],
+            ['Offre commerciale', () => offreExpertise()],
+            ['Typologie des missions', () => typologieExpertise()],
+            ['Qualification interne du niveau', () => qualificationExpertise(state.cotesExp)],
+            ['Gravité et urgence', () => graviteExpertise()],
+            ['Quand passer la main', () => specialistesExpertise()],
+          ];
+          const k = Math.min(fiches.length - 1, Math.max(0, Number(state.ref[mission]) || 0));
+          return `<section class="mi-ref">
+            <header class="mi-ref-h"><h2>Référentiel ${esc(MISSIONS[mission].titre)}</h2><span>${fiches.length} fiches</span></header>
+            <nav class="mi-ref-nav" aria-label="Fiches du référentiel">${fiches.map(([t], i) =>
+              `<button type="button" data-ref="${i}" class="${i === k ? 'on' : ''}" aria-pressed="${i === k}"><em>${String(i + 1).padStart(2, '0')}</em><span>${esc(t)}</span></button>`).join('')}</nav>
+            <div class="mi-ref-zone">${fiches[k][1]()}</div>
+          </section>`;
+        })()}
         </div></div>`);
       premierDessin = false;
 
@@ -1809,6 +1816,13 @@ const pageMissions = () => ({
       root.querySelector('#m-corbeille')?.addEventListener('click', () => ouvrirCorbeilleBtp(draw));
       lierAffaires(root, draw);
       lierGlisser(root, draw);
+      root.querySelectorAll('.mi-ligne[data-deal]').forEach(el => el.onkeydown = (e) => {
+        if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
+      });
+      root.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => {
+        state.ref[state.metier] = Number(b.dataset.ref);
+        draw();
+      });
       root.querySelectorAll('[data-op]').forEach(b => b.onclick = () => {
         state.periode = b.dataset.op;
         state.decalage = 0;                       // changer d'échelle remet sur la période courante
@@ -3453,8 +3467,90 @@ const STYLE_MISSIONS_BTP = `<style>
 .mi .btp-metier.on { box-shadow: inset 0 -4px 0 var(--mc), 0 14px 30px -18px rgba(0,0,0,.45); }
 .mi .btp-metier.on .btp-metier-nom { color: #262C42; }
 .mi .bd-corps > .card, .mi .bd-corps > .btp-duo > .card { border-top: 5px solid var(--vif); }
-.mi .bd-corps > .card > h2, .mi .bd-corps > .card h2:first-child, .mi .bd-corps > .btp-duo > .card h2 { color: var(--vif-encre); }
 .mi { --bd-ombre: 0 22px 44px -28px color-mix(in srgb, var(--vif) 55%, transparent); }
+/* ⚠ PROPOSITION D (08/12/2026) : le corps de la page dans l'esprit du tableau
+   de bord — titres en bleu nuit précédés d'une pastille de la couleur du métier,
+   colonnes du pipeline qui s'allument quand elles portent une mission,
+   objectifs en anneaux et missions en liste côte à côte, référentiel en sommaire. */
+.mi .bd-corps h2 { color: #262C42; display: flex; align-items: center; gap: 10px; }
+.mi .bd-corps > .card > .card-head h2::before, .mi-duo > .card > .card-head h2::before, .mi-ref-h h2::before {
+  content: ''; flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--vif); }
+.mi .esp-kanban { gap: 12px; }
+.mi .esp-col { background: #F4F6F9; border: 0; padding: 12px; }
+.mi .esp-col-head b { font-size: 13px; color: #262C42; }
+.mi .esp-col-head span { min-width: 26px; height: 26px; padding: 0 6px; box-sizing: border-box; border-radius: 99px; display: inline-grid; place-items: center;
+  font-weight: 800; font-size: 13px; background: #fff; color: #9AA3B2; }
+.mi .esp-col.plein { background: color-mix(in srgb, var(--vif) 9%, #fff); }
+.mi .esp-col.plein .esp-col-head span { background: var(--vif); color: #fff; }
+.mi .esp-col.plein .esp-col-sum { font-weight: 700; color: var(--vif-encre); }
+.mi .esp-col-vide { opacity: .35; }
+.mi .esp-card-deal { border-radius: 12px; box-shadow: 0 8px 20px -14px rgba(38,44,66,.5); transition: transform .2s; }
+.mi .esp-card-deal:hover { transform: translateY(-2px); }
+.mi-duo { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(0, 1.55fr); gap: 18px; align-items: start; }
+.mi-duo.seul { grid-template-columns: 1fr; }
+.mi-duo > .card { margin: 0; border-radius: 20px; border: 0; border-top: 5px solid var(--vif); box-shadow: var(--bd-ombre); }
+.mi-obj-aide { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 800; cursor: help;
+  background: color-mix(in srgb, var(--vif) 14%, #fff); color: var(--vif-encre); }
+.mi-anneaux { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 10px; padding: 4px 2px 6px; }
+.mi-anneau { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.mi-anneau svg { width: 72px; height: 72px; flex: none; transform: rotate(-90deg); }
+.mi-anneau circle { fill: none; stroke-width: 9; }
+.mi-anneau circle:first-child { stroke: #EEF1F5; }
+.mi-anneau circle + circle { stroke: var(--vif); stroke-linecap: round; }
+.mi-anneau.ok circle + circle { stroke: var(--green); } .mi-anneau.retard circle + circle { stroke: var(--amber); }
+.mi-anneau.vide circle + circle { stroke: transparent; }
+.mi-anneau b { display: block; font-family: var(--font-display); font-size: 21px; line-height: 1.1; color: #262C42; }
+.mi-anneau span { display: block; font-size: 12.5px; color: var(--muted); line-height: 1.3; }
+.mi-anneau .obj-pct { font-style: normal; font-size: 12px; font-weight: 700; color: var(--vif-encre); }
+.mi-anneau.ok .obj-pct { color: var(--green); } .mi-anneau.retard .obj-pct { color: var(--amber); }
+.mi-anneau .obj-conv { display: block; font-size: 12px; } .mi-anneau .obj-conv .obj-pct { font-size: 12px; }
+.mi-anneau .obj-conv em { font-style: normal; margin-left: 4px; }
+.mi-liste { display: flex; flex-direction: column; }
+.mi-ligne { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto auto auto; gap: 12px; align-items: center; padding: 12px 8px; border-radius: 14px;
+  cursor: pointer; transition: background .2s; }
+.mi-ligne + .mi-ligne { border-top: 1px solid #EEF1F5; }
+.mi-ligne:hover, .mi-ligne:focus-visible { background: color-mix(in srgb, var(--vif) 8%, #fff); outline: none; }
+.mi-av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; color: #fff; background: #262C42; }
+.mi-av.libre { background: var(--amber); }
+.mi-ligne-txt b { display: block; font-size: 14.5px; line-height: 1.3; color: #262C42; }
+.mi-ligne-txt small { font-size: 12.5px; color: var(--muted); }
+.mi-etape { font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 99px; white-space: nowrap;
+  background: color-mix(in srgb, var(--vif) 14%, #fff); color: var(--vif-encre); }
+.mi-mt { font-family: var(--font-display); font-size: 17px; color: #262C42; text-align: right; white-space: nowrap; }
+.mi-mt small { display: block; font-family: var(--font-body, inherit); font-size: 11.5px; color: var(--muted); }
+.mi-mt small.manque { color: var(--amber); font-weight: 600; }
+.mi-ref { display: grid; grid-template-columns: 240px minmax(0, 1fr); background: #fff; border-radius: 20px; border-top: 5px solid var(--vif);
+  box-shadow: var(--bd-ombre); overflow: hidden; }
+.mi-ref-h { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; padding: 18px 22px 6px; }
+.mi-ref-h h2 { margin: 0; font-size: 19px; }
+.mi-ref-h span { color: var(--muted); font-size: 13px; }
+.mi-ref-nav { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 16px; border-right: 1px solid #EEF1F5; }
+.mi-ref-nav button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px;
+  font-weight: 600; font-size: 14px; line-height: 1.3; color: #262C42; transition: background .2s, color .2s; }
+.mi-ref-nav button:hover, .mi-ref-nav button:focus-visible { background: color-mix(in srgb, var(--vif) 9%, #fff); }
+.mi-ref-nav button.on { background: var(--vif); color: #fff; }
+.mi-ref-nav em { font-style: normal; font-weight: 800; font-size: 12px; color: var(--vif-encre); opacity: .75; }
+.mi-ref-nav button.on em { color: #fff; opacity: .85; }
+.mi-ref-zone { min-width: 0; animation: bd-monte .4s cubic-bezier(.2,.8,.2,1) both; }
+.mi-ref-zone > .card { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.mi-ref-pile > .card { margin: 0; border: 0; border-radius: 0; box-shadow: none; }
+.mi-ref-pile > .card + .card { border-top: 1px solid #EEF1F5; }
+.mi-ref-zone > .card > .card-head h2 { font-size: 20px; }
+.bd-anim.mi .mi-duo, .bd-anim.mi .mi-ref { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .25s both; }
+.bd-anim.mi .mi-anneau circle + circle { animation: mi-trace 1.4s .5s both; }
+@keyframes mi-trace { from { stroke-dashoffset: 201.1; } }
+@media screen and (max-width: 980px) { .mi-duo { grid-template-columns: 1fr; } }
+@media screen and (max-width: 760px) {
+  .mi-ref { grid-template-columns: 1fr; }
+  .mi-ref-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid #EEF1F5; padding: 8px 10px; }
+  .mi-ref-nav button { white-space: nowrap; padding: 9px 12px; }
+  .mi-ligne { grid-template-columns: 36px minmax(0, 1fr); gap: 4px 12px; }
+  .mi-av { width: 36px; height: 36px; grid-row: span 2; }
+  .mi-mt { grid-column: 2; text-align: left; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 16px; }
+  .mi-mt small { display: inline; }
+  .mi-anneaux { gap: 14px 8px; } .mi-anneau { gap: 8px; } .mi-anneau svg { width: 60px; height: 60px; }
+  .mi-etape, .mi-ligne > .btn, .mi-ligne > span:last-child:empty { display: none; }
+}
 .bd-anim.mi .btp-metier { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) both; }
 .bd-anim.mi .btp-metier + .btp-metier { animation-delay: .07s; }
 .bd-anim.mi .bd-corps > .card, .bd-anim.mi .bd-corps > .btp-duo { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .15s both; }
