@@ -1910,17 +1910,55 @@ const fichesReseau = () => db.t(TABLE_CHARGES).slice()
 // utilisateur du CRM déjà connu, avec ses coordonnées pré-remplies. Seule la présence
 // d'un id distingue une modification d'une création — s'en remettre à la seule
 // existence de l'objet ferait passer une création pour une mise à jour.
-const STATUTS_CHARGE = ['Indépendant', 'Salarié', 'En cours de recrutement', 'Autre'];
+// ⚠ DEUX STATUTS SEULEMENT (08/12/2026, Élodie : « enlève salarié, en cours de
+// recrutement mais garde autre au cas où »). Une fiche ancienne qui porterait un
+// autre statut le garde et le montre : le retirer de la liste ne doit pas
+// l'effacer en silence à la prochaine modification.
+const STATUTS_CHARGE = ['Indépendant', 'Autre'];
 
+// Les jours qui restent avant l'échéance de l'assurance (négatif : expirée).
+const joursAvant = (date) => {
+  if (!date) return null;
+  const j = new Date(`${String(date).slice(0, 10)}T00:00:00`);
+  const auj = new Date(); auj.setHours(0, 0, 0, 0);
+  return Math.round((j - auj) / 86400000);
+};
+const ALERTE_ASSURANCE = 30;
+function etatAssurance(date) {
+  const n = joursAvant(date);
+  if (n == null) return { cls: 'muet', txt: "Sans date d'échéance, aucune alerte ne pourra prévenir de son expiration." };
+  if (n < 0) return { cls: 'rouge', txt: `Assurance expirée depuis ${-n} jour${-n > 1 ? 's' : ''} : à renouveler avant de lui confier une mission.`, court: 'Assurance expirée' };
+  if (n <= ALERTE_ASSURANCE) return { cls: 'att', txt: `Assurance à renouveler : elle expire dans ${n} jour${n > 1 ? 's' : ''}.`, court: `Assurance : expire dans ${n} j` };
+  return { cls: 'ok', txt: `Assurance valide encore ${n} jours. Une alerte apparaîtra ${ALERTE_ASSURANCE} jours avant l'échéance.` };
+}
+
+// La fiche d'un chargé d'affaires (08/12/2026, proposition A choisie sur le
+// canevas : « profil vivant »). À gauche, une carte d'identité qui se remplit
+// pendant la saisie ; à droite, le formulaire d'un seul tenant en cinq sections.
+//
+// ⚠ L'EXPERTISE N'A PAS DE PLAFOND À ELLE : elle se compte DANS les points,
+// alors que l'AMO a les points ET un plafond d'affaires actives. L'ancien écran
+// ne montrait que le plafond AMO, et Élodie a cru l'expertise oubliée (« on ne
+// retrouve que l'AMO »). La section Capacité le dit maintenant en deux cartes.
+//
+// ⚠ `existante` peut arriver SANS id : c'est le cas quand on crée la fiche d'un
+// utilisateur du CRM déjà connu, avec ses coordonnées pré-remplies. Seule la
+// présence d'un id distingue une modification d'une création.
 function ficheCharge(existante, apres) {
   const edition = !!existante?.id;
   const users = scope.users();
   const v = {
-    pas: 1,
     nom: existante?.nom || '',
     statut: existante?.statut || STATUTS_CHARGE[0],
     email: existante?.email || '',
     telephone: existante?.telephone || '',
+    adresse: existante?.adresse || '',
+    code_postal: existante?.code_postal || '',
+    ville: existante?.ville || '',
+    secteur: Array.isArray(existante?.secteur) ? existante.secteur.slice() : [],
+    siret: existante?.siret || '',
+    assurance: existante?.assurance || '',
+    assurance_echeance: existante?.assurance_echeance ? String(existante.assurance_echeance).slice(0, 10) : '',
     profile_id: existante?.profile_id || '',
     points_max: existante?.points_max ?? CAPACITE_BTP.points,
     amo_max: existante?.amo_max ?? CAPACITE_BTP.amoActives,
@@ -1928,153 +1966,248 @@ function ficheCharge(existante, apres) {
     actif: existante?.actif !== false,
     notes: existante?.notes || '',
   };
+  const statuts = STATUTS_CHARGE.includes(v.statut) ? STATUTS_CHARGE : [...STATUTS_CHARGE, v.statut];
+  const cExp = couleurMission('expertise'), cAmo = couleurMission('amo');
+  const expertises = NIVEAUX_BTP.filter(n => n.mission === 'expertise').sort((a, b) => a.points - b.points);
+  const amos = NIVEAUX_BTP.filter(n => n.mission === 'amo').sort((a, b) => a.points - b.points);
+  const NOMS_EXP = { exp_reception: ['réception', 'réceptions'], exp_preachat: ['pré-achat', 'pré-achats'], exp_desordres: ['expertise désordres', 'expertises désordres'] };
 
-  const m = openModal(edition ? esc(existante.nom) : "Nouveau chargé d'affaires",
-    '<div id="ca-corps"></div>', { wide: true });
-  const corps = m.querySelector('#ca-corps');
-  m.querySelector('.modal-head')?.setAttribute('style', `${teinteMission('expertise')};border-bottom:3px solid var(--m)`);
+  const m = openModal(edition ? existante.nom : "Nouveau chargé d'affaires", `${STYLE_FICHE_CA}
+    <div class="cf-grille">
+      <aside class="cf-apercu">
+        <i class="cf-halo cf-halo-1" aria-hidden="true"></i><i class="cf-halo cf-halo-2" aria-hidden="true"></i>
+        <div class="cf-apercu-corps" id="cf-apercu"></div>
+      </aside>
+      <div class="cf-form">
+        <div class="cf-tete"><h2>${edition ? 'Fiche chargé d’affaires' : 'Nouveau chargé d’affaires'}</h2>
+          <button type="button" class="cf-fermer" data-close aria-label="Fermer">✕</button></div>
 
-  const enTete = () => `
-    <div class="mf-pas" style="${teinteMission('expertise')}">
-      ${[['La personne', 1], ['Sa capacité', 2]].map(([lbl, n]) => `
-        <div class="mf-pas-item ${v.pas === n ? 'on' : ''} ${v.pas > n ? 'fait' : ''}" data-pas="${n}">
-          <span class="mf-pas-num">${v.pas > n ? '✓' : n}</span>${esc(lbl)}
-        </div>`).join('<i class="mf-pas-lien"></i>')}
-    </div>`;
+        <h3 class="cf-sec"><b>1</b>Identité</h3>
+        <div class="cf-ligne">
+          <div><span class="cf-lbl">Statut</span>
+            <div class="cf-seg">${statuts.map(st => `<button type="button" class="${st === v.statut ? 'on' : ''}" data-statut="${esc(st)}">${esc(st)}</button>`).join('')}</div></div>
+          <label class="cf-champ cf-large"><span class="cf-lbl">Nom et prénom *</span>
+            <input id="c-nom" data-v="nom" value="${esc(v.nom)}" placeholder="Camille Ferrand" autocomplete="off"></label>
+        </div>
+        <div class="cf-g2">
+          <label class="cf-champ"><span class="cf-lbl">E-mail</span><input data-v="email" type="email" value="${esc(v.email)}" placeholder="camille@exemple.fr"></label>
+          <label class="cf-champ"><span class="cf-lbl">Téléphone</span><input data-v="telephone" type="tel" value="${esc(v.telephone)}" placeholder="06 12 34 56 78"></label>
+        </div>
 
-  const ecranPersonne = () => `
-    <div class="mf-bloc-titre">Statut</div>
-    <div class="mf-seg mf-seg-large">
-      ${STATUTS_CHARGE.map(st => `<button type="button" class="${st === v.statut ? 'on' : ''}" data-statut="${esc(st)}">${esc(st)}</button>`).join('')}
-    </div>
+        <h3 class="cf-sec"><b>2</b>Adresse et secteur</h3>
+        <div class="cf-g3">
+          <label class="cf-champ"><span class="cf-lbl">Adresse</span><input data-v="adresse" value="${esc(v.adresse)}" placeholder="14 avenue de Grasse"></label>
+          <label class="cf-champ"><span class="cf-lbl">Code postal</span><input data-v="code_postal" value="${esc(v.code_postal)}" inputmode="numeric" placeholder="06600"></label>
+          <label class="cf-champ"><span class="cf-lbl">Ville</span><input data-v="ville" value="${esc(v.ville)}" placeholder="Antibes"></label>
+        </div>
+        <div class="cf-champ" style="margin-top:12px"><span class="cf-lbl">Secteur d'intervention</span>
+          <div class="cf-tags" id="cf-tags"></div>
+          <span class="cf-aide">Une zone par étiquette : un département, une ville, « Var est »… Entrée pour ajouter.</span></div>
 
-    <div class="mf-grille">
-      <label class="mail-champ plein"><span>Nom et prénom *</span>
-        <input id="c-nom" value="${esc(v.nom)}" placeholder="Camille Ferrand"></label>
-      <label class="mail-champ"><span>E-mail</span>
-        <input id="c-email" type="email" value="${esc(v.email)}" placeholder="camille@exemple.fr"></label>
-      <label class="mail-champ"><span>Téléphone</span>
-        <input id="c-tel" value="${esc(v.telephone)}" placeholder="06 12 34 56 78"></label>
-    </div>
+        <h3 class="cf-sec"><b>3</b>Indépendant</h3>
+        <div class="cf-g3 cf-g3-ind">
+          <label class="cf-champ"><span class="cf-lbl">SIRET</span><input data-v="siret" value="${esc(v.siret)}" inputmode="numeric" placeholder="812 345 678 00021"></label>
+          <label class="cf-champ"><span class="cf-lbl">Assurance RC pro / décennale</span><input data-v="assurance" value="${esc(v.assurance)}" placeholder="Assureur, n° de contrat"></label>
+          <label class="cf-champ"><span class="cf-lbl">Échéance</span><input data-v="assurance_echeance" type="date" value="${esc(v.assurance_echeance)}"></label>
+        </div>
+        <p class="cf-alerte" id="cf-assurance"></p>
 
-    <div class="mf-bloc-titre">Compte CRM</div>
-    <label class="mail-champ" style="margin-bottom:8px"><span>Utilisateur relié</span>
-      <select id="c-profil">
-        <option value="">— aucun pour l'instant —</option>
-        ${users.map(u => `<option value="${u.id}" ${u.id === v.profile_id ? 'selected' : ''}>${esc(u.full_name)}</option>`).join('')}
-      </select></label>
-    <p class="mf-aide ${v.profile_id ? 'ok' : 'attention'}">${v.profile_id
-      ? 'Ses missions seront comptées dans sa charge.'
-      : "Sans compte relié, sa charge restera à zéro : les missions portent l'identifiant d'un utilisateur du CRM. Une fiche peut tout de même exister avant l'ouverture du compte."}</p>
+        <h3 class="cf-sec"><b>4</b>Capacité</h3>
+        <div class="cf-capa">
+          <div class="cf-points">
+            <div class="cf-points-tete"><span class="cf-lbl">Capacité en points</span>
+              <span class="cf-points-v"><input type="number" id="c-points" min="1" max="60" step="1" value="${esc(v.points_max)}"> pts</span></div>
+            <input type="range" id="c-points-r" min="1" max="40" step="1" value="${esc(Math.min(40, Number(v.points_max) || 1))}" aria-label="Capacité en points">
+            <div class="cf-pastilles" id="cf-pastilles"></div>
+            <p class="cf-aide" id="cf-points-aide"></p>
+          </div>
+          <div class="cf-metiers">
+            <div class="cf-metier" style="--m:${cExp.couleur};--m-clair:${cExp.clair};--m-encre:${cExp.encre}">
+              <span class="cf-lbl">Expertise · dans les points</span>
+              <b id="cf-eq-exp"></b>
+              <span>pas de plafond à part : ses points se libèrent à la clôture</span>
+            </div>
+            <div class="cf-metier" style="--m:${cAmo.couleur};--m-clair:${cAmo.clair};--m-encre:${cAmo.encre}">
+              <span class="cf-lbl">AMO · points + plafond</span>
+              <div class="cf-pas"><button type="button" data-amo="-1" aria-label="Une AMO de moins">−</button><b id="cf-amo-v"></b><button type="button" data-amo="1" aria-label="Une AMO de plus">+</button></div>
+              <span>une AMO occupe des mois : sa limite d'affaires actives est à part</span>
+            </div>
+          </div>
+        </div>
+        <label class="cf-champ" style="margin-top:12px;max-width:320px"><span class="cf-lbl">Objectif de CA annuel (€ HT)</span>
+          <input type="number" data-v="objectif_ca" min="0" step="1000" value="${esc(v.objectif_ca)}" placeholder="120000"></label>
 
-    <div class="form-actions">
-      ${edition ? '<button type="button" class="btn ghost left" id="ca-del">Supprimer la fiche</button>' : ''}
-      <button type="button" class="btn ghost" data-close>Annuler</button>
-      <button type="button" class="btn" id="c-suite">Continuer →</button>
-    </div>`;
+        <h3 class="cf-sec"><b>5</b>Compte CRM</h3>
+        <div class="cf-g2 cf-g2-bas">
+          <label class="cf-champ"><span class="cf-lbl">Utilisateur relié</span>
+            <select id="c-profil">
+              <option value="">— aucun pour l'instant —</option>
+              ${users.map(u => `<option value="${u.id}" ${u.id === v.profile_id ? 'selected' : ''}>${esc(u.full_name)}</option>`).join('')}
+            </select></label>
+          <p class="cf-alerte" id="cf-compte"></p>
+        </div>
+        <label class="cf-champ" style="margin-top:12px"><span class="cf-lbl">Notes</span>
+          <textarea data-v="notes" rows="2" placeholder="Spécialités, points d'attention…">${esc(v.notes)}</textarea></label>
 
-  const ecranCapacite = () => `
-    <div class="mf-bloc-titre">Ce qu'il ou elle peut porter</div>
-    <div class="mf-grille">
-      <label class="mail-champ"><span>Capacité en points</span>
-        <input type="number" id="c-points" min="1" step="1" value="${esc(v.points_max)}"></label>
-      <label class="mail-champ"><span>AMO actives au maximum</span>
-        <input type="number" id="c-amo" min="0" step="1" value="${esc(v.amo_max)}"></label>
-      <label class="mail-champ"><span>Objectif de CA annuel (€ HT)</span>
-        <input type="number" id="c-objectif" min="0" step="1000" value="${esc(v.objectif_ca)}" placeholder="120000"></label>
-    </div>
-    <p class="mf-aide">${esc(portee(v.points_max))}</p>
+        <div class="cf-pied">
+          ${edition ? '<button type="button" class="btn ghost" id="ca-del">Supprimer</button>' : ''}
+          <div class="cf-seg cf-seg-petit">
+            <button type="button" class="${v.actif ? 'on' : ''}" data-actif="1">Active</button>
+            <button type="button" class="${v.actif ? '' : 'on'}" data-actif="0">En sommeil</button>
+          </div>
+          <span class="cf-espace"></span>
+          <button type="button" class="btn ghost" data-close>Annuler</button>
+          <button type="button" class="btn cf-ok" id="c-ok">${edition ? 'Enregistrer la fiche' : 'Créer la fiche'}</button>
+        </div>
+      </div>
+    </div>`, { wide: true });
+  m.classList.add('cf');
 
-    <div class="mf-bloc-titre">État de la fiche</div>
-    <div class="mf-seg">
-      <button type="button" class="${v.actif ? 'on' : ''}" data-actif="1">Active</button>
-      <button type="button" class="${v.actif ? '' : 'on'}" data-actif="0">En sommeil</button>
-    </div>
-    <p class="mf-aide">Mettre en sommeil plutôt que supprimer : le réseau garde sa mémoire et les missions passées restent lisibles.</p>
+  const $ = (sel) => m.querySelector(sel);
+  // La charge réelle, quand la fiche est reliée à un compte : c'est elle que
+  // l'aperçu et les pastilles montrent, à côté de la capacité saisie.
+  const charge = () => (v.profile_id ? chargeDe(v.profile_id) : null);
 
-    <div class="mf-grille" style="margin-top:16px">
-      <label class="mail-champ plein"><span>Notes</span>
-        <textarea id="c-notes" rows="2" placeholder="Zone d'intervention, spécialités, points d'attention…">${esc(v.notes)}</textarea></label>
-    </div>
-
-    <div class="form-actions">
-      <button type="button" class="btn ghost left" id="c-retour">← La personne</button>
-      <button type="button" class="btn ghost" data-close>Annuler</button>
-      <button type="button" class="btn" id="c-ok">${edition ? 'Enregistrer' : 'Créer la fiche'}</button>
-    </div>`;
-
-  // Ce que vaut une capacité, dit en missions plutôt qu'en points : « 18 » ne parle
-  // qu'à celui qui connaît le barème par cœur.
-  function portee(points) {
-    const n = Number(points) || 0;
-    // La plus grosse AMO qui tient dans la capacité : annoncer « 0 AMO importante »
-    // ne renseigne personne.
-    const gros = NIVEAUX_BTP.filter(x => x.mission === 'amo' && x.points <= n).sort((a, b) => b.points - a.points)[0];
-    const petit = NIVEAUX_BTP.filter(x => x.mission === 'expertise').sort((a, b) => a.points - b.points)[0];
-    if (n <= 0) return 'Capacité nulle : aucune mission ne pourra lui être attribuée sans dépassement.';
-    // « AMO » est un sigle : il ne prend ni minuscule ni accord. Les autres mots, si.
-    const dit = (niveau, combien) => niveau.label.split(' ')
-      .map(mot => (mot === mot.toUpperCase() ? mot : (combien > 1 ? mot + 's' : mot).toLowerCase()))
-      .join(' ');
-    const b = Math.floor(n / petit.points);
-    if (!gros) {
-      const plancher = NIVEAUX_BTP.filter(x => x.mission === 'amo').sort((x, y) => x.points - y.points)[0];
-      return `${n} points : de quoi porter ${b} ${dit(petit, b)}, mais aucune AMO — la plus légère en vaut ${plancher.points}.`;
-    }
-    const a = Math.floor(n / gros.points);
-    return `${n} points, c'est par exemple ${a} ${dit(gros, a)}, ou ${b} ${dit(petit, b)}.`;
-  }
-
-  const dessine = () => { corps.innerHTML = enTete() + (v.pas === 1 ? ecranPersonne() : ecranCapacite()); lier(); };
-
-  const lier = () => {
-    corps.querySelectorAll('[data-pas]').forEach(b => b.onclick = () => {
-      const n = Number(b.dataset.pas);
-      if (n < v.pas) { v.pas = n; dessine(); }
-    });
-
-    if (v.pas === 1) {
-      corps.querySelectorAll('[data-statut]').forEach(b => b.onclick = () => { v.statut = b.dataset.statut; dessine(); });
-      const poser = (sel, cle) => { const el = corps.querySelector(sel); if (el) el.oninput = () => { v[cle] = el.value; }; };
-      poser('#c-nom', 'nom'); poser('#c-email', 'email'); poser('#c-tel', 'telephone');
-      const pr = corps.querySelector('#c-profil');
-      if (pr) pr.onchange = () => { v.profile_id = pr.value; dessine(); };
-      corps.querySelector('#c-suite').onclick = () => {
-        if (!v.nom.trim()) return toast('Le nom est nécessaire', 'warn');
-        v.pas = 2; dessine();
-      };
-      corps.querySelector('#ca-del')?.addEventListener('click', supprimer);
-      return;
-    }
-
-    const pt = corps.querySelector('#c-points');
-    if (pt) pt.oninput = () => {
-      v.points_max = pt.value;
-      const aide = corps.querySelector('.mf-aide');
-      if (aide) aide.textContent = portee(v.points_max);
-    };
-    const am = corps.querySelector('#c-amo'); if (am) am.oninput = () => { v.amo_max = am.value; };
-    const ob = corps.querySelector('#c-objectif'); if (ob) ob.oninput = () => { v.objectif_ca = ob.value; };
-    const nt = corps.querySelector('#c-notes'); if (nt) nt.oninput = () => { v.notes = nt.value; };
-    corps.querySelectorAll('[data-actif]').forEach(b => b.onclick = () => { v.actif = b.dataset.actif === '1'; dessine(); });
-    corps.querySelector('#c-retour').onclick = () => { v.pas = 1; dessine(); };
-    corps.querySelector('#c-ok').onclick = enregistrer;
+  const initiales = () => String(v.nom || '').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?';
+  const apercu = () => {
+    const c = charge();
+    const max = Number(v.points_max) || 0;
+    const amoMax = Number(v.amo_max) || 0;
+    const ass = etatAssurance(v.assurance_echeance);
+    const etat = !v.actif ? ['sommeil', 'En sommeil']
+      : c && (c.points >= max || c.amo.length >= amoMax) ? ['sature', 'Saturé'] : ['dispo', 'Disponible'];
+    const pct = (x) => (max ? Math.min(100, (x / max) * 100) : 0);
+    const sous = [v.statut, v.ville].filter(Boolean).join(' · ');
+    $('#cf-apercu').innerHTML = `
+      <p class="cf-sur">Aperçu en direct</p>
+      <div class="cf-av">${esc(initiales())}</div>
+      <h2>${esc(v.nom || 'Nom à saisir')}</h2>
+      <p class="cf-sous">${esc(sous)}</p>
+      <span class="cf-etat ${etat[0]}"><i></i>${etat[1]}</span>
+      <ul class="cf-coord">
+        ${v.email ? `<li><span>✉</span>${esc(v.email)}</li>` : ''}
+        ${v.telephone ? `<li><span>☎</span>${esc(v.telephone)}</li>` : ''}
+        ${v.secteur.length ? `<li><span>⌖</span>${esc(v.secteur.join(' · '))}</li>` : ''}
+        ${v.assurance_echeance ? `<li class="${ass.cls}"><span>🛡</span>${ass.court ? esc(ass.court) : `Assurée jusqu’au ${esc(fmtDate(v.assurance_echeance))}`}</li>` : ''}
+      </ul>
+      <div class="cf-jauge">
+        <span class="cf-jauge-lbl">Capacité</span>
+        ${c ? `<b>${c.points} / ${max} pts</b>
+          <div class="cf-barre"><i style="width:${pct(c.ptsExpertise)}%;background:#7FE0FF"></i><i style="width:${pct(c.ptsAmo)}%;background:${cAmo.couleur}"></i></div>
+          <span>expertise ${c.ptsExpertise} · AMO ${c.ptsAmo} · ${c.amo.length} AMO / ${amoMax}</span>`
+        : `<b>${max} pts</b><span>${v.profile_id ? '' : 'Charge calculée dès qu’un compte CRM est relié.'}</span>`}
+      </div>`;
   };
 
+  const pastilles = () => {
+    const c = charge();
+    const max = Math.max(0, Number(v.points_max) || 0);
+    const pe = c ? c.ptsExpertise : 0, pa = c ? c.ptsAmo : 0;
+    const n = Math.min(max, 60);
+    $('#cf-pastilles').innerHTML = Array.from({ length: n }, (_, k) => {
+      const cl = k < pe ? 'exp' : k < pe + pa ? 'amo' : '';
+      return `<i class="${cl}" style="animation-delay:${(k * 0.015).toFixed(3)}s"></i>`;
+    }).join('') + (pe + pa > max ? `<i class="trop" title="Dépassement">+${pe + pa - max}</i>` : '');
+    $('#cf-points-aide').textContent = c
+      ? `Partagée entre les deux métiers. En cours : ${pe} pt${pe > 1 ? 's' : ''} d'expertise et ${pa} pt${pa > 1 ? 's' : ''} d'AMO, ${Math.max(0, max - pe - pa)} de libres.`
+      : 'Partagée entre les deux métiers : une expertise pèse de 1 à 3 points, une AMO de 3 à 7.';
+    const dit = (niv, k) => `${k} ${(NOMS_EXP[niv.key] || [niv.label, niv.label])[k > 1 ? 1 : 0]}`;
+    const eq = expertises.filter(x => x.points > 0).map(x => dit(x, Math.floor(max / x.points)));
+    $('#cf-eq-exp').textContent = max > 0 ? `jusqu’à ${eq.join(', ').replace(/, ([^,]*)$/, ' ou $1')}` : 'aucune';
+    const am = Number(v.amo_max) || 0;
+    const plusLegere = amos[0];
+    $('#cf-amo-v').textContent = `${am} AMO active${am > 1 ? 's' : ''} au plus`;
+    $('#cf-amo-v').title = plusLegere ? `La plus légère (${plusLegere.label}) pèse ${plusLegere.points} points.` : '';
+  };
+
+  const assurance = () => { const a = etatAssurance(v.assurance_echeance); const el = $('#cf-assurance'); el.className = `cf-alerte ${a.cls}`; el.textContent = a.txt; };
+  const compte = () => {
+    const el = $('#cf-compte');
+    el.className = `cf-alerte ${v.profile_id ? 'ok' : 'att'}`;
+    el.textContent = v.profile_id ? 'Ses missions seront comptées dans sa charge.'
+      : "Sans compte relié, sa charge restera à zéro : les missions portent l'identifiant d'un utilisateur du CRM.";
+  };
+
+  const ajouterZones = (texte) => {
+    const nv = String(texte || '').split(/[,;]/).map(s => s.trim()).filter(Boolean).filter(s => !v.secteur.includes(s));
+    v.secteur.push(...nv);
+    return nv.length;
+  };
+  const tags = () => {
+    const boite = $('#cf-tags');
+    boite.innerHTML = v.secteur.map((t, i) => `<span class="cf-tag">${esc(t)}<button type="button" data-tag="${i}" aria-label="Retirer ${esc(t)}">×</button></span>`).join('')
+      + '<input id="cf-tag-in" placeholder="+ ajouter une zone" autocomplete="off">';
+    const inp = $('#cf-tag-in');
+    const ajouter = (garderFocus) => {
+      ajouterZones(inp.value);
+      tags(); apercu();
+      if (garderFocus) $('#cf-tag-in').focus();
+    };
+    inp.onkeydown = (e) => {
+      if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); ajouter(true); }
+      else if (e.key === 'Backspace' && !inp.value && v.secteur.length) { v.secteur.pop(); tags(); apercu(); $('#cf-tag-in').focus(); }
+    };
+    inp.onblur = () => { if (inp.value.trim()) ajouter(false); };
+    boite.querySelectorAll('[data-tag]').forEach(b => b.onclick = () => { v.secteur.splice(Number(b.dataset.tag), 1); tags(); apercu(); });
+    boite.onclick = (e) => { if (e.target === boite) $('#cf-tag-in').focus(); };
+  };
+
+  // Chaque saisie met à jour l'aperçu, sans redessiner le formulaire : redessiner
+  // ferait perdre le curseur au milieu d'un mot.
+  m.querySelectorAll('[data-v]').forEach(el => el.addEventListener('input', () => {
+    v[el.dataset.v] = el.value;
+    if (el.dataset.v === 'assurance_echeance') assurance();
+    apercu();
+  }));
+  m.querySelectorAll('[data-statut]').forEach(b => b.onclick = () => {
+    v.statut = b.dataset.statut;
+    m.querySelectorAll('[data-statut]').forEach(x => x.classList.toggle('on', x === b));
+    apercu();
+  });
+  m.querySelectorAll('[data-actif]').forEach(b => b.onclick = () => {
+    v.actif = b.dataset.actif === '1';
+    m.querySelectorAll('[data-actif]').forEach(x => x.classList.toggle('on', x === b));
+    apercu();
+  });
+  const pts = $('#c-points'), ptsR = $('#c-points-r');
+  pts.oninput = () => { v.points_max = pts.value; ptsR.value = Math.min(40, Number(pts.value) || 1); pastilles(); apercu(); };
+  ptsR.oninput = () => { v.points_max = ptsR.value; pts.value = ptsR.value; pastilles(); apercu(); };
+  m.querySelectorAll('[data-amo]').forEach(b => b.onclick = () => {
+    v.amo_max = Math.max(0, (Number(v.amo_max) || 0) + Number(b.dataset.amo));
+    pastilles(); apercu();
+  });
+  $('#c-profil').onchange = (e) => { v.profile_id = e.target.value; compte(); pastilles(); apercu(); };
+  $('#c-ok').onclick = enregistrer;
+  $('#ca-del')?.addEventListener('click', supprimer);
+
+  tags(); assurance(); compte(); pastilles(); apercu();
+  setTimeout(() => $('#c-nom')?.focus(), 50);
+
   async function enregistrer() {
-    const bouton = corps.querySelector('#c-ok');
+    if (!v.nom.trim()) { toast('Le nom est nécessaire', 'warn'); $('#c-nom').focus(); return; }
+    // Une zone tapée mais pas encore validée par Entrée n'est pas perdue.
+    ajouterZones($('#cf-tag-in')?.value);
+    const bouton = $('#c-ok');
     bouton.disabled = true;
+    const net = (x) => String(x ?? '').trim() || null;
     const ligne = {
       nom: v.nom.trim(),
       statut: v.statut,
-      email: v.email.trim() || null,
-      telephone: v.telephone.trim() || null,
+      email: net(v.email),
+      telephone: net(v.telephone),
+      adresse: net(v.adresse),
+      code_postal: net(v.code_postal),
+      ville: net(v.ville),
+      secteur: v.secteur,
+      siret: net(v.siret),
+      assurance: net(v.assurance),
+      assurance_echeance: v.assurance_echeance || null,
       profile_id: v.profile_id || null,
       points_max: Number(v.points_max) || CAPACITE_BTP.points,
       amo_max: Number(v.amo_max) || 0,
-      objectif_ca: v.objectif_ca === '' ? null : Number(v.objectif_ca),
+      objectif_ca: v.objectif_ca === '' || v.objectif_ca == null ? null : Number(v.objectif_ca),
       actif: v.actif,
-      notes: v.notes.trim() || null,
+      notes: net(v.notes),
     };
     try {
       if (edition) await db.update(TABLE_CHARGES, existante.id, { ...ligne, updated_at: new Date().toISOString() });
@@ -2093,9 +2226,115 @@ function ficheCharge(existante, apres) {
     try { await db.remove(TABLE_CHARGES, existante.id); closeModal(true); toast('Fiche supprimée'); apres(); }
     catch (err) { toast(err.message, 'err'); }
   }
-
-  dessine();
 }
+
+// Styles de la fiche (préfixe cf-). La fenêtre vit hors de `.ca`, d'où un bloc à part.
+const STYLE_FICHE_CA = `<style>
+.modal.cf { width: min(1180px, calc(100% - 32px)); border: 0; border-radius: 24px; overflow: clip; box-shadow: 0 40px 90px -40px rgba(0,20,40,.7); animation: cf-monte .45s cubic-bezier(.2,.8,.2,1) both; }
+.modal.cf > .modal-head { display: none; }
+.modal.cf > .modal-body { padding: 0; }
+@keyframes cf-monte { from { transform: translateY(18px); } to { transform: none; } }
+@keyframes cf-derive { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(40px, 24px); } }
+@keyframes cf-pop { 0% { transform: scale(0); } 70% { transform: scale(1.15); } 100% { transform: scale(1); } }
+@keyframes cf-pouls { 0%, 100% { box-shadow: 0 0 0 0 rgba(52,211,153,.55); } 50% { box-shadow: 0 0 0 6px rgba(52,211,153,0); } }
+.cf-grille { display: grid; grid-template-columns: 310px minmax(0, 1fr); }
+.cf-apercu { position: relative; overflow: clip; color: #fff; background: linear-gradient(160deg, var(--accent-ink, #004B62) 0%, #006B88 55%, #0092B8 100%); }
+.cf-halo { position: absolute; border-radius: 50%; pointer-events: none; }
+.cf-halo-1 { width: 320px; height: 320px; top: -140px; right: -120px; background: radial-gradient(circle, rgba(0,187,246,.6), transparent 65%); animation: cf-derive 16s ease-in-out infinite; }
+.cf-halo-2 { width: 300px; height: 300px; bottom: -150px; left: -90px; background: radial-gradient(circle, rgba(247,147,30,.5), transparent 65%); animation: cf-derive 22s ease-in-out infinite reverse; }
+.cf-apercu-corps { position: sticky; top: 0; padding: 30px 26px; }
+.cf-sur { margin: 0; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7FE0FF; }
+.cf-av { width: 88px; height: 88px; margin: 20px 0 14px; border-radius: 26px; display: grid; place-items: center; background: rgba(255,255,255,.16); border: 2px solid rgba(255,255,255,.4); font-family: var(--font-display); font-size: 32px; font-weight: 700; }
+.cf-apercu h2 { margin: 0; font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.02em; color: #fff; text-transform: none; overflow-wrap: anywhere; }
+.cf-sous { margin: 4px 0 12px; min-height: 1.3em; color: rgba(255,255,255,.85); font-size: 14px; }
+.cf-etat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255,255,255,.92); }
+.cf-etat i { width: 7px; height: 7px; border-radius: 50%; }
+.cf-etat.dispo { color: #0E7A55; } .cf-etat.dispo i { background: #12B886; animation: cf-pouls 2s infinite; }
+.cf-etat.sature { color: #B42318; } .cf-etat.sature i { background: #F04438; }
+.cf-etat.sommeil { color: #5A6178; } .cf-etat.sommeil i { background: #98A2B3; }
+.cf-coord { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 9px; font-size: 13.5px; }
+.cf-coord li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; }
+.cf-coord li span { opacity: .8; }
+.cf-coord li.att { color: #FFD9A8; font-weight: 700; } .cf-coord li.rouge { color: #FFB4AB; font-weight: 700; }
+.cf-jauge { margin-top: 22px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24); display: grid; gap: 4px; }
+.cf-jauge-lbl { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7FE0FF; }
+.cf-jauge b { font-family: var(--font-display); font-size: 26px; font-weight: 700; }
+.cf-jauge > span:last-child { font-size: 12px; color: rgba(255,255,255,.85); }
+.cf-barre { display: flex; height: 8px; border-radius: 99px; background: rgba(255,255,255,.2); overflow: hidden; margin: 4px 0 2px; }
+.cf-barre i { transition: width .5s cubic-bezier(.2,.8,.2,1); }
+.cf-form { padding: 26px 32px 24px; min-width: 0; }
+.cf-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cf-tete h2 { margin: 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -.02em; text-transform: none; color: var(--text); }
+.cf-fermer { border: 0; background: transparent; font-size: 18px; color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 8px; }
+.cf-fermer:hover { background: #EEF2F8; }
+.cf-sec { display: flex; align-items: center; gap: 10px; margin: 22px 0 12px; font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--text); }
+.cf-sec b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: #E3F4FC; color: #00729F; font-size: 14px; }
+.cf-lbl { display: block; margin-bottom: 6px; font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.cf-champ { display: block; min-width: 0; }
+.cf-champ input, .cf-champ select, .cf-champ textarea { width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1.5px solid #DDE3EC; border-radius: 12px; font-size: 14px; background: #fff; transition: border-color .2s, box-shadow .2s; }
+.cf-champ input:focus, .cf-champ select:focus, .cf-champ textarea:focus { outline: none; border-color: #039BE5; box-shadow: 0 0 0 4px rgba(3,155,229,.14); }
+.cf-ligne { display: flex; gap: 14px; align-items: flex-end; flex-wrap: wrap; }
+.cf-large { flex: 1 1 260px; }
+.cf-g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 12px; }
+.cf-g2-bas { align-items: end; margin-top: 0; }
+.cf-g3 { display: grid; grid-template-columns: 2fr 1fr 1.4fr; gap: 14px; }
+.cf-g3-ind { grid-template-columns: 1.2fr 1.5fr 1fr; }
+.cf-seg { display: inline-flex; padding: 4px; gap: 4px; border-radius: 14px; background: #EEF2F8; }
+.cf-seg button { border: 0; background: transparent; padding: 9px 18px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; transition: background .2s, color .2s, box-shadow .2s; }
+.cf-seg button.on { background: #fff; color: var(--text); box-shadow: 0 4px 12px -6px rgba(0,30,60,.4); }
+.cf-seg-petit button { padding: 7px 13px; font-size: 12.5px; }
+.cf-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 7px 9px; min-height: 46px; box-sizing: border-box; border: 1.5px solid #DDE3EC; border-radius: 12px; background: #fff; cursor: text; }
+.cf-tags:focus-within { border-color: #039BE5; box-shadow: 0 0 0 4px rgba(3,155,229,.14); }
+.cf-tag { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px 5px 11px; border-radius: 999px; background: #E3F4FC; color: #00729F; font-size: 12.5px; font-weight: 600; animation: cf-pop .3s both; }
+.cf-tag button { border: 0; background: transparent; color: inherit; font-size: 15px; line-height: 1; cursor: pointer; padding: 0 4px; border-radius: 50%; }
+.cf-tag button:hover { background: rgba(0,114,159,.15); }
+.cf-tags input { flex: 1 1 140px; border: 0; outline: none; box-shadow: none; padding: 5px 4px; font-size: 14px; min-width: 120px; background: transparent; }
+.cf-aide { display: block; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.cf-alerte { margin: 10px 0 0; padding: 10px 13px; border-radius: 12px; font-size: 13px; }
+.cf-g2-bas .cf-alerte { margin: 0; }
+.cf-alerte.ok { background: #E3F6EE; color: #0E7A55; }
+.cf-alerte.att { background: #FEF1E2; color: #9A5600; }
+.cf-alerte.rouge { background: #FDECEA; color: #B42318; font-weight: 600; }
+.cf-alerte.muet { background: #F5F8FC; color: var(--muted); }
+.cf-capa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; }
+.cf-points { padding: 16px 18px; border-radius: 16px; background: #F5F8FC; }
+.cf-points-tete { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.cf-points-tete .cf-lbl { margin: 0; }
+.cf-points-v { display: inline-flex; align-items: baseline; gap: 4px; font-size: 13px; color: var(--muted); }
+.cf-points-v input { width: 64px; border: 0; background: transparent; box-shadow: none; text-align: right; font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--text); padding: 0; }
+.cf-points-v input:focus { outline: none; text-decoration: underline; text-decoration-color: #039BE5; }
+.cf-points input[type=range] { width: 100%; margin: 12px 0 14px; accent-color: #039BE5; }
+.cf-pastilles { display: flex; flex-wrap: wrap; gap: 5px; }
+.cf-pastilles i { width: 20px; height: 20px; border-radius: 6px; background: #E1E7EF; animation: cf-pop .35s both; }
+.cf-pastilles i.exp { background: #039BE5; } .cf-pastilles i.amo { background: #F7931E; }
+.cf-pastilles i.trop { width: auto; padding: 0 6px; font-style: normal; font-size: 11px; font-weight: 700; line-height: 20px; color: #fff; background: #F04438; }
+.cf-points .cf-aide { margin-top: 10px; }
+.cf-metiers { display: grid; gap: 10px; }
+.cf-metier { display: grid; gap: 3px; align-content: start; padding: 14px 16px; border-radius: 16px; background: var(--m-clair); border-left: 5px solid var(--m); color: var(--m-encre); }
+.cf-metier .cf-lbl { margin: 0; color: var(--m-encre); }
+.cf-metier > b { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+.cf-metier > span:last-child { font-size: 12.5px; }
+.cf-pas { display: flex; align-items: center; gap: 10px; }
+.cf-pas b { font-family: var(--font-display); font-size: 17px; font-weight: 700; }
+.cf-pas button { width: 30px; height: 30px; border-radius: 10px; border: 1.5px solid var(--m); background: #fff; color: var(--m-encre); font-size: 17px; font-weight: 700; cursor: pointer; line-height: 1; }
+.cf-pas button:hover { background: var(--m); color: #fff; }
+.cf-pied { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line); }
+.cf-espace { flex: 1; }
+.cf-ok { background: linear-gradient(115deg, var(--accent-ink, #004B62), #039BE5); border: 0; color: #fff; box-shadow: 0 10px 24px -12px rgba(3,155,229,.9); }
+@media (prefers-reduced-motion: reduce) { .modal.cf, .modal.cf * { animation: none !important; transition: none !important; } }
+@media screen and (max-width: 860px) {
+  .cf-grille { grid-template-columns: minmax(0, 1fr); }
+  .cf-apercu-corps { position: relative; padding: 20px 20px 18px; display: grid; grid-template-columns: 64px minmax(0, 1fr); column-gap: 14px; align-items: center; }
+  .cf-sur { grid-column: 1 / -1; margin-bottom: 10px; }
+  .cf-av { width: 64px; height: 64px; margin: 0; border-radius: 20px; font-size: 24px; grid-row: span 3; }
+  .cf-apercu h2 { font-size: 20px; } .cf-sous { margin: 2px 0 6px; } .cf-etat { justify-self: start; }
+  .cf-coord { display: none; }
+  .cf-jauge { grid-column: 1 / -1; margin-top: 14px; }
+  .cf-form { padding: 20px 18px; }
+  .cf-g2, .cf-g3, .cf-g3-ind, .cf-capa { grid-template-columns: minmax(0, 1fr); }
+  .cf-pied .cf-espace { display: none; }
+}
+</style>`;
 
 
 export const btpChargesPage = {
@@ -2367,7 +2606,8 @@ function carteMembre({ f, charge, max, amoMax, points, sature }) {
   return `<section class="card bd-carte ca-membre${f.actif === false ? ' en-sommeil' : ''}">
     <div class="ca-membre-tete">
       <span class="ca-av">${esc(initiales)}</span>
-      <div class="ca-membre-id"><h3>${esc(f.nom)}</h3><span>${esc(f.statut || '—')}${f.email ? ' · ' + esc(f.email) : ''}</span></div>
+      <div class="ca-membre-id"><h3>${esc(f.nom)}</h3><span>${esc([f.statut || '—', f.ville, f.email].filter(Boolean).join(' · '))}</span>
+        ${etatAssurance(f.assurance_echeance).court ? `<em class="ca-assurance ${etatAssurance(f.assurance_echeance).cls}">🛡 ${esc(etatAssurance(f.assurance_echeance).court)}</em>` : ''}</div>
       <span class="ca-etat ${etat[0]}"><i></i>${etat[1]}</span>
     </div>
     <div class="ca-membre-corps">
@@ -2427,6 +2667,8 @@ const STYLE_CHARGES_BTP = `<style>
 .ca-av { width: 54px; height: 54px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--accent-ink, #004B62); color: #7FE0FF; font-family: var(--font-display); font-weight: 700; font-size: 18px; box-shadow: 0 0 0 4px #fff; }
 .ca-membre-id { min-width: 0; flex: 1; }
 .ca .ca-membre-id h3 { margin: 0; font-size: 18px; font-family: var(--font-display); text-transform: none; letter-spacing: -.01em; color: var(--text); line-height: 1.2; }
+.ca-assurance { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-style: normal; font-weight: 700; }
+.ca-assurance.att { background: #FEF1E2; color: #9A5600; } .ca-assurance.rouge { background: #FDECEA; color: #B42318; }
 .ca-membre-id span { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ca-etat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .ca-etat i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }

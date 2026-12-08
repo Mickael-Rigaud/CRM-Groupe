@@ -51,12 +51,16 @@ export async function changerStatut(id, nouveau, commentaire = '') {
 async function proposerChargeAffaires(id) {
   const r = db.byId(T, id);
   if (!await confirm(`Créer ${nomComplet(r)} dans Chargés d'affaires ? La fiche vivier reste, avec son historique, et garde le lien.`)) return;
-  const statut = ['independant', 'micro', 'ei', 'consultant', 'dirigeant', 'societe'].includes(r.statut_pro) ? 'Indépendant' : r.statut_pro === 'salarie' ? 'Salarié' : 'En cours de recrutement';
+  // Deux statuts seulement depuis le 08/12/2026 (Indépendant, Autre) : voir
+  // `STATUTS_CHARGE` dans btp.js. La ville et le département du vivier
+  // remplissent directement l'adresse et le secteur de la nouvelle fiche.
+  const statut = ['independant', 'micro', 'ei', 'consultant', 'dirigeant', 'societe'].includes(r.statut_pro) ? 'Indépendant' : 'Autre';
   const notes = [r.ville ? `Secteur : ${r.ville} (${r.dep})` : '', r.metier_actuel ? `Métier : ${r.metier_actuel}` : '',
     `Profil cible : ${CIBLES[r.profil_cible]?.label} · score ${r.score_global}/100 (Expertise ${r.score_expertise}, AMO ${r.score_amo})`,
     (r.specialites || []).length ? `Spécialités : ${r.specialites.join(', ')}` : '', 'Issu du vivier Experts & AMO.'].filter(Boolean).join('\n');
   try {
-    const ca = await db.insert('btp_charges_affaires', { nom: nomComplet(r), email: r.email || null, telephone: r.telephone || null, statut, notes, actif: true });
+    const ca = await db.insert('btp_charges_affaires', { nom: nomComplet(r), email: r.email || null, telephone: r.telephone || null, statut, notes, actif: true,
+      ville: r.ville || null, secteur: r.dep ? [String(r.dep)] : [] });
     await db.update(T, id, { charge_affaires_id: ca.id });
     await journaliser(id, 'autre', "Fiche créée dans Chargés d'affaires.");
     toast("Chargé d'affaires créé");
