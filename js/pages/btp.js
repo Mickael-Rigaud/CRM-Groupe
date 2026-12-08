@@ -1211,12 +1211,37 @@ const phasesAmo = () => `<div class="card btp-ref ph" style="${teinteMission('am
 
 // 6. La limite à ne pas franchir. Elle est ici parce qu'elle se joue au moment du
 // devis, pas au moment du litige.
-const frontiereAmo = () => `<div class="card btp-ref btp-garde" style="${teinteMission('amo')}">
+// 08/12 : la frontière se dessine. À gauche l'AMO (orange), à droite la maîtrise
+// d'œuvre (bleu nuit, hachurée : hors mission), une ligne pointillée qui se trace
+// entre les deux et une pastille « à signaler » qui bat dessus. Les libellés des
+// deux côtés RÉSUMENT les règles 1 et 3 de `FRONTIERE_AMO` ; les quatre règles
+// complètes restent affichées dessous et font foi.
+// ⚠ SI `FRONTIERE_AMO.regles` CHANGE, relire `FRONTIERE_COTES` : il n'est pas lu
+// depuis schema.js et ne suivra pas tout seul.
+const FRONTIERE_COTES = {
+  amo: ['Assister le maître d’ouvrage', 'Conseiller le maître d’ouvrage'],
+  moe: ['Conception', 'Prescription d’exécution', 'Direction d’entreprise', 'Pilotage assimilable à une mission de constructeur'],
+};
+const frontiereAmo = () => `<div class="card btp-ref fr" style="${teinteMission('amo')}">
   <div class="card-head"><h2>Frontière AMO / maîtrise d'œuvre</h2>
     <span class="grow"></span>
     <span class="muted small">Manuel V5 &middot; §6</span>
   </div>
-  <ul class="btp-regles">${FRONTIERE_AMO.regles.map(r => `<li>${esc(r)}</li>`).join('')}</ul>
+  <div class="fr-scene">
+    <section class="fr-cote fr-amo">
+      <p class="fr-eti">Mission AMO</p>
+      <h3>L'AMO assiste et conseille</h3>
+      <ul>${FRONTIERE_COTES.amo.map((t, i) => `<li style="--i:${i}"><span aria-hidden="true">✓</span>${esc(t)}</li>`).join('')}</ul>
+    </section>
+    <div class="fr-ligne" aria-hidden="true"><span class="fr-alerte">!</span></div>
+    <section class="fr-cote fr-moe">
+      <p class="fr-eti">Maîtrise d'œuvre &middot; hors mission</p>
+      <h3>Jamais présentée comme telle</h3>
+      <ul>${FRONTIERE_COTES.moe.map((t, i) => `<li style="--i:${i}"><span aria-hidden="true">✕</span>${esc(t)}</li>`).join('')}</ul>
+      <p class="fr-note">À signaler avant engagement</p>
+    </section>
+  </div>
+  <ol class="fr-regles">${FRONTIERE_AMO.regles.map((r, i) => `<li style="--i:${i}"><span>${i + 1}</span>${esc(r)}</li>`).join('')}</ol>
   <p class="btp-ref-garde"><b>Référence de travail&nbsp;:</b> ${esc(FRONTIERE_AMO.reference)}</p>
 </div>`;
 
@@ -3650,6 +3675,44 @@ const STYLE_MISSIONS_BTP = `<style>
 .bd-anim.mi .mi-duo, .bd-anim.mi .mi-ref { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .25s both; }
 .bd-anim.mi .mi-anneau circle + circle { animation: mi-trace 1.4s .5s both; }
 @keyframes mi-trace { from { stroke-dashoffset: 201.1; } }
+/* Frontière AMO / maîtrise d'œuvre (08/12) */
+.fr-scene { display: grid; grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr); align-items: stretch; margin: 4px 0 16px; }
+.fr-cote { padding: 16px 18px; border-radius: 16px; animation-duration: .6s; animation-timing-function: cubic-bezier(.2,.8,.2,1); animation-fill-mode: both; }
+.fr-amo { background: color-mix(in srgb, var(--vif) 10%, #fff); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--vif) 40%, #fff); animation-name: fr-gauche; }
+.fr-moe { color: #fff; animation-name: fr-droite; animation-delay: .15s;
+  background: repeating-linear-gradient(135deg, #262C42 0 12px, #2E3550 12px 24px); }
+.fr-eti { margin: 0 0 4px; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--vif-encre); }
+.fr-moe .fr-eti { color: rgba(255,255,255,.65); }
+.fr-cote h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 17px; color: #262C42; text-transform: none; letter-spacing: 0; }
+.fr-moe h3 { color: #fff; }
+.fr-cote ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.fr-cote li { display: flex; align-items: flex-start; gap: 8px; font-size: 13px; font-weight: 600; line-height: 1.35;
+  animation: gv-monte .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.55s + var(--i) * .1s); }
+.fr-cote li span { flex: none; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; }
+.fr-amo li { color: #262C42; } .fr-amo li span { background: var(--vif); color: #fff; }
+.fr-moe li { color: rgba(255,255,255,.88); } .fr-moe li span { background: #E5484D; color: #fff; }
+.fr-note { margin: 12px 0 0; display: inline-block; font-size: 11.5px; font-weight: 800; color: #FFC27A; letter-spacing: .02em; }
+.fr-ligne { position: relative; display: grid; place-items: center; }
+.fr-ligne::before { content: ''; position: absolute; top: 6px; bottom: 6px; left: calc(50% - 1.5px); width: 3px;
+  background: repeating-linear-gradient(180deg, #E5484D 0 8px, transparent 8px 14px); transform-origin: top; animation: fr-trace .8s .35s ease-out both; }
+.fr-alerte { position: relative; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #E5484D; color: #fff;
+  font-weight: 900; font-size: 16px; box-shadow: 0 0 0 4px #fff; animation: gv-pop .4s 1s both; }
+.fr-alerte::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #E5484D; animation: gv-bat 1.6s 1.4s ease-out infinite; }
+.fr-regles { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
+.fr-regles li { display: flex; gap: 10px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; color: #262C42; padding: 10px 12px; border-radius: 12px; background: #F7F8FA;
+  animation: gv-monte .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.9s + var(--i) * .08s); }
+.fr-regles li span { flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11.5px; font-weight: 800;
+  background: #fff; color: var(--vif-encre); box-shadow: inset 0 0 0 1.5px var(--vif); }
+@keyframes fr-gauche { from { opacity: 0; transform: translateX(-24px); } }
+@keyframes fr-droite { from { opacity: 0; transform: translateX(24px); } }
+@keyframes fr-trace { from { transform: scaleY(0); } }
+@media screen and (max-width: 720px) {
+  .fr-scene { grid-template-columns: 1fr; grid-template-rows: auto 44px auto; }
+  .fr-ligne::before { top: calc(50% - 1.5px); bottom: auto; left: 6px; right: 6px; width: auto; height: 3px;
+    background: repeating-linear-gradient(90deg, #E5484D 0 8px, transparent 8px 14px); transform-origin: left; animation-name: ph-seg; }
+  .fr-regles { grid-template-columns: 1fr; }
+}
+
 /* Phases d'accompagnement AMO (08/12) */
 .ph-barre { display: flex; gap: 3px; height: 26px; margin: 2px 0 16px; }
 .ph-seg { position: relative; display: grid; place-items: center; min-width: 0; border-radius: 7px; color: #fff; font-size: 11.5px;
