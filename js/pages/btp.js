@@ -1453,15 +1453,15 @@ const graviteExpertise = () => {
 // 6. Où l'expertise s'arrête. Le pendant de la frontière AMO / maîtrise d'œuvre.
 // 08/12 : une tuile par situation, la flèche file vers le spécialiste au survol.
 const specialistesExpertise = () => `<div class="card btp-ref btp-garde pm" style="${teinteMission('expertise')}">
-  <div class="card-head"><h2>Quand passer la main</h2>
+  <div class="card-head"><h2>Quand et à qui passer la main</h2>
     <span class="grow"></span>
     <span class="muted small">Manuel V6 &middot; §18</span>
   </div>
   <p class="mx-intro">Au-delà de ces situations, l'expertise s'arrête : on oriente le client vers le bon spécialiste.</p>
   <div class="pm-grille">${SPECIALISTES_EXPERTISE.map(([sit, o], i) => `<div class="pm-tuile" style="--i:${i}">
     <span class="pm-num">${String(i + 1).padStart(2, '0')}</span>
-    <p class="pm-sit">${esc(sit)}</p>
-    <div class="pm-vers"><span class="pm-fleche" aria-hidden="true"><i></i></span><b>${esc(o)}</b></div>
+    <p class="pm-sit"><span class="pm-eti">Quand</span>${esc(sit)}</p>
+    <div class="pm-vers"><span class="pm-eti">À qui</span><span class="pm-fleche" aria-hidden="true"><i></i></span><b>${esc(o)}</b></div>
   </div>`).join('')}</div>
 </div>`;
 
@@ -1898,7 +1898,7 @@ const pageMissions = () => ({
             ['Typologie des missions', () => typologieExpertise()],
             ['Qualification du niveau', () => qualificationExpertise(state.cotesExp)],
             ['Gravité et urgence', () => graviteExpertise()],
-            ['Quand passer la main', () => specialistesExpertise()],
+            ['Quand et à qui passer la main', () => specialistesExpertise()],
           ];
           const k = Math.min(fiches.length - 1, Math.max(0, Number(state.ref[mission]) || 0));
           return `<section class="mi-ref">
@@ -3694,6 +3694,8 @@ const STYLE_MISSIONS_BTP = `<style>
 .pm-tuile:hover::before { transform: none; }
 .pm-num { font-family: var(--font-display); font-weight: 800; font-size: 12px; color: var(--vif-encre); letter-spacing: .05em; }
 .pm-sit { margin: 0; font-weight: 700; font-size: 14px; color: #262C42; }
+.pm-eti { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--vif-encre); margin-bottom: 3px; }
+.pm-vers .pm-eti { margin: 0; flex: none; }
 .pm-vers { margin-top: auto; display: flex; align-items: center; gap: 10px; }
 .pm-vers b { font-size: 12.5px; font-weight: 600; color: #262C42; padding: 6px 10px; border-radius: 99px; background: #fff;
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--vif) 45%, #fff); transition: background .25s, color .25s, box-shadow .25s; }
