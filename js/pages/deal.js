@@ -94,7 +94,10 @@ const STYLE_FICHE_BTP = `<style>
 .fpb-coord { list-style: none; margin: 20px 0 0; padding: 0; display: grid; gap: 9px; font-size: 13.5px; }
 .fpb-coord li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; }
 .fpb-coord li > span:first-child { opacity: .8; }
-.fpb-coord a { color: #fff; }
+/* Appeler ou écrire d’un clic depuis la colonne, sans le soulignement :
+   la maquette ne portait que du texte, le geste est en plus. */
+.fpb-coord a { color: #fff; text-decoration: none; }
+.fpb-coord a:hover { text-decoration: underline; }
 .fpb-jauge { margin-top: 22px; padding: 14px; border-radius: 16px; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24); display: grid; gap: 4px; }
 .fpb-jauge-lbl { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #7FE0FF; }
 .fpb-jauge > b { font-family: var(--font-display); font-size: 26px; font-weight: 700; }
@@ -146,7 +149,14 @@ const STYLE_FICHE_BTP = `<style>
    deviennent des valeurs posees sur un fond clair, qu'on lit sans cliquer. La
    saisie reste derriere « Modifier », qui ouvre la fiche projet. */
 .fpb-val { padding: 10px 13px; border-radius: 12px; background: #F5F8FC; border: 1px solid #E7EDF5; font-size: 14.5px; font-weight: 600; min-height: 42px; display: flex; align-items: center; overflow-wrap: anywhere; }
-.fpb-val a { color: var(--accent-ink, #00729F); }
+/* ⚠ LE NOM DU CLIENT N’EST PAS UN LIEN (08/12/2026, Élodie : « le contact
+   ne doit pas être souligné et ne doit pas renvoyer vers la base de
+   données »). Il menait vers #/contacts/<id>, qui est l’annuaire GLOBAL du
+   groupe : cliquer le nom faisait SORTIR de l’espace BTP, vers un écran qui
+   liste les quatre structures. Le téléphone et le mail restent cliquables
+   (appeler, écrire) mais ne sont plus soulignés au repos. */
+.fpb-val a { color: var(--accent-ink, #00729F); text-decoration: none; }
+.fpb-val a:hover { text-decoration: underline; }
 .fpb-val.est-vide { color: var(--muted-2); font-weight: 500; font-style: italic; }
 .fpb-ch.est-large { grid-column: 1 / -1; }
 .fpb-rien { margin: 12px 0 0; padding: 10px 13px; border-radius: 12px; font-size: 13px; background: #F5F8FC; color: var(--muted); }
@@ -871,12 +881,12 @@ export function openDeal(id, onChange) {
           <div class="fpb-vue" data-vue="fiche">
             <h3 class="fpb-sec"><b>1</b>Le client</h3>
             ${grille(
-              val('Contact', contact ? `<a href="#/contacts/${esc(contact.id)}" data-close>${esc(contactName(contact))}</a>` : '')
+              val('Contact', contact ? esc(contactName(contact)) : '')
               + val('Téléphone', contact?.phone ? `<a href="tel:${esc(contact.phone)}">${esc(contact.phone)}</a>` : '')
               + val('E-mail', contact?.email ? `<a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a>` : '')
               + val('Adresse du client', esc([contact?.address, contact?.postal_code, contact?.city]
                   .map(x => String(x || '').trim()).filter(Boolean).join(', ')))
-              + val('Entreprise', org ? `<a href="#/contacts/${esc(org.id)}" data-close>${esc(org.name)}</a>` : '')
+              + val('Entreprise', org ? esc(org.name) : '')
               + val('Canal', esc(d.channel || ''))
               + val('Apporteur', refOrg ? esc(refOrg.name) : refC ? esc(contactName(refC)) : '')
               + val('Responsable', marqueResponsable(d.owner_id))
