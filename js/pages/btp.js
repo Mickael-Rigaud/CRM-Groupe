@@ -1626,6 +1626,9 @@ const pageMissions = () => ({
       metier: metierDuHash() || lireMetier(),
       ...lireObjectifsPeriode() };
     garderMetier(state.metier);
+    // L'entrée animée ne joue qu'au premier dessin (même règle qu'au tableau de
+    // bord) : `draw()` est rappelé à chaque frappe, chaque onglet, chaque dépôt.
+    let premierDessin = true;
 
     const draw = () => {
       const mission = state.metier;
@@ -1653,8 +1656,26 @@ const pageMissions = () => ({
       // d'écran. L'onglet dit lequel est ouvert, le titre dit où l'on est.
       // ⚠ L'ONGLET DU NAVIGATEUR GARDE LE MÉTIER, lui : c'est tout ce qu'on y lit
       // quand plusieurs onglets sont ouverts (voir `title` plus haut).
-      root.innerHTML = cadre(HASH_MISSIONS, 'Missions', `
-        <div class="btp-page-mission" style="${teinteMission(mission)}">
+      // ⚠ MÊME BANDEAU QUE LE TABLEAU DE BORD ET LES CHARGÉS D'AFFAIRES
+      // (08/12/2026, Élodie : les propositions « doux et coloré » refusées,
+      // « pas du tout dans le même style que les écrans tableau de bord et
+      // chargés d'affaires »). Bandeau compact des chargés, les deux onglets de
+      // métier posés DEDANS à la place des tuiles chiffrées, puis les cartes
+      // blanches qui le chevauchent. Le contenu de la page ne change pas.
+      const vueRegardee = (scope.vueBtp && scope.vueBtp !== 'direction')
+        ? (db.byId('profiles', scope.vueBtp)?.full_name || 'ce membre de l’équipe') : '';
+      root.innerHTML = cadre(HASH_MISSIONS, 'Missions', `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_MISSIONS_BTP}
+        <div class="bd ca mi${premierDessin ? ' bd-anim' : ''}" style="${teinteMission(mission)}">
+        <section class="bd-bandeau">
+          <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+          <div class="bd-entete">
+            <div>
+              <p class="bd-sur">BTP Expertise</p>
+              <h1>Missions</h1>
+              ${vueRegardee ? `<p class="bd-vue-note">Vous regardez l’espace comme ${esc(vueRegardee)} : chiffres et missions sont les siens, vos droits ne changent pas.</p>` : ''}
+            </div>
+            <div class="bd-cmd">${selecteurVueBtp()}<span class="bd-date">${esc(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
+          </div>
         ${/* ⚠ DEUX CARTES CHIFFRÉES, PAS UN SEGMENT (07/12/2026). Élodie a refusé
               le segment — « je n'aime pas comment tu présentes les onglets » — et
               choisi celle-ci devant quatre propositions dessinées et cliquables.
@@ -1668,7 +1689,7 @@ const pageMissions = () => ({
               d'honoraires. Rien ne s'est donc perdu.
               ⚠ `pipelineDe` EST APPELÉ POUR LES DEUX MÉTIERS, forcément : la carte
               de celui qui dort porte ses chiffres à lui. */ ''}
-        <div class="btp-metiers">${Object.keys(MISSIONS).map(m => {
+        <div class="btp-metiers mi-onglets">${Object.keys(MISSIONS).map(m => {
           const p = pipelineDe(m);
           const c = couleurMission(m);
           const ouvert = m === mission;
@@ -1679,6 +1700,8 @@ const pageMissions = () => ({
               · ${esc(eur(p.potentiel))} potentiels</span>
           </button>`;
         }).join('')}</div>
+        </section>
+        <div class="bd-corps btp-page-mission">
         ${/* ⚠ CHECK-LIST ET RAPPORT SONT DANS L'EN-TÊTE DU PIPELINE, pas sur une
               ligne à eux (07/12/2026). Élodie : « on va mettre check list et rapport
               ailleurs », puis ce coin-là devant quatre emplacements proposés. La
@@ -1767,7 +1790,8 @@ const pageMissions = () => ({
           qualificationExpertise(state.cotesExp),
           `<div class="btp-duo">${graviteExpertise()}${specialistesExpertise()}</div>`,
         ].join('')}
-        </div>`);
+        </div></div>`);
+      premierDessin = false;
 
       // ⚠ CHANGER D'ONGLET CHANGE AUSSI L'ADRESSE quand on vient d'une ancienne
       // (`#/btp/expertise`) : sans ça, l'URL dirait Expertise devant un écran
@@ -3389,6 +3413,33 @@ const STYLE_CHARGES_BTP = `<style>
   .ca .bd-tuile { grid-template-columns: minmax(0, 1fr); grid-template-areas: "l" "v" "s"; padding: 8px 11px; row-gap: 2px; } .ca .bd-tuile b { font-size: 20px; }
   .ca .bd-entete { margin-bottom: 12px; } .ca .bd-date { display: none; }
   .ca .bd-corps { margin-top: -30px; }
+}
+</style>`;
+
+// ⚠ STYLES DE L'ÉCRAN MISSIONS, préfixe `mi`. Le bandeau, les cartes et le
+// bandeau compact viennent de STYLE_ACCUEIL_BTP et STYLE_CHARGES_BTP (`.ca`) :
+// seul ce qui est propre à l'écran est ici — les onglets dans le bandeau, et
+// les cartes du corps arrondies comme celles des deux autres écrans.
+const STYLE_MISSIONS_BTP = `<style>
+.mi .mi-onglets { position: relative; margin: 0; gap: 12px; }
+.mi .btp-metier { display: flex; flex-direction: column; gap: 2px; padding: 11px 16px; border-radius: 14px; color: #fff;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.26); transition: transform .25s, background .25s; }
+.mi .btp-metier:hover { background: rgba(255,255,255,.22); border-color: rgba(255,255,255,.4); }
+.mi .btp-metier-nom { font-family: var(--font-display); font-size: 18px; letter-spacing: -.01em; }
+.mi .btp-metier-chif { margin: 0; font-size: 12.5px; color: rgba(255,255,255,.86); }
+.mi .btp-metier-puce { width: 10px; height: 10px; background: var(--mc); box-shadow: 0 0 0 2px rgba(255,255,255,.5); }
+.mi .btp-metier.on { background: #fff; border-color: #fff; color: var(--mi); box-shadow: 0 14px 30px -18px rgba(0,0,0,.45); }
+.mi .btp-metier.on .btp-metier-chif { color: var(--muted); }
+.mi .btp-metier.on .btp-metier-puce { background: var(--mc); box-shadow: none; }
+.mi .bd-corps > .card, .mi .bd-corps > .btp-duo > .card { margin: 0; border-radius: 20px; border: 0; box-shadow: var(--bd-ombre); }
+.mi .esp-col { border-radius: 14px; }
+.bd-anim.mi .btp-metier { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) both; }
+.bd-anim.mi .btp-metier + .btp-metier { animation-delay: .07s; }
+.bd-anim.mi .bd-corps > .card, .bd-anim.mi .bd-corps > .btp-duo { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .15s both; }
+@media screen and (max-width: 640px) {
+  .mi .mi-onglets { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .mi .btp-metier { padding: 9px 12px; } .mi .btp-metier-nom { font-size: 15px; }
+  .mi .btp-metier-chif { font-size: 11.5px; }
 }
 </style>`;
 
