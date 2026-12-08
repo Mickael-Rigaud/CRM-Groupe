@@ -153,7 +153,7 @@ ${f.description ? `<h2>Description du projet</h2><div class="desc">${esc(f.descr
 </div>
 ${f.sous_minimum ? `<p class="note">Honoraires inférieurs au minimum du cabinet (${eur(HONORAIRES_AMO.minimum)} HT).</p>` : ''}
 ${f.motif ? `<p class="note">Dérogation au taux suggéré — motif : ${esc(f.motif)}</p>` : ''}
-${f.taux_final < 5 ? '<p class="note">Taux inférieur à 5 % : validation de la direction obligatoire.</p>' : ''}
+${f.taux_final < Math.min(...MATRICE_AMO.paliers.map(p => p.taux)) ? `<p class="note">Taux inférieur à ${Math.min(...MATRICE_AMO.paliers.map(p => p.taux))} % : validation de la direction obligatoire.</p>` : ''}
 
 ${signatures("Le chargé d'affaires", "Le maître d'ouvrage")}
 ${piedFiche()}

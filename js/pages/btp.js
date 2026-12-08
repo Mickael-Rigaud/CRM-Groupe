@@ -38,6 +38,8 @@ import { imprimerFicheDeal } from './btp-fiche.js';
 import { vivierBtpPage } from './btp-vivier.js';
 import { ouvrirCorbeilleBtp } from './btp-corbeille.js';
 import { corbeilleBtpEnAttente } from '../data/btp-corbeille.js';
+import { TARIFS_EXPERTISE } from '../data/schema.js';
+import { grilleTarifsBtp, GRILLE_DEFAUT, enregistrerTarifsBtp } from '../data/tarifs-btp.js';
 
 const KEY = 'btp';
 const act = () => ACTIVITIES[KEY];
@@ -1155,66 +1157,79 @@ const frontiereAmo = () => `<div class="card btp-ref btp-garde" style="${teinteM
 // le cabinet a apporté ne se partage pas comme un client que le chargé d'affaires
 // amène lui-même — et c'est toujours l'apporteur qui prend la plus grosse part.
 // Les taux et les montants viennent tous de REMUNERATION_BTP : rien n'est écrit en
-// dur ici, changer la clé dans schema.js suffit à refaire le tableau.
+// dur ici, changer la clé dans schema.js suffit à refaire les barres, le simulateur
+// et le tableau.
+// Depuis le 08/12/2026 (refonte de l'écran) : une barre partagée par clé, un
+// simulateur qui calcule les deux parts pour un montant donné, et le tableau des
+// exemples replié dessous.
+const SIMU_DEFAUT = 9000;
 const modeleRemuneration = () => {
   const o = REMUNERATION_BTP.origines;
-  return `<div class="card btp-ref">
-    <div class="card-head"><h2>Modèle de rémunération</h2>
-      <span class="grow"></span>
-      <span class="muted small">Manuel V5 &middot; §13</span>
+  return `<section class="card bd-carte ca-remu">
+    <div class="bd-tete"><h2>Modèle de rémunération</h2><span class="muted small">Manuel V5 &middot; §13</span></div>
+    <p class="ca-sous">Ce qui revient au chargé d'affaires indépendant, et ce qui reste au cabinet, selon l'origine du dossier.</p>
+    <div class="ca-cles">${o.map(x => `<div class="ca-cle">
+      <span class="ca-cle-t">${esc(x.label)}</span>
+      <div class="ca-split"><i style="width:${x.independant}%">${x.independant} % indépendant</i><em>${x.cabinet} % cabinet</em></div>
+      <p>${x.canaux ? `Origine du lead : ${x.canaux.map(c => esc(c)).join(' ou ')}.`
+        : 'Toutes les autres origines : site, publicité, partenaire, appel entrant, ancien client.'}</p>
+    </div>`).join('')}</div>
+    <div class="ca-simu">
+      <b>Simulateur</b>
+      <label><span class="muted small">Honoraires HT</span>
+        <input type="range" id="ca-simu" min="1000" max="30000" step="500" value="${SIMU_DEFAUT}" aria-label="Honoraires HT à simuler"></label>
+      <output id="ca-simu-val">${eur(SIMU_DEFAUT)}</output>
+      <div class="ca-simu-parts">${o.map(x => `<span class="ca-simu-part ${esc(x.cle)}">${esc(x.court)} : <b data-part="${x.independant}">${eur(partRemuneration(SIMU_DEFAUT, x.independant))}</b> pour l'indépendant</span>`).join('')}</div>
     </div>
-    <p class="btp-ref-sous">Ce qui revient au chargé d'affaires indépendant, et ce qui reste au cabinet, selon l'origine du dossier.</p>
-
-    <div class="btp-remu-cles">
-      ${o.map(x => `<div class="btp-remu-cle">
-        <span>${esc(x.label)}</span>
-        <b>${x.independant} %</b><em>indépendant</em>
-        <b class="cab">${x.cabinet} %</b><em>cabinet</em>
-        <p class="btp-remu-quand">${x.canaux
-          ? `Origine du lead : ${x.canaux.map(c => esc(c)).join(' ou ')}.`
-          : 'Toutes les autres origines : site, publicité, partenaire, appel entrant, ancien client.'}</p>
-      </div>`).join('')}
-    </div>
-    <p class="btp-ref-sous">La clé se lit sur l'<b>origine du lead</b> choisie au moment de la fiche découverte, expertise comme AMO — rien d'autre à cocher, rien à ressaisir. Une origine non listée ci-dessous relève du cabinet.</p>
-
-    <div class="table-wrap"><table class="btp-remu">
-      <thead>
-        <tr><th rowspan="2">Honoraires HT</th>
-          ${o.map(x => `<th colspan="2" class="groupe">${esc(x.court)}</th>`).join('')}</tr>
-        <tr>${o.map(x => `<th class="num">Indép. ${x.independant} %</th><th class="num cab">Cabinet ${x.cabinet} %</th>`).join('')}</tr>
-      </thead>
-      <tbody>${REMUNERATION_BTP.exemples.map(h => `<tr>
-        <th scope="row">${eur(h)}</th>
-        ${o.map(x => `<td class="num"><b>${eur(partRemuneration(h, x.independant))}</b></td>
-          <td class="num cab">${eur(partRemuneration(h, x.cabinet))}</td>`).join('')}
-      </tr>`).join('')}</tbody>
-    </table></div>
-
-    <p class="btp-ref-garde"><b>Règle :</b> ${esc(REMUNERATION_BTP.regle)}</p>
-  </div>`;
+    <p class="ca-sous">La clé se lit sur l'<b>origine du lead</b> choisie au moment de la fiche découverte, expertise comme AMO — rien d'autre à cocher, rien à ressaisir. Une origine non listée relève du cabinet.</p>
+    <details class="ca-plis"><summary>Le tableau des exemples</summary>
+      <div class="table-wrap"><table class="btp-remu">
+        <thead>
+          <tr><th rowspan="2">Honoraires HT</th>
+            ${o.map(x => `<th colspan="2" class="groupe">${esc(x.court)}</th>`).join('')}</tr>
+          <tr>${o.map(x => `<th class="num">Indép. ${x.independant} %</th><th class="num cab">Cabinet ${x.cabinet} %</th>`).join('')}</tr>
+        </thead>
+        <tbody>${REMUNERATION_BTP.exemples.map(h => `<tr>
+          <th scope="row">${eur(h)}</th>
+          ${o.map(x => `<td class="num"><b>${eur(partRemuneration(h, x.independant))}</b></td>
+            <td class="num cab">${eur(partRemuneration(h, x.cabinet))}</td>`).join('')}
+        </tr>`).join('')}</tbody>
+      </table></div>
+    </details>
+    <p class="ca-regle"><b>Règle :</b> ${esc(REMUNERATION_BTP.regle)}</p>
+  </section>`;
 };
+// Le simulateur se rebranche à chaque dessin : le HTML est réécrit à chaque fois.
+function lierSimulateur(racine) {
+  const r = racine.querySelector('#ca-simu');
+  if (!r) return;
+  r.oninput = () => {
+    const h = Number(r.value) || 0;
+    racine.querySelector('#ca-simu-val').textContent = eur(h);
+    racine.querySelectorAll('.ca-simu-parts [data-part]').forEach(b => { b.textContent = eur(partRemuneration(h, Number(b.dataset.part))); });
+    r.style.setProperty('--pct', `${((h - r.min) / (r.max - r.min)) * 100}%`);
+  };
+  r.oninput();
+}
 
 // 8. La fiche métier, sur l'écran du réseau : ce qu'on attend de quelqu'un avant de
-// l'habiliter, et ce qu'on lui demande une fois qu'il l'est.
-const ficheMetier = () => `<div class="card btp-ref">
-  <div class="card-head"><h2>Fiche métier</h2>
-    <span class="grow"></span>
-    <span class="muted small">Manuel V5 &middot; §8</span>
-  </div>
-  <p class="btp-ref-phrase">${esc(FICHE_CHARGE_BTP.intitule)}</p>
-  <div class="btp-duo">
-    <div class="table-wrap"><table>
-      <thead><tr><th>Dimension</th><th>Attendu</th></tr></thead>
-      <tbody>${FICHE_CHARGE_BTP.dimensions.map(([d, a]) => `<tr>
-        <td><b>${esc(d)}</b></td><td class="small">${esc(a)}</td>
-      </tr>`).join('')}</tbody>
-    </table></div>
+// l'habiliter, et ce qu'on lui demande une fois qu'il l'est. Repliée par défaut :
+// c'est une référence qu'on ouvre, pas ce qu'on vient voir.
+const ficheMetier = () => `<details class="card bd-carte ca-fiche">
+  <summary>
+    <span class="ca-fiche-ico" aria-hidden="true">📘</span>
+    <span><b>Fiche métier — ${esc(FICHE_CHARGE_BTP.intitule)}</b>
+      <em>${FICHE_CHARGE_BTP.dimensions.length} compétences attendues, ${FICHE_CHARGE_BTP.missions.length} missions principales · Manuel V5 §8</em></span>
+    <span class="ca-fiche-plus">Déplier</span>
+  </summary>
+  <div class="ca-fiche-corps">
+    <div class="ca-dims">${FICHE_CHARGE_BTP.dimensions.map(([d, a]) => `<div><b>${esc(d)}</b><span>${esc(a)}</span></div>`).join('')}</div>
     <div>
       <h3 class="btp-ref-titre">Missions principales</h3>
       <ul class="btp-regles">${FICHE_CHARGE_BTP.missions.map(m => `<li>${esc(m)}</li>`).join('')}</ul>
     </div>
   </div>
-</div>`;
+</details>`;
 
 // ---------------------------------------------------------------- Le référentiel Expertise
 // Le manuel V6, propre au pôle Expertise, dit ce que le cabinet est, ce qu'il sait
@@ -2088,6 +2103,7 @@ export const btpChargesPage = {
   render(root) {
     if (guard(root)) return {};
     const coquille = poser(root);
+    let premierDessin = true;
 
     const draw = () => {
       // Qui voit quoi. La charge des autres sert à répartir les leads : c'est un geste
@@ -2114,53 +2130,97 @@ export const btpChargesPage = {
         ? chargesDAffaires().filter(u => !fichesReseau().some(f => f.profile_id === u.id))
         : [];
 
-      root.innerHTML = cadre('#/btp/charges', "Chargés d'affaires", `
-        <div class="card">
-          <div class="card-head"><h2>${scope.isDirection ? 'Le réseau' : 'Ma charge'}</h2>
-            <span class="muted small">${scope.isDirection ? 'Capacité et objectif se règlent fiche par fiche' : 'Capacité et objectif sont réglés par la direction'}</span>
-            <span class="grow"></span>
-            ${scope.isDirection ? `<button class="btn" id="ca-new">+ Chargé d'affaires</button>` : ''}
+      // Les chiffres du bandeau, sur les fiches visibles (la sienne seule pour un
+      // chargé d'affaires). Les fiches en sommeil ne comptent pas dans la capacité.
+      const actives = lignes.filter(l => l.f.actif !== false);
+      const avecCompte = actives.filter(l => l.charge);
+      const ptsPris = avecCompte.reduce((t, l) => t + l.points, 0);
+      const ptsMax = avecCompte.reduce((t, l) => t + l.max, 0);
+      const amoPrises = avecCompte.reduce((t, l) => t + l.charge.amo.length, 0);
+      const amoMax = avecCompte.reduce((t, l) => t + l.amoMax, 0);
+      const caReseau = avecCompte.reduce((t, l) => t + (l.charge.ca || 0), 0);
+      const objReseau = actives.reduce((t, l) => t + (Number(l.f.objectif_ca) || 0), 0);
+      const dispo = actives.filter(l => !l.sature).length;
+      const annee = String(new Date().getFullYear());
+      const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+      const vueRegardee = (scope.vueBtp && scope.vueBtp !== 'direction')
+        ? (db.byId('profiles', scope.vueBtp)?.full_name || 'ce membre de l’équipe') : '';
+      const tuile = ({ label, valeur, sous, puce }) => `
+        <div class="bd-tuile">
+          <span class="bd-tuile-lbl"><i style="background:${puce}"></i>${esc(label)}</span>
+          <b>${esc(String(valeur))}</b>
+          <span class="bd-tuile-sous">${esc(sous)}</span>
+        </div>`;
+
+      // ⚠ MÊME BANDEAU QUE LE TABLEAU DE BORD (08/12/2026, Élodie : « la A mais avec
+      // les encadrés des membres de l'équipe de la C »). Une carte par personne,
+      // puis les barèmes, les règles en tuiles, la rémunération avec simulateur, la
+      // fiche métier repliée. Styles : STYLE_ACCUEIL_BTP + STYLE_CHARGES_BTP.
+      root.innerHTML = cadre('#/btp/charges', "Chargés d'affaires", `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}
+        <div class="bd ca${premierDessin ? ' bd-anim' : ''}">
+          <section class="bd-bandeau">
+            <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+            <div class="bd-entete">
+              <div>
+                <p class="bd-sur">BTP Expertise</p>
+                <h1>Chargés d'affaires</h1>
+                ${vueRegardee ? `<p class="bd-vue-note">Vous regardez l’espace comme ${esc(vueRegardee)} : chiffres et missions sont les siens, vos droits ne changent pas.</p>` : ''}
+              </div>
+              <div class="bd-cmd">${selecteurVueBtp()}<span class="bd-date">${esc(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span>
+                ${scope.isDirection ? `<button type="button" class="ca-nouveau" id="ca-new">+ Chargé d'affaires</button>` : ''}</div>
+            </div>
+            <div class="bd-tuiles">
+              ${tuile({ label: scope.isDirection ? 'Chargés actifs' : 'Ma fiche', valeur: actives.length,
+                sous: scope.isDirection ? `${dispo} disponible${dispo > 1 ? 's' : ''}${sansFiche.length ? ` · ${sansFiche.length} sans fiche` : ''}` : (actives.length ? 'active' : 'pas encore créée'), puce: '#7FE0FF' })}
+              ${tuile({ label: 'Capacité utilisée', valeur: `${ptsPris} / ${ptsMax} pts`, sous: `${ptsMax ? Math.round((ptsPris / ptsMax) * 100) : 0} % ${scope.isDirection ? 'du réseau occupé' : 'de votre capacité'}`, puce: '#34D399' })}
+              ${tuile({ label: 'AMO actives', valeur: `${amoPrises} / ${amoMax}`, sous: `${CAPACITE_BTP.amoActives} au plus par personne`, puce: couleurMission('amo').couleur })}
+              ${tuile({ label: `CA produit ${annee}`, valeur: eur(caReseau), sous: objReseau ? `objectif ${eur(objReseau)}` : 'missions engagées cette année', puce: '#FFFFFF' })}
+            </div>
+          </section>
+
+          <div class="bd-corps">
+            <div class="ca-equipe">
+              ${lignes.map(l => carteMembre(l)).join('')}
+              ${scope.isDirection ? `<div class="ca-ajout">
+                <button type="button" class="ca-ajout-btn" data-nouveau="1"><span>+</span><b>Ajouter un chargé d'affaires</b></button>
+                ${sansFiche.length ? `<p class="muted small">Déjà sur le CRM, sans fiche :</p>
+                  <div class="ca-ajout-liste">${sansFiche.map(u => `<button type="button" class="ca-mini" data-creer="${u.id}">+ ${esc(u.full_name)}</button>`).join('')}</div>`
+                  : '<p class="muted small">Une personne peut figurer ici avant d’avoir un compte CRM.</p>'}
+              </div>` : (lignes.length ? '' : `<div class="card bd-carte"><div class="empty">Votre fiche de réseau n'a pas encore été créée : la direction la pose depuis cet écran. Le barème et la grille de rémunération ci-dessous restent valables.</div></div>`)}
+            </div>
+
+            <div class="bd-duo">${['expertise', 'amo'].map(m => tableauPoints(m)).join('')}</div>
+
+            <section class="ca-regles">${[
+              [String(CAPACITE_BTP.points), 'points par défaut', 'structurels, ajustables fiche par fiche'],
+              [String(CAPACITE_BTP.amoActives), 'AMO actives', 'au maximum en même temps'],
+              ['⟳', 'Expertise', 'ses points se libèrent à la clôture'],
+              ['⏳', 'AMO', 'elle occupe la capacité longtemps'],
+              ['🔗', 'Compte CRM', 'sans lui, pas de charge calculée'],
+            ].map(([a, b, c]) => `<div class="card bd-carte"><span class="ca-regle-v">${a}</span><b>${esc(b)}</b><span class="muted small">${esc(c)}</span></div>`).join('')}</section>
+            <p class="muted small ca-regle-note">La <b>charge structurelle</b> est la responsabilité totale du portefeuille ; la charge du moment peut être moindre.</p>
+
+            ${modeleRemuneration()}
+            ${ficheMetier()}
           </div>
-          <div class="table-wrap"><table>
-            <thead><tr>
-              <th>Chargé d'affaires</th>
-              <th>Charge structurelle</th>
-              <th class="num" style="color:${couleurMission('expertise').encre}">${marqueMission('expertise')}Expertise</th>
-              <th class="num" style="color:${couleurMission('amo').encre}">${marqueMission('amo')}AMO</th>
-              <th class="num">CA produit</th><th>Statut</th><th></th>
-            </tr></thead>
-            <tbody>${lignes.map(l => ligneReseau(l)).join('')
-              || `<tr><td colspan="7"><div class="empty">${scope.isDirection
-                ? 'Aucun chargé d\'affaires déclaré. « + Chargé d\'affaires » crée la première fiche — une personne peut y figurer avant d\'avoir un compte CRM.'
-                : 'Votre fiche de réseau n\'a pas encore été créée : la direction la pose depuis cet écran. Le barème et la grille de rémunération ci-dessous restent valables.'}</div></td></tr>`}</tbody>
-          </table></div>
-          ${sansFiche.length ? `<p class="muted small" style="margin-top:12px">Sur le CRM sans fiche de réseau : ${sansFiche.map(u => `<button type="button" class="btn ghost sm" data-creer="${u.id}">+ ${esc(u.full_name)}</button>`).join(' ')}</p>` : ''}
-        </div>
-
-        <div class="btp-duo">${['expertise', 'amo'].map(m => tableauPoints(m)).join('')}</div>
-
-        <div class="card">
-          <div class="card-head"><h2>Règles de capacité</h2></div>
-          <ul class="btp-regles">
-            <li><b>${CAPACITE_BTP.points} points</b> structurels par défaut, ajustables sur chaque fiche.</li>
-            <li><b>${CAPACITE_BTP.amoActives} AMO actives</b> au maximum en même temps.</li>
-            <li>La <b>charge structurelle</b> est la responsabilité totale du portefeuille ; la charge du moment peut être moindre.</li>
-            <li>Les points d'une <b>expertise se libèrent à sa clôture</b> ; ceux d'une <b>AMO occupent la capacité longtemps</b>.</li>
-            <li>Une fiche <b>sans compte CRM</b> n'a pas de charge calculée : ses missions ne peuvent pas lui être rattachées.</li>
-          </ul>
-        </div>
-
-        ${modeleRemuneration()}
-        ${ficheMetier()}`);
+        </div>`);
+      premierDessin = false;
 
       lierAffaires(root, draw);
-      const neuf = root.querySelector('#ca-new');
-      if (neuf) neuf.onclick = () => ficheCharge(null, draw);
+      lierSimulateur(root);
+      root.querySelectorAll('#ca-new, [data-nouveau]').forEach(b => b.onclick = () => ficheCharge(null, draw));
+      root.querySelectorAll('[data-tarifs]').forEach(b => b.onclick = () => editeurTarifs(draw));
       root.querySelectorAll('[data-fiche-ca]').forEach(b => b.onclick = () => ficheCharge(db.byId(TABLE_CHARGES, b.dataset.ficheCa), draw));
       // Fiche pré-remplie depuis un compte du CRM : pas d'id, donc une création.
       root.querySelectorAll('[data-creer]').forEach(b => b.onclick = () => {
         const u = db.byId('profiles', b.dataset.creer);
         ficheCharge({ nom: u.full_name, email: u.email, profile_id: u.id, actif: true }, draw);
+      });
+      // « Ses missions » : la page Missions, regardée comme cette personne — le même
+      // geste que le sélecteur de vue, en un clic depuis sa carte.
+      root.querySelectorAll('[data-ses-missions]').forEach(b => b.onclick = () => {
+        scope.poserVueBtp(b.dataset.sesMissions);
+        location.hash = HASH_MISSIONS;
       });
     };
 
@@ -2169,70 +2229,280 @@ export const btpChargesPage = {
   },
 };
 
-// Un tableau par métier plutôt qu'un seul melange : on cherche « combien pese une AMO
-// etendue », pas « quel est le bareme general ».
+// Le barème d'un métier : une pastille par niveau, à la taille de ce qu'il pèse.
+// Un tableau par métier plutôt qu'un seul mélange : on cherche « combien pèse une
+// AMO étendue », pas « quel est le barème général ».
 function tableauPoints(mission) {
   const c = couleurMission(mission);
   const lignes = NIVEAUX_BTP.filter(n => n.mission === mission);
-  return `<div class="card btp-bareme" style="${teinteMission(mission)}">
-    <div class="card-head">
-      <h2>${marqueMission(mission)}${esc(c.label)}</h2>
-      <span class="grow"></span>
-      <a class="btn ghost sm" href="${MISSIONS[mission].hash}">Voir les missions →</a>
-    </div>
-    <div class="table-wrap"><table>
-      <thead><tr><th>Niveau</th><th>Ce qu'il comprend</th><th>Tarif de travail</th><th class="num">Points</th></tr></thead>
-      <tbody>${lignes.map(n => `<tr>
-        <td><b>${esc(n.label.replace(/^(Expertise|AMO) ?/, '')) || esc(n.label)}</b></td>
-        <td class="small">${esc(n.contenu)}</td>
-        <td class="small">${esc(n.tarif)}</td>
-        <td class="num"><b class="btp-pts">${n.points}</b></td>
-      </tr>`).join('')}</tbody>
-    </table></div>
-    ${mission === 'amo'
-      ? `<p class="muted small" style="margin-top:10px">Honoraires : ${esc(HONORAIRES_AMO.taux)}, minimum ${eur(HONORAIRES_AMO.minimum)} HT.</p>`
-      : '<p class="muted small" style="margin-top:10px">Les points se libèrent à la clôture de la mission.</p>'}
-  </div>`;
+  return `<section class="card bd-carte ca-bareme" style="${teinteMission(mission)}">
+    <div class="bd-tete"><i class="bd-puce"></i><h2>Barème ${esc(c.label)}</h2>
+      ${scope.isDirection ? '<button type="button" class="ca-tarifs" data-tarifs="1">Modifier les tarifs</button>' : ''}
+      <a class="bd-lien" href="${MISSIONS[mission].hash}">Voir les missions →</a></div>
+    ${lignes.map(n => `<div class="ca-niveau">
+      <span class="ca-pts">${n.points}</span>
+      <div><b>${esc(n.label.replace(/^(Expertise|AMO) ?/, '')) || esc(n.label)}</b><span>${esc(n.contenu)}</span></div>
+      <em>${esc(n.tarif)}</em>
+    </div>`).join('')}
+    <p class="muted small ca-bareme-pied">${mission === 'amo'
+      ? `Honoraires : ${esc(HONORAIRES_AMO.taux)}, minimum ${eur(HONORAIRES_AMO.minimum)} HT.`
+      : 'Les points se libèrent à la clôture de la mission.'}</p>
+  </section>`;
 }
 
-// Une ligne du réseau : la jauge, les compteurs, et le détail des missions portées.
-function ligneReseau({ f, charge, max, amoMax, points, sature }) {
+// ⚠ L'ÉDITEUR DE LA GRILLE TARIFAIRE (08/12/2026, Élodie : « avoir la main pour
+// modifier les tarifs directement depuis cet écran et que ça mette
+// automatiquement à jour la fiche projet »). Il n'écrit qu'une ligne de
+// `settings` ; `tarifs-btp.js` la réapplique aux objets que la fiche projet, le
+// calculateur AMO et ces barèmes lisent déjà. Seuls les montants et les taux se
+// changent : les tranches portent des libellés écrits, voir `tarifs-btp.js`.
+function editeurTarifs(apres) {
+  const g = grilleTarifsBtp();
+  const D = GRILLE_DEFAUT;
+  const T = TARIFS_EXPERTISE;
+  const NOMS = { exp_preachat: 'Pré-achat', exp_reception: 'Réception de travaux', exp_desordres: 'Désordres & malfaçons' };
+  const nonDevis = (seuils) => seuils.filter(x => !x.devis);
+  const devis = (seuils) => seuils.find(x => x.devis)?.libelle;
+  const champ = (cle, libelle, valeur, defaut, unite = '€') => `<label class="tf-ligne">
+      <span>${esc(libelle)}</span>
+      <span class="tf-saisie"><input type="number" min="0" step="1" inputmode="decimal" data-tf="${cle}" value="${valeur}"><i>${unite}</i></span>
+      <small class="${valeur !== defaut ? 'tf-change' : ''}" data-tf-defaut="${cle}">${valeur !== defaut ? `origine ${esc(String(defaut))} ${unite}` : ''}</small>
+    </label>`;
+  const bloc = (titre, corps, pied = '') => `<section class="tf-bloc"><h3>${esc(titre)}</h3>${corps}${pied ? `<p class="tf-pied">${esc(pied)}</p>` : ''}</section>`;
+  const tranches = (cle, seuils) => nonDevis(seuils).map((x, i) => champ(`${cle}.${i}`, x.libelle, g[cle][i], D[cle][i])).join('');
+  const sp = T.specifique;
+
+  const m = openModal('Grille tarifaire — BTP Expertise', `
+    <style>
+      .tf { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+      .tf-bloc { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+      .tf-bloc h3 { margin: 0 0 6px; font-size: 13px; text-transform: none; letter-spacing: 0; color: var(--text); }
+      .tf-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: center; padding: 5px 0; }
+      .tf-ligne > span:first-child { font-size: 13px; }
+      .tf-saisie { display: inline-flex; align-items: center; gap: 6px; }
+      .tf-saisie input { width: 92px; text-align: right; }
+      .tf-saisie i { font-style: normal; color: var(--muted); font-size: 12px; width: 14px; }
+      .tf-ligne small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
+      .tf-ligne small:empty { display: none; }
+      .tf-ligne small.tf-change { color: #9A5600; }
+      .tf-pied { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
+      .tf-titre { grid-column: 1 / -1; margin: 6px 0 -4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+      .tf-titre.exp { color: #00729F; } .tf-titre.amo { color: #9A5600; }
+      .tf-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
+      .tf-actions .tf-origine { margin-right: auto; }
+    </style>
+    <p class="muted small">Les nouveaux prix s'appliquent tout de suite aux fiches projet et au calculateur, pour toute l'équipe.
+      Les fiches déjà enregistrées gardent le montant qu'elles portent. Les tranches (m², km, montants) ne changent pas : seuls les prix se modifient.</p>
+    <div class="tf">
+      <p class="tf-titre exp">Expertise — tarifs TTC</p>
+      ${bloc('Tarif de base', Object.keys(T.base).map(k => champ(`base.${k}`, NOMS[k] || k, g.base[k], D.base[k])).join(''))}
+      ${bloc('Supplément surface', tranches('surface', T.surface), `${devis(T.surface)} : sur devis.`)}
+      ${bloc('Supplément déplacement (aller simple)', tranches('deplacement', T.deplacement), `${devis(T.deplacement)} : sur devis.`)}
+      ${bloc('Pré-achat : type de bien', Object.keys(g.bien).map(k => champ(`bien.${k}`, k, g.bien[k], D.bien[k])).join('')
+        + champ('analyse', 'Analyse documentaire importante', g.analyse, D.analyse), `${sp.exp_preachat.valeurs.filter(v => v.devis).map(v => v.est).join(', ')} : sur devis. L'analyse documentaire vaut pour les trois expertises.`)}
+      ${bloc('Réception : montant des travaux', tranches('travaux', sp.exp_reception.seuils), `${devis(sp.exp_reception.seuils)} : sur devis.`)}
+      ${bloc('Désordres : nombre de désordres', tranches('desordres', sp.exp_desordres.seuils), `${devis(sp.exp_desordres.seuils)} : sur devis.`)}
+      <p class="tf-titre amo">AMO — honoraires</p>
+      ${bloc('Taux par palier de score', MATRICE_AMO.paliers.map((p, i) => champ(`amo.taux.${i}`, `Score ${p.min} à ${p.max}`, g.amo.taux[i], D.amo.taux[i], '%')).join(''),
+        'Le taux suggéré par la matrice ; la fourchette affichée aux clients en découle.')}
+      ${bloc("Minimum d'honoraires", champ('amo.minimum', 'Minimum HT', g.amo.minimum, D.amo.minimum), 'Sous ce montant, la fiche le signale sans forcer le calcul.')}
+    </div>
+    <div class="tf-actions">
+      <button class="btn ghost tf-origine" id="tf-origine" type="button">Revenir aux tarifs d'origine</button>
+      <button class="btn ghost" data-close type="button">Annuler</button>
+      <button class="btn" id="tf-ok" type="button">Enregistrer</button>
+    </div>`);
+
+  // Relit la saisie dans la forme de la grille : `base.exp_preachat`, `surface.1`…
+  const lire = () => {
+    const out = JSON.parse(JSON.stringify(g));
+    let vide = null;
+    m.querySelectorAll('[data-tf]').forEach(el => {
+      const v = el.value.trim() === '' ? NaN : Number(el.value.replace(',', '.'));
+      if (!Number.isFinite(v) || v < 0) vide = vide || el;
+      const chemin = el.dataset.tf.split('.');
+      let o = out;
+      while (chemin.length > 1) o = o[chemin.shift()];
+      o[chemin[0]] = v;
+    });
+    return { grille: out, vide };
+  };
+  const defautDe = (cle) => cle.split('.').reduce((o, k) => o?.[k], D);
+  m.querySelectorAll('[data-tf]').forEach(el => el.oninput = () => {
+    const d = defautDe(el.dataset.tf);
+    const note = m.querySelector(`[data-tf-defaut="${el.dataset.tf}"]`);
+    const change = Number(el.value) !== d;
+    note.textContent = change ? `origine ${d} ${el.nextElementSibling?.textContent || ''}` : '';
+    note.classList.toggle('tf-change', change);
+  });
+  m.querySelector('#tf-origine').onclick = () => {
+    m.querySelectorAll('[data-tf]').forEach(el => { el.value = defautDe(el.dataset.tf); el.oninput(); });
+  };
+  m.querySelector('#tf-ok').onclick = async () => {
+    const { grille, vide } = lire();
+    if (vide) { vide.focus(); toast('Un prix est vide ou négatif', 'warn'); return; }
+    const b = m.querySelector('#tf-ok');
+    b.disabled = true;
+    try {
+      await enregistrerTarifsBtp(grille);
+      closeModal();
+      toast('Grille tarifaire enregistrée');
+      apres?.();
+    } catch (e) {
+      b.disabled = false;
+      toast(`Enregistrement refusé : ${e.message || e}`, 'err');
+    }
+  };
+}
+
+// La carte d'un membre du réseau : qui, ce qu'il porte, ce qu'il produit, et ses
+// missions en étiquettes cliquables (elles ouvrent l'affaire).
+function carteMembre({ f, charge, max, amoMax, points, sature }) {
   const pct = (v) => (max ? Math.min(100, (v / max) * 100) : 0);
   const objectif = Number(f.objectif_ca) || 0;
   const cExp = couleurMission('expertise');
   const cAmo = couleurMission('amo');
-  // Deux segments dans la meme jauge : ce que pesent les expertises, ce que pesent les
-  // AMO. On lit d'un coup la charge ET sa composition, ce qu'un total seul cachait.
-  const jauge = `<div class="btp-jauge btp-jauge-duo">
-    <i style="width:${pct(charge ? charge.ptsExpertise : 0)}%;background:${cExp.couleur}" title="Expertise : ${charge ? charge.ptsExpertise : 0} pts"></i>
-    <i style="width:${pct(charge ? charge.ptsAmo : 0)}%;background:${cAmo.couleur}" title="AMO : ${charge ? charge.ptsAmo : 0} pts"></i>
-  </div>`;
-  return `<tr class="${f.actif === false ? 'btp-sommeil' : ''}">
-    <td>
-      <b>${esc(f.nom)}</b>
-      <div class="small muted">${esc(f.statut || '—')}${f.email ? ' · ' + esc(f.email) : ''}</div>
-      ${!f.profile_id ? '<div class="small muted">Pas de compte CRM : charge non calculée</div>' : ''}
-    </td>
-    <td class="btp-col-charge">
-      <div class="btp-jauge-val">${points} / ${max} pts${sature ? ' <span class="pill bad sm">saturé</span>' : ''}${charge && charge.sansNiveau ? ` <span class="muted" title="${charge.sansNiveau} mission(s) sans niveau : elles ne pèsent aucun point">· ${charge.sansNiveau} sans niveau</span>` : ''}</div>
-      ${jauge}
-    </td>
-    <td class="num"><span class="btp-compteur" style="${teinteMission('expertise')}">${charge ? charge.expertises : 0}<em>${charge ? charge.ptsExpertise : 0} pts</em></span></td>
-    <td class="num"><span class="btp-compteur ${charge && charge.amo.length >= amoMax ? 'plein' : ''}" style="${teinteMission('amo')}">${charge ? charge.amo.length : 0} / ${amoMax}<em>${charge ? charge.ptsAmo : 0} pts</em></span></td>
-    <td class="num">${charge && charge.ca ? eur(charge.ca) : '—'}${objectif ? `<div class="small muted">sur ${eur(objectif)}</div>` : ''}</td>
-    <td>${f.actif === false ? '<span class="pill">En sommeil</span>'
-      : sature ? '<span class="pill bad">Saturé</span>' : '<span class="pill ok">Disponible</span>'}</td>
-    <td class="num">${scope.isDirection ? `<button type="button" class="icon-btn" data-fiche-ca="${f.id}" title="Modifier la fiche">✎</button>` : ''}</td>
-  </tr>
-  ${charge && charge.siennes.length ? `<tr class="btp-detail"><td colspan="7">
-    ${charge.siennes.map(d => {
-      const n = niveauDe(d);
-      return `<button type="button" class="btp-chip" style="${teinteMission(missionDe(d))}" data-deal="${d.id}" title="${esc(d.title)}">
-        <i></i>${esc(d.title)}<span>${n ? n.points + ' pt' + (n.points > 1 ? 's' : '') : 'sans niveau'}</span>
-      </button>`;
-    }).join('')}
-  </td></tr>` : ''}`;
+  const initiales = String(f.nom || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
+  const etat = f.actif === false ? ['sommeil', 'En sommeil'] : sature ? ['sature', 'Saturé'] : ['dispo', 'Disponible'];
+  return `<section class="card bd-carte ca-membre${f.actif === false ? ' en-sommeil' : ''}">
+    <div class="ca-membre-tete">
+      <span class="ca-av">${esc(initiales)}</span>
+      <div class="ca-membre-id"><h3>${esc(f.nom)}</h3><span>${esc(f.statut || '—')}${f.email ? ' · ' + esc(f.email) : ''}</span></div>
+      <span class="ca-etat ${etat[0]}"><i></i>${etat[1]}</span>
+    </div>
+    <div class="ca-membre-corps">
+      ${charge ? `
+        <div class="ca-charge"><span class="muted small">Charge structurelle</span>
+          <b>${points}<small> / ${max} pts</small></b></div>
+        <div class="bd-jauge ca-jauge">
+          <i style="width:${pct(charge.ptsExpertise)}%;background:${cExp.couleur}" title="Expertise : ${charge.ptsExpertise} pts"></i>
+          <i style="width:${pct(charge.ptsAmo)}%;background:${cAmo.couleur}" title="AMO : ${charge.ptsAmo} pts"></i>
+        </div>
+        ${charge.sansNiveau ? `<p class="ca-alerte" title="Elles ne pèsent aucun point tant que le niveau n'est pas renseigné">${pluriel(charge.sansNiveau, 'mission')} sans niveau</p>` : ''}
+        <div class="ca-cases">
+          <div class="exp" style="${teinteMission('expertise')}"><span>Expertise</span><b>${charge.expertises}</b><em>${charge.ptsExpertise} pts</em></div>
+          <div class="amo${charge.amo.length >= amoMax ? ' plein' : ''}" style="${teinteMission('amo')}"><span>AMO</span><b>${charge.amo.length}<small>/${amoMax}</small></b><em>${charge.ptsAmo} pts</em></div>
+          <div class="ca"><span>CA ${new Date().getFullYear()}</span><b>${charge.ca ? eur(charge.ca) : '—'}</b><em>${objectif ? 'sur ' + eur(objectif) : 'sans objectif'}</em></div>
+        </div>
+        ${charge.siennes.length ? `<div class="ca-missions">${charge.siennes.map(d => {
+          const n = niveauDe(d);
+          return `<button type="button" class="ca-mission" style="${teinteMission(missionDe(d))}" data-deal="${d.id}" title="${esc(d.title)}">
+            <i></i><span>${esc(d.title)}</span><em>${n ? n.points + ' pt' + (n.points > 1 ? 's' : '') : 'sans niveau'}</em></button>`;
+        }).join('')}</div>` : '<p class="muted small">Aucune mission en cours.</p>'}`
+      : `<p class="ca-alerte">Pas de compte CRM relié : sa charge n'est pas calculée.</p>`}
+      ${scope.isDirection ? `<div class="ca-actions">
+        <button type="button" class="ca-mini" data-fiche-ca="${f.id}">✎ Modifier la fiche</button>
+        ${f.profile_id ? `<button type="button" class="ca-mini" data-ses-missions="${esc(f.profile_id)}">Voir ses missions →</button>` : ''}
+      </div>` : ''}
+    </div>
+  </section>`;
 }
+const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+// ⚠ STYLES DE L'ÉCRAN, ICI ET PAS DANS css/app.css (feuille travaillée en
+// parallèle). Préfixe `ca-` ; le bandeau et les cartes viennent de STYLE_ACCUEIL_BTP.
+const STYLE_CHARGES_BTP = `<style>
+.ca-nouveau { padding: 9px 16px; border-radius: 999px; border: 0; background: #fff; color: var(--accent-ink, #004B62); font-weight: 700; font-size: 13px; cursor: pointer; }
+.ca-nouveau:hover { background: #E3F4FC; }
+.ca .bd-tuile { cursor: default; }
+.ca-equipe { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
+.ca-membre { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.ca-membre.en-sommeil { opacity: .7; }
+.ca-membre-tete { display: flex; align-items: center; gap: 14px; padding: 18px 20px; background: linear-gradient(135deg, #E3F4FC, #FEF1E2); }
+.ca-av { width: 54px; height: 54px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--accent-ink, #004B62); color: #7FE0FF; font-family: var(--font-display); font-weight: 700; font-size: 18px; box-shadow: 0 0 0 4px #fff; }
+.ca-membre-id { min-width: 0; flex: 1; }
+.ca .ca-membre-id h3 { margin: 0; font-size: 18px; font-family: var(--font-display); text-transform: none; letter-spacing: -.01em; color: var(--text); line-height: 1.2; }
+.ca-membre-id span { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-etat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.ca-etat i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.ca-etat.dispo { background: #E3F6EE; color: #0E7A55; } .ca-etat.dispo i { animation: ca-pouls 2s infinite; }
+.ca-etat.sature { background: var(--red-soft); color: var(--red); }
+.ca-etat.sommeil { background: var(--card-2); color: var(--muted); }
+.ca-membre-corps { padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.ca-charge { display: flex; justify-content: space-between; align-items: baseline; }
+.ca-charge b { font-family: var(--font-display); font-size: 24px; } .ca-charge small { font-size: 14px; color: var(--muted); font-weight: 600; }
+.ca-jauge { height: 12px; margin: 0; }
+.ca-alerte { margin: 0; font-size: 12.5px; font-weight: 600; color: var(--amber); }
+.ca-cases { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ca-cases > div { padding: 10px 12px; border-radius: 14px; display: flex; flex-direction: column; min-width: 0; }
+.ca-cases .exp, .ca-cases .amo { background: var(--m-clair); color: var(--m-encre); }
+.ca-cases .amo.plein { box-shadow: inset 0 0 0 1.5px var(--m); }
+.ca-cases .ca { background: #E3F6EE; color: #0E7A55; }
+.ca-cases span { font-size: 12px; font-weight: 700; }
+.ca-cases b { font-family: var(--font-display); font-size: 22px; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ca-cases .ca b { font-size: 17px; }
+.ca-cases small { font-size: 13px; } .ca-cases em { font-style: normal; font-size: 11.5px; opacity: .85; }
+.ca-missions { display: flex; flex-wrap: wrap; gap: 6px; }
+.ca-mission { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; padding: 5px 9px; border-radius: 10px; border: 1px solid color-mix(in srgb, var(--m) 30%, transparent); background: var(--m-clair); color: var(--m-encre); font-size: 12px; font-weight: 600; cursor: pointer; }
+.ca-mission i { width: 7px; height: 7px; border-radius: 50%; background: var(--m); flex: none; }
+.ca-mission span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-mission em { font-style: normal; font-weight: 700; opacity: .8; white-space: nowrap; }
+.ca-mission:hover { border-color: var(--m); }
+.ca-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+.ca-mini { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--card); color: var(--accent-ink, #004B62); font-weight: 600; font-size: 12.5px; cursor: pointer; }
+.ca-mini:hover { border-color: var(--accent-ink, #004B62); }
+.ca-ajout { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 22px; min-height: 260px; border: 2px dashed #C9D6E3; border-radius: 20px; text-align: center; }
+.ca-ajout p { margin: 0; }
+.ca-ajout-btn { display: flex; flex-direction: column; align-items: center; gap: 10px; border: 0; background: none; color: var(--accent-ink, #004B62); cursor: pointer; font-size: 15px; }
+.ca-ajout-btn span { width: 56px; height: 56px; border-radius: 50%; background: #E3F4FC; display: grid; place-items: center; font-size: 28px; transition: transform .25s; }
+.ca-ajout-btn:hover span { transform: scale(1.1) rotate(90deg); }
+.ca-ajout-liste { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.ca-bareme .bd-tete { margin-bottom: 6px; }
+.ca-niveau { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+.ca-pts { width: 46px; height: 46px; border-radius: 14px; display: grid; place-items: center; background: var(--m); color: #fff; font-family: var(--font-display); font-size: 20px; font-weight: 700; }
+.ca-niveau b { display: block; font-size: 14px; } .ca-niveau b::first-letter { text-transform: uppercase; }
+.ca-niveau div > span { font-size: 12.5px; color: var(--muted); }
+.ca-niveau em { font-style: normal; font-size: 12.5px; font-weight: 700; color: var(--m-encre); white-space: nowrap; }
+.ca-bareme-pied { margin: 8px 0 0; }
+.ca-tarifs { margin-left: auto; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--m); background: #fff; color: var(--m-encre, var(--text)); font-weight: 700; font-size: 12px; cursor: pointer; }
+.ca-tarifs:hover { background: var(--m-clair, #F4F6F8); }
+.ca-tarifs + .bd-lien { margin-left: 12px; }
+.ca-regles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+.ca-regles .bd-carte { padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; }
+.ca-regle-v { font-family: var(--font-display); font-size: 26px; font-weight: 700; color: var(--accent-ink, #004B62); }
+.ca-regle-note { margin: -6px 4px 0; }
+.ca-sous { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+.ca-cles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-bottom: 16px; }
+.ca-cle-t { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.ca-split { display: flex; height: 46px; border-radius: 14px; overflow: hidden; margin-top: 10px; background: var(--card-2); }
+.ca-split i { display: flex; align-items: center; padding: 0 14px; font-style: normal; font-weight: 700; color: #fff; white-space: nowrap; background: linear-gradient(90deg, var(--accent-ink, #004B62), #0092B8); }
+.ca-split em { flex: 1; display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; font-style: normal; font-weight: 700; color: var(--accent-ink, #004B62); white-space: nowrap; }
+.ca-cle p { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.ca-simu { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; border-radius: 16px; background: var(--card-2); margin-bottom: 14px; }
+.ca-simu label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; }
+.ca-simu input[type=range] { flex: 1; accent-color: #0092B8; }
+.ca-simu output { font-family: var(--font-display); font-size: 22px; font-weight: 700; min-width: 100px; }
+.ca-simu-parts { display: flex; gap: 8px; flex-wrap: wrap; }
+.ca-simu-part { padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #E3F4FC; color: #00729F; }
+.ca-simu-part.apporte { background: #FEF1E2; color: #9A5600; }
+.ca-plis summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--accent-ink, #004B62); margin-bottom: 8px; }
+.ca-regle { margin: 12px 0 0; font-size: 13px; color: var(--muted); } .ca-regle b { color: var(--text); }
+.ca-fiche { padding: 0; }
+.ca-fiche summary { display: flex; align-items: center; gap: 14px; padding: 18px 22px; cursor: pointer; list-style: none; }
+.ca-fiche summary::-webkit-details-marker { display: none; }
+.ca-fiche-ico { width: 42px; height: 42px; flex: none; border-radius: 12px; background: #E3F4FC; display: grid; place-items: center; font-size: 20px; }
+.ca-fiche summary b { display: block; font-size: 15.5px; } .ca-fiche summary em { font-style: normal; font-size: 12.5px; color: var(--muted); }
+.ca-fiche-plus { margin-left: auto; font-weight: 600; font-size: 13px; color: var(--accent-ink, #004B62); white-space: nowrap; }
+.ca-fiche-plus::after { content: " ▾"; } .ca-fiche[open] .ca-fiche-plus::after { content: " ▴"; }
+.ca-fiche[open] .ca-fiche-plus { font-size: 0; } .ca-fiche[open] .ca-fiche-plus::after { font-size: 13px; content: "Replier ▴"; }
+.ca-fiche-corps { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 24px; padding: 0 22px 20px; }
+.ca-dims { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ca-dims div { padding: 10px 12px; border-radius: 12px; background: var(--card-2); }
+.ca-dims b { display: block; font-size: 13.5px; } .ca-dims span { font-size: 12.5px; color: var(--muted); }
+@keyframes ca-pouls { 0%, 100% { box-shadow: 0 0 0 0 rgba(18,184,134,.5); } 50% { box-shadow: 0 0 0 6px rgba(18,184,134,0); } }
+@keyframes ca-pop { 0% { transform: scale(.4); } 70% { transform: scale(1.12); } 100% { transform: scale(1); } }
+.bd-anim .ca-pts { animation: ca-pop .5s .45s both; }
+.bd-anim .ca-membre, .bd-anim .ca-ajout, .bd-anim .ca-regles .bd-carte { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .15s both; }
+.bd-anim .ca-split i { animation: bd-remplit 1.2s .5s both; }
+@media screen and (max-width: 1100px) { .ca-regles { grid-template-columns: repeat(3, minmax(0, 1fr)); } .ca-fiche-corps { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 640px) {
+  .ca-equipe { grid-template-columns: minmax(0, 1fr); }
+  .ca-regles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ca-cles, .ca-dims { grid-template-columns: minmax(0, 1fr); }
+  .ca-niveau { grid-template-columns: 40px minmax(0, 1fr); } .ca-niveau em { grid-column: 2; }
+  .ca-split i, .ca-split em { font-size: 12.5px; padding: 0 10px; }
+}
+</style>`;
 
 // ---------------------------------------------------------------- Base de données
 // L'onglet « Prospects » a disparu : il désignait exactement la même population que

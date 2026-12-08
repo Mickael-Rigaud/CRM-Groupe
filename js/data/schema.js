@@ -878,7 +878,10 @@ export const controleTaux = (suggere, final, motif) => {
   return {
     ecart,
     motifManquant: ecart && !String(motif || '').trim(),
-    validationDirection: Number(final) < 5,
+    // Le plancher suit la grille : le plus petit taux de la matrice, modifiable
+    // depuis l'écran Chargés d'affaires (voir `tarifs-btp.js`).
+    plancher: Math.min(...MATRICE_AMO.paliers.map(p => p.taux)),
+    validationDirection: Number(final) < Math.min(...MATRICE_AMO.paliers.map(p => p.taux)),
   };
 };
 

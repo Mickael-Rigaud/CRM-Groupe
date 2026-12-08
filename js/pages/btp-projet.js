@@ -1222,7 +1222,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     ${ctrl.ecart ? `
       <label class="mail-champ plein" style="margin-bottom:10px"><span>Motif de la dérogation *</span>
         <input id="fp-motif" value="${esc(v.motif)}" placeholder="Ex. opération importante, décision commerciale validée"></label>` : ''}
-    ${ctrl.validationDirection ? '<p class="mf-aide attention">Taux inférieur à 5 % : validation de la direction obligatoire.</p>' : ''}
+    ${ctrl.validationDirection ? `<p class="mf-aide attention">Taux inférieur à ${ctrl.plancher} % : validation de la direction obligatoire.</p>` : ''}
 
     <div class="mf-bloc-titre">Niveau de mission</div>
     <div class="mf-niveaux" style="${teinte()}">

@@ -3,6 +3,9 @@ import { CONFIG } from './config.js';
 import { db } from './data/db.js';
 import { scope } from './data/scope.js';
 import { ACTIVITIES, ROLES } from './data/schema.js';
+// La grille tarifaire BTP enregistrée par la direction : chargée dès le
+// démarrage, car la fiche projet s'ouvre depuis n'importe quel écran.
+import './data/tarifs-btp.js';
 import { esc, toast, isoDay, daysSince, closeModal, openModal , etiqueterColonnes } from './ui.js';
 import { pages, prechargerLesEcrans } from './pages/index.js';
 import { messagesNonLus, monterBulle } from './pages/messagerie.js';

@@ -1,0 +1,129 @@
+// La grille tarifaire de BTP Expertise, modifiable depuis l'écran
+// « Chargés d'affaires » (08/12/2026, demande d'Élodie : « avoir la main pour
+// modifier les tarifs directement depuis cet écran et que ça mette
+// automatiquement à jour la fiche projet »).
+//
+// ⚠ LES TARIFS NE SONT PAS RECOPIÉS, ILS SONT RÉÉCRITS SUR PLACE. La fiche
+// projet, le calculateur AMO et les barèmes lisent `TARIFS_EXPERTISE`,
+// `NIVEAUX_BTP`, `HONORAIRES_AMO` et `MATRICE_AMO` au moment du calcul : en
+// changeant les nombres DANS ces objets, chaque écran suit sans qu'on y touche.
+// Une copie à part aurait obligé à modifier chaque lecteur, et le premier oublié
+// aurait affiché l'ancien prix.
+//
+// La grille enregistrée vit dans `settings`, clé `btp_tarifs` (JSON), lisible par
+// tous, modifiable par la direction seule (migration 20261208100204). Sans
+// ligne, ce sont les valeurs écrites dans `schema.js` qui valent.
+//
+// ⚠ SEULS LES MONTANTS ET LES TAUX SE MODIFIENT, PAS LES TRANCHES. Les bornes
+// (100 m², 30 km, 50 000 €…) portent des libellés écrits en toutes lettres ;
+// les déplacer sans les réécrire afficherait « 101 à 150 m² » sur une tranche
+// qui n'est plus la bonne.
+import { db } from './db.js';
+import { TARIFS_EXPERTISE, NIVEAUX_BTP, HONORAIRES_AMO, MATRICE_AMO } from './schema.js';
+
+export const CLE_TARIFS_BTP = 'btp_tarifs';
+
+const T = TARIFS_EXPERTISE;
+const chiffres = (seuils) => seuils.filter(s => !s.devis).map(s => s.sup);
+
+// La grille telle que `schema.js` l'écrit, relevée AVANT toute réécriture.
+function grilleCourante() {
+  const sp = T.specifique;
+  return {
+    base: { ...T.base },
+    surface: chiffres(T.surface),
+    deplacement: chiffres(T.deplacement),
+    analyse: T.analyseDocumentaire,
+    bien: Object.fromEntries(sp.exp_preachat.valeurs.filter(v => !v.devis).map(v => [v.est, v.sup])),
+    travaux: chiffres(sp.exp_reception.seuils),
+    desordres: chiffres(sp.exp_desordres.seuils),
+    amo: { taux: MATRICE_AMO.paliers.map(p => p.taux), minimum: HONORAIRES_AMO.minimum },
+  };
+}
+export const GRILLE_DEFAUT = Object.freeze(JSON.parse(JSON.stringify(grilleCourante())));
+export const grilleTarifsBtp = () => grilleCourante();
+
+const nb = (v, defaut) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : defaut;
+};
+const eurTexte = (n) => Math.round(n).toLocaleString('fr-FR').replace(/ | /g, ' ');
+
+// Fusionne une grille enregistrée (éventuellement partielle ou ancienne) avec les
+// valeurs d'origine : une case absente ou illisible garde le tarif de schema.js.
+export function grilleComplete(g = {}) {
+  const D = GRILLE_DEFAUT;
+  const liste = (src, def) => def.map((d, i) => nb(src?.[i], d));
+  return {
+    base: Object.fromEntries(Object.entries(D.base).map(([k, d]) => [k, nb(g.base?.[k], d)])),
+    surface: liste(g.surface, D.surface),
+    deplacement: liste(g.deplacement, D.deplacement),
+    analyse: nb(g.analyse, D.analyse),
+    bien: Object.fromEntries(Object.entries(D.bien).map(([k, d]) => [k, nb(g.bien?.[k], d)])),
+    travaux: liste(g.travaux, D.travaux),
+    desordres: liste(g.desordres, D.desordres),
+    amo: { taux: liste(g.amo?.taux, D.amo.taux), minimum: nb(g.amo?.minimum, D.amo.minimum) },
+  };
+}
+
+function poser(seuils, valeurs) {
+  let i = 0;
+  for (const s of seuils) if (!s.devis) s.sup = valeurs[i++];
+}
+
+// Réécrit les objets de schema.js avec la grille donnée.
+export function appliquerTarifsBtp(brute) {
+  const g = grilleComplete(brute || {});
+  Object.assign(T.base, g.base);
+  poser(T.surface, g.surface);
+  poser(T.deplacement, g.deplacement);
+  T.analyseDocumentaire = g.analyse;
+  for (const v of T.specifique.exp_preachat.valeurs) if (!v.devis && v.est in g.bien) v.sup = g.bien[v.est];
+  poser(T.specifique.exp_reception.seuils, g.travaux);
+  poser(T.specifique.exp_desordres.seuils, g.desordres);
+
+  // AMO : les quatre paliers de la matrice, et la fourchette qui s'en déduit.
+  MATRICE_AMO.paliers.forEach((p, i) => { p.taux = g.amo.taux[i]; });
+  const mini = Math.min(...g.amo.taux), maxi = Math.max(...g.amo.taux);
+  const fourchette = mini === maxi ? `${mini}` : `${mini} à ${maxi}`;
+  HONORAIRES_AMO.taux = `${fourchette} % du montant TTC des travaux`;
+  HONORAIRES_AMO.minimum = g.amo.minimum;
+  MATRICE_AMO.paliers[0].regle = `Sous réserve du minimum de ${eurTexte(g.amo.minimum)} € HT`;
+  MATRICE_AMO.reserve = MATRICE_AMO.reserve.replace(/sous \d+(?:[.,]\d+)? %/, `sous ${mini} %`);
+
+  for (const n of NIVEAUX_BTP) {
+    if (n.mission === 'expertise' && n.key in g.base) n.tarif = `À partir de ${eurTexte(g.base[n.key])} € TTC`;
+    if (n.mission === 'amo') n.tarif = `${fourchette} % des travaux TTC`;
+  }
+  return g;
+}
+
+// La grille enregistrée, lue dans le cache.
+function lue() {
+  const brut = db.setting(CLE_TARIFS_BTP);
+  if (!brut) return null;
+  try { return JSON.parse(brut); } catch { return null; }
+}
+
+// Enregistre la grille (direction seule : la base refuse aux autres).
+export async function enregistrerTarifsBtp(grille) {
+  const g = grilleComplete(grille);
+  const value = JSON.stringify(g);
+  const existe = db.t('settings').some(s => s.key === CLE_TARIFS_BTP);
+  if (existe) await db.update('settings', CLE_TARIFS_BTP, { value });
+  else await db.insert('settings', { key: CLE_TARIFS_BTP, value });
+  appliquerTarifsBtp(g);
+  return g;
+}
+
+// Suivre la base : à chaque rechargement, la grille enregistrée est réappliquée
+// (et une ligne effacée ramène aux tarifs d'origine).
+let derniere;
+function suivre() {
+  const brut = db.setting(CLE_TARIFS_BTP) ?? null;
+  if (brut === derniere) return;
+  derniere = brut;
+  appliquerTarifsBtp(lue());
+}
+suivre();
+db.onChange(suivre);
