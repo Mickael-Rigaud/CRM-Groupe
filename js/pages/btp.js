@@ -1461,7 +1461,8 @@ const specialistesExpertise = () => `<div class="card btp-ref btp-garde pm" styl
   <div class="pm-grille">${SPECIALISTES_EXPERTISE.map(([sit, o], i) => `<div class="pm-tuile" style="--i:${i}">
     <span class="pm-num">${String(i + 1).padStart(2, '0')}</span>
     <p class="pm-sit"><span class="pm-eti">Quand</span>${esc(sit)}</p>
-    <div class="pm-vers"><span class="pm-eti">À qui</span><span class="pm-fleche" aria-hidden="true"><i></i></span><b>${esc(o)}</b></div>
+    <span class="pm-eti pm-eti-qui">À qui</span>
+    <div class="pm-vers"><span class="pm-fleche" aria-hidden="true"><i></i></span><b>${esc(o)}</b></div>
   </div>`).join('')}</div>
 </div>`;
 
@@ -3695,9 +3696,9 @@ const STYLE_MISSIONS_BTP = `<style>
 .pm-num { font-family: var(--font-display); font-weight: 800; font-size: 12px; color: var(--vif-encre); letter-spacing: .05em; }
 .pm-sit { margin: 0; font-weight: 700; font-size: 14px; color: #262C42; }
 .pm-eti { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--vif-encre); margin-bottom: 3px; }
-.pm-vers .pm-eti { margin: 0; flex: none; }
-.pm-vers { margin-top: auto; display: flex; align-items: center; gap: 10px; }
-.pm-vers b { font-size: 12.5px; font-weight: 600; color: #262C42; padding: 6px 10px; border-radius: 99px; background: #fff;
+.pm-eti-qui { margin: auto 0 -4px; }
+.pm-vers { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pm-vers b { flex: 1; min-width: 0; font-size: 12.5px; font-weight: 600; line-height: 1.35; color: #262C42; padding: 7px 11px; border-radius: 12px; background: #fff;
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--vif) 45%, #fff); transition: background .25s, color .25s, box-shadow .25s; }
 .pm-tuile:hover .pm-vers b { background: var(--vif); color: #fff; box-shadow: none; }
 .pm-fleche { position: relative; flex: none; width: 26px; height: 2px; background: var(--vif); border-radius: 2px; transition: width .3s; }
