@@ -2405,6 +2405,21 @@ const STYLE_CHARGES_BTP = `<style>
 .ca-nouveau { padding: 9px 16px; border-radius: 999px; border: 0; background: #fff; color: var(--accent-ink, #004B62); font-weight: 700; font-size: 13px; cursor: pointer; }
 .ca-nouveau:hover { background: #E3F4FC; }
 .ca .bd-tuile { cursor: default; }
+/* ⚠ BANDEAU COMPACT (08/12/2026, Élodie : « ça ressemble un peu trop à l'écran
+   tableau de bord, diminue la hauteur du bandeau »). Même dégradé, mais titre
+   plus petit et chiffres en bandes basses : la valeur à gauche, le libellé à
+   droite, au lieu des grandes tuiles du tableau de bord. */
+.ca .bd-bandeau { padding: 20px 28px 54px; }
+.ca .bd-entete { margin-bottom: 14px; align-items: center; }
+.ca .bd-sur { margin-bottom: 2px; font-size: 11.5px; }
+.ca .bd-entete h1 { font-size: 28px; }
+.ca .bd-tuiles { gap: 10px; }
+.ca .bd-tuile { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "v l" "v s"; column-gap: 12px; row-gap: 1px; align-items: center; padding: 9px 14px; border-radius: 14px; }
+.ca .bd-tuile:hover { transform: none; }
+.ca .bd-tuile b { grid-area: v; margin: 0; font-size: 24px; }
+.ca .bd-tuile-lbl { grid-area: l; font-size: 10.5px; }
+.ca .bd-tuile-sous { grid-area: s; font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ca .bd-corps { margin-top: -34px; }
 .ca-equipe { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; }
 .ca-membre { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
 .ca-membre.en-sommeil { opacity: .7; }
@@ -2501,6 +2516,10 @@ const STYLE_CHARGES_BTP = `<style>
   .ca-cles, .ca-dims { grid-template-columns: minmax(0, 1fr); }
   .ca-niveau { grid-template-columns: 40px minmax(0, 1fr); } .ca-niveau em { grid-column: 2; }
   .ca-split i, .ca-split em { font-size: 12.5px; padding: 0 10px; }
+  .ca .bd-bandeau { padding: 16px 16px 46px; } .ca .bd-entete h1 { font-size: 22px; }
+  .ca .bd-tuile { grid-template-columns: minmax(0, 1fr); grid-template-areas: "l" "v" "s"; padding: 8px 11px; row-gap: 2px; } .ca .bd-tuile b { font-size: 20px; }
+  .ca .bd-entete { margin-bottom: 12px; } .ca .bd-date { display: none; }
+  .ca .bd-corps { margin-top: -30px; }
 }
 </style>`;
 
