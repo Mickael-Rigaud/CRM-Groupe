@@ -35,9 +35,108 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { esc, toast } from '../ui.js';
 import { poserEspace } from './espace.js';
-import { cadreBtp as cadre } from './btp.js';
+import { cadreBtp as cadre, STYLE_ACCUEIL_BTP, STYLE_CHARGES_BTP,
+         selecteurVueBtp } from './btp.js';
 
 const KEY = 'btp';
+
+// ⚠ LE BANDEAU EST CELUI DES AUTRES ÉCRANS BTP, REPRIS ET NON REDESSINÉ
+// (08/12/2026). L'écran portait un en-tête blanc PUIS une bande foncée : deux
+// bandes pour un seul titre, et la bande foncée ne disait ni où l'on était, ni
+// quel jour, ni pour qui — le sélecteur de vue restait au-dessus, hors du
+// bandeau. Les classes `bd-` et `ca-` viennent de btp.js ; on ne réécrit ici
+// que les trois onglets, parce qu'un onglet de formation porte une phrase en
+// plus de son nom et de son compte.
+//
+// ⚠ LE BLOC EST EN LIGNE, PAS DANS css/app.css, et c'est délibéré : la
+// feuille est partagée par les quatre espaces et par les sessions qui y
+// travaillent en même temps. Même choix que STYLE_FICHE_CA et STYLE_BASE_BTP.
+// Les anciennes règles `.fm-barre` et `.fm-contenu` restent dans app.css sans
+// être émises : les retirer toucherait un fichier en chantier ailleurs.
+const STYLE_FORMATION_BTP = `<style>
+.fm .fm-themes { position: relative; display: flex; gap: 10px; flex-wrap: wrap; }
+.fm .fm-theme { display: grid; grid-template-columns: auto minmax(0,1fr) auto;
+  grid-template-areas: "i n c" "i q c"; column-gap: 11px; row-gap: 1px; align-items: center;
+  padding: 9px 15px; border-radius: 14px; cursor: pointer; text-align: left; min-width: 0;
+  color: #fff; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.26);
+  transition: transform .25s, background .25s, box-shadow .25s; }
+.fm .fm-theme:hover { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.4); transform: translateY(-2px); }
+.fm .fm-theme .fm-icone { grid-area: i; width: 20px; height: 20px; opacity: .85; }
+/* Le libellé et la phrase vivent dans un span : display:contents les rend à la
+   grille du bouton, sinon ils formeraient une colonne à eux et le compte
+   tomberait sous le titre. */
+.fm .fm-theme-t { display: contents; }
+.fm .fm-theme-t b { grid-area: n; font-size: 11px; font-weight: 700; letter-spacing: .07em;
+  text-transform: uppercase; color: rgba(255,255,255,.92); white-space: nowrap; }
+.fm .fm-theme-t span { grid-area: q; font-size: 11.5px; line-height: 1.3; opacity: .74; }
+.fm .fm-theme-n { grid-area: c; font-family: var(--font-display); font-size: 23px;
+  font-weight: 700; line-height: 1.15; opacity: 1; }
+.fm .fm-theme.on { background: #fff; border-color: #fff; color: var(--accent-ink, #004B62);
+  box-shadow: inset 0 -4px 0 var(--p), 0 14px 30px -18px rgba(0,0,0,.45); }
+.fm .fm-theme.on .fm-theme-t b { color: var(--muted); }
+.fm .fm-theme.on .fm-theme-t span { color: var(--muted); opacity: 1; }
+.fm .fm-theme.on .fm-icone,
+.fm .fm-theme.on .fm-theme-n { color: var(--p); opacity: 1; }
+.fm .fm-theme.on:hover { transform: none; }
+.fm .bd-bandeau { padding: 20px 28px 64px; }
+.fm .bd-corps { margin-top: -42px; }
+.fm-carte { padding: 18px 20px 20px; }
+.fm-depot { cursor: pointer; }
+/* ⚠ LES DOUZE SIGNAUX SE REPLIENT (08/12/2026) : deplies, ils faisaient quatre
+   ecrans de defilement et on ne retrouvait pas celui qu'on cherchait. Ces
+   regles portent DEUX classes (.fm .at-signal) : elles passent donc devant
+   celles de css/app.css, qu'une autre session reecrit en ce moment. */
+.fm .at-signaux { gap: 9px; }
+.fm .at-signal { padding: 0; overflow: hidden; }
+/* Douze lignes qui se soulevent au survol, c'est un ecran qui gigote : on
+   garde l'ombre, on retire le deplacement. */
+.fm .at-signal:hover { transform: none; }
+.fm .at-signal > summary {
+  display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+  padding: 11px 15px; margin: 0; border-bottom: 0; cursor: pointer;
+  list-style: none; transition: background .15s;
+}
+.fm .at-signal > summary::-webkit-details-marker { display: none; }
+.fm .at-signal > summary:hover { background: var(--card-2); }
+.fm .at-signal > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fm .at-signal[open] > summary { border-bottom: 1px solid var(--line); }
+/* Le remplisseur .grow du CRM n'a pas de propriete flex : sans cette ligne,
+   les renvois et le chevron collaient au titre et changeaient de place a
+   chaque ligne. Ici ils tiennent la droite, les douze chevrons sont alignes. */
+.fm .at-signal > summary .grow { flex: 1 1 auto; }
+.fm .at-signal-renvois { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+.fm .at-signal-chev { width: 17px; height: 17px; flex: none; color: var(--muted); transition: transform .18s; }
+.fm .at-signal[open] .at-signal-chev { transform: rotate(180deg); }
+.fm .at-signal-corps { padding: 12px 15px 0; }
+.fm .at-signal-dire { margin: 11px 15px 0; }
+.fm .at-signal-liens { display: flex; gap: 7px; flex-wrap: wrap; padding: 11px 15px 0; }
+.fm .at-signal[open] { padding-bottom: 14px; }
+/* La ligne du haut : le compte a gauche, le geste « tout voir » a droite. */
+.fm .at-sg-barre { display: flex; align-items: center; gap: 10px; margin: 0 0 11px; }
+.fm .at-sg-compte { font-size: 12px; font-weight: 700; color: var(--muted); }
+.fm .at-sg-tout {
+  margin-left: auto; border: 1px solid var(--line); background: var(--card);
+  color: var(--text); font: inherit; font-size: 12px; font-weight: 700;
+  padding: 6px 13px; border-radius: 999px; cursor: pointer; transition: border-color .15s, color .15s;
+}
+.fm .at-sg-tout:hover { border-color: var(--accent); color: var(--accent-ink); }
+/* Sur un telephone la ligne repliee faisait 129 px : en rangee souple, le
+   titre tenait sur deux lignes, puis les renvois partaient sur une troisieme.
+   En grille, le titre occupe la colonne du milieu et les renvois disparaissent
+   -- ils restent dans le corps deplie, en boutons. */
+@media screen and (max-width: 700px) {
+  .fm .at-signal > summary { display: grid; grid-template-columns: auto minmax(0,1fr) auto; }
+  .fm .at-signal > summary .grow,
+  .fm .at-signal-renvois { display: none; }
+}
+/* Sous 1000 px les trois onglets s'empilent : côte à côte, la phrase passerait
+   sur trois lignes et le compte se collerait au titre. */
+@media screen and (max-width: 1000px) {
+  .fm .fm-themes { display: grid; grid-template-columns: 1fr; }
+  .fm .bd-bandeau { padding: 18px 18px 58px; }
+  .fm-carte { padding: 14px 14px 16px; }
+}
+</style>`;
 const SEAU = 'btp-atlas';
 
 // ⚠ LE TRI EST UNE PRÉFÉRENCE, PAS UNE DONNÉE : il vit dans le navigateur, pas
@@ -286,7 +385,11 @@ export const btpAtlasPage = {
     // `vue` : 'fiches' | 'signaux' | 'visites'. `ouverte` : le numéro affiché
     // — une fiche ou une visite selon la vue, jamais les deux à la fois.
     // `couleur` : le niveau d'alerte retenu, ou null pour les trois.
-    const etat = { vue: 'fiches', ouverte: null, q: '', couleur: null, tri: lireTri() };
+    // `signauxOuverts` porte les numeros deplies de la vue Signaux. Il ne se
+    // vide PAS en changeant de thematique, contrairement a `ouverte` : revenir
+    // aux signaux apres un detour dans les fiches doit les retrouver tels quels.
+    const etat = { vue: 'fiches', ouverte: null, q: '', couleur: null, tri: lireTri(),
+      signauxOuverts: [] };
 
     // ⚠ UNE FICHE S'OUVRE PAR L'ADRESSE : `#/btp/atlas?fiche=14`. C'est ce qui
     // permet à la check-list de visite de renvoyer VRAIMENT sur la planche au
@@ -318,48 +421,59 @@ export const btpAtlasPage = {
       // chacune porte son rôle en une phrase, parce que « Signaux d'alerte »
       // et « Visites guidées » ne disent pas d'eux-mêmes ce qu'on y trouve.
       // C'est un écran de FORMATION : il commence par dire ce qu'on y apprend.
+      // ⚠ UNE COULEUR PAR THÉMATIQUE depuis le 08/12/2026 : les trois cartes
+      // sont devenues les onglets du bandeau, et la teinte y tient le rôle de
+      // la pastille des onglets de la Base de données — lisere sous l'onglet
+      // ouvert, icône et compte. Deux teintes du logo (cyan, orange) et le vert
+      // des niveaux d'alerte : l'orange au signal qui arrête, le vert au cas
+      // concret qui se résout.
       const THEMES = [
-        { cle: 'fiches',  titre: 'Fiches Atlas visuels', n: toutes.length,
+        { cle: 'fiches',  titre: 'Fiches Atlas visuels', n: toutes.length, puce: '#0BBBF6',
           quoi: 'Reconna\u00eetre une pathologie sur la planche' },
-        { cle: 'signaux', titre: "Signaux d'alerte", n: signaux().length,
+        { cle: 'signaux', titre: "Signaux d'alerte", n: signaux().length, puce: '#FF8A00',
           quoi: 'Savoir quand ce n\u2019est plus votre r\u00f4le' },
-        { cle: 'visites', titre: 'Les visites techniques guid\u00e9es', n: visites().length,
+        { cle: 'visites', titre: 'Les visites techniques guid\u00e9es', n: visites().length, puce: '#34D399',
           quoi: 'Le raisonnement complet, du client au rapport' },
       ];
-      const corps = etat.vue === 'signaux' ? vueSignaux()
+      const corps = etat.vue === 'signaux' ? vueSignaux(etat)
                   : etat.vue === 'visites' ? vueVisites(etat)
                   : vueFiches(filtrees, ouverte, etat);
 
-      root.innerHTML = cadre('#/btp/atlas', 'Formation', `
-        <!-- \u26a0 LE CHOIX SE FAIT SUR FOND PROFOND, LE CONTENU SUR FOND CLAIR.
-             L'\u00e9cran \u00e9tait uniform\u00e9ment blanc : trois cartes p\u00e2les au-dessus
-             d'une quatri\u00e8me, rien ne disait o\u00f9 l'on choisissait et o\u00f9 l'on
-             lisait. Deux zones de valeur oppos\u00e9e donnent cette lecture sans
-             un mot, et la carte du contenu vient \u00e0 cheval dessus. -->
-        <div class="fm-barre">
-          <div class="fm-themes" role="tablist" aria-label="Th\u00e9matiques de la formation">
-            ${THEMES.map(o => `
-              <button type="button" class="fm-theme${etat.vue === o.cle ? ' on' : ''}"
-                data-vue="${o.cle}" role="tab" aria-selected="${etat.vue === o.cle}">
-                ${icone(o.cle)}
-                <span class="fm-theme-t">
-                  <b>${esc(o.titre)}</b>
-                  <span>${esc(o.quoi)}</span>
-                </span>
-                <span class="fm-theme-n">${o.n}</span>
-              </button>`).join('')}
+      const jour = new Date().toLocaleDateString('fr-FR',
+        { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+      root.innerHTML = cadre('#/btp/atlas', 'Formation',
+        `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_FORMATION_BTP}
+        <div class="bd ca fm">
+          <section class="bd-bandeau">
+            <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+            <div class="bd-entete">
+              <div>
+                <p class="bd-sur">BTP Expertise</p>
+                <h1>Formation</h1>
+              </div>
+              <div class="bd-cmd">${selecteurVueBtp()}<span class="bd-date">${esc(jour)}</span>
+                ${scope.isDirection && !db.demo ? `
+                  <label class="ca-nouveau fm-depot">Déposer des images
+                    <input type="file" id="at-depot" accept="image/jpeg,image/png,image/webp" multiple hidden>
+                  </label>` : ''}</div>
+            </div>
+            <div class="fm-themes" role="tablist" aria-label="Thématiques de la formation">
+              ${THEMES.map(o => `
+                <button type="button" class="fm-theme${etat.vue === o.cle ? ' on' : ''}"
+                  data-vue="${o.cle}" role="tab" aria-selected="${etat.vue === o.cle}" style="--p:${o.puce}">
+                  ${icone(o.cle)}
+                  <span class="fm-theme-t">
+                    <b>${esc(o.titre)}</b>
+                    <span>${esc(o.quoi)}</span>
+                  </span>
+                  <span class="fm-theme-n">${o.n}</span>
+                </button>`).join('')}
+            </div>
+          </section>
+
+          <div class="bd-corps">
+            <div class="card bd-carte fm-carte">${corps}</div>
           </div>
-        </div>
-        <div class="card fm-contenu">
-          ${scope.isDirection && !db.demo ? `
-            <div class="card-head">
-              <span class="grow"></span>
-              <label class="btn ghost sm" style="cursor:pointer">
-                D\u00e9poser des images
-                <input type="file" id="at-depot" accept="image/jpeg,image/png,image/webp" multiple hidden>
-              </label>
-            </div>` : ''}
-          ${corps}
         </div>`);
 
       lier(root, etat, dessine);
@@ -467,11 +581,12 @@ function vueFiches(liste, ouverte, etat) {
 // nommés par ce qu'on doit FAIRE — tout de suite, noter, dire — et la phrase
 // au client rendue telle quelle : elle est écrite pour éviter à la fois
 // l'alarmisme et la promesse imprudente, la reformuler perdrait les deux.
-function vueSignaux() {
+function vueSignaux(etat) {
   const l = signaux().slice().sort((a, b) => a.numero - b.numero);
   if (!l.length) {
     return `<div class="empty">Les douze signaux s'importent avec le contenu de l'atlas.</div>`;
   }
+  const ouverts = etat.signauxOuverts || [];
   return `
     <!-- \u26a0 LA PHRASE D'AVERTISSEMENT EST ENCADR\u00c9E, PAS SEULEMENT COLOR\u00c9E. En
          texte orange nu elle se lisait comme une coquetterie de mise en page ;
@@ -482,15 +597,25 @@ function vueSignaux() {
         il porte sur la stabilit\u00e9 ou la s\u00e9curit\u00e9 des personnes.
         <b>On s'arr\u00eate, on s\u00e9curise, on documente, et on fait intervenir un sp\u00e9cialiste.</b></p>
     </div>
+    <div class="at-sg-barre">
+      <span class="at-sg-compte">${l.length} signaux</span>
+      <button type="button" class="at-sg-tout" data-sg-tout>${ouverts.length >= l.length
+        ? 'Tout replier' : 'Tout d\u00e9plier'}</button>
+    </div>
     <div class="at-signaux">
-      ${l.map(s => `
-        <div class="at-signal">
-          <div class="at-signal-tete">
+      ${l.map(s => {
+        const renvois = s.fiches || [];
+        return `
+        <details class="at-signal" data-signal="${s.numero}"${ouverts.includes(s.numero) ? ' open' : ''}>
+          <summary class="at-signal-tete">
             <span class="at-signal-num">${num(s.numero)}</span>
             <b>${esc(s.titre)}</b>
             <span class="grow"></span>
-            ${(s.fiches || []).map(n => `<button type="button" class="at-signal-fiche" data-vers-fiche="${n}">Fiche ${num(n)} \u2192</button>`).join(' ')}
-          </div>
+            ${renvois.length ? `<span class="at-signal-renvois">Fiche${renvois.length > 1 ? 's' : ''}
+              ${renvois.map(n => num(n)).join('\u00a0\u00b7\u00a0')}</span>` : ''}
+            <svg class="at-signal-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"
+              fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </summary>
           <!-- \u26a0 TROIS COLONNES SUR UN GRAND \u00c9CRAN, empil\u00e9es en dessous : ces
                trois consignes se lisent D'UN COUP devant le mur, et non l'une
                apr\u00e8s l'autre en faisant d\u00e9filer. -->
@@ -500,7 +625,13 @@ function vueSignaux() {
             ${s.a_noter ? `<p class="at-signal-l"><em>\u00c0 noter et photographier</em>${esc(s.a_noter)}</p>` : ''}
           </div>
           ${s.dire_au_client ? `<p class="at-signal-dire">\u00ab\u00a0${esc(s.dire_au_client)}\u00a0\u00bb</p>` : ''}
-        </div>`).join('')}
+          <!-- \u26a0 LES RENVOIS CLIQUABLES SONT ICI, PAS DANS LE <summary> : un clic
+               dans la ligne replierait le signal avant d'ouvrir la fiche. -->
+          ${renvois.length ? `<div class="at-signal-liens">${renvois
+            .map(n => `<button type="button" class="at-signal-fiche" data-vers-fiche="${n}">Fiche ${num(n)} \u2192</button>`)
+            .join('')}</div>` : ''}
+        </details>`;
+      }).join('')}
     </div>`;
 }
 
@@ -825,6 +956,27 @@ function lier(root, etat, dessine) {
   root.querySelectorAll('[data-fiche]').forEach(b => b.onclick = () => {
     etat.ouverte = Number(b.dataset.fiche); dessine();
   });
+
+  // ⚠ OUVRIR UN SIGNAL NE REDESSINE RIEN. Le navigateur a déjà ouvert le
+  // <details> ; redessiner replacerait la liste en haut et on perdrait la
+  // position de défilement, alors qu'on vient de cliquer au milieu.
+  const totalSignaux = signaux().length;
+  const majTout = () => {
+    const b = root.querySelector('[data-sg-tout]');
+    if (b) b.textContent = etat.signauxOuverts.length >= totalSignaux ? 'Tout replier' : 'Tout déplier';
+  };
+  root.querySelectorAll('[data-signal]').forEach(d => d.addEventListener('toggle', () => {
+    const n = Number(d.dataset.signal);
+    etat.signauxOuverts = etat.signauxOuverts.filter(x => x !== n);
+    if (d.open) etat.signauxOuverts.push(n);
+    majTout();
+  }));
+  const tout = root.querySelector('[data-sg-tout]');
+  if (tout) tout.onclick = () => {
+    const ouvrir = etat.signauxOuverts.length < totalSignaux;
+    etat.signauxOuverts = ouvrir ? signaux().map(x => x.numero) : [];
+    dessine();
+  };
   // Revenir au sommaire, c'est refermer la fiche : il n'y a pas d'autre état.
   const retour = root.querySelector('[data-sommaire]');
   if (retour) retour.onclick = () => { etat.ouverte = null; dessine(); };

@@ -169,7 +169,7 @@ const ONGLETS = [
 // l'historique cesserait de dire qui a fait quoi. Seule la population
 // regardée change ; les droits, les boutons et la signature restent ceux de
 // la direction, et le bandeau le dit.
-const selecteurVueBtp = () => {
+export const selecteurVueBtp = () => {
   if (!scope.isDirection) return '';
   const vue = scope.vueBtp;
   const nomDirection = scope.producteursDirectionBtp()
@@ -884,7 +884,7 @@ function rangCharge(g) {
 // commune est retravaillée en parallèle, et tout est préfixé `bd-` pour ne rien
 // toucher ailleurs. Les couleurs de métier arrivent par `--m` / `--m-encre`
 // (teinteMission), le bleu du bandeau par `--accent-ink`, celui du menu.
-const STYLE_ACCUEIL_BTP = `<style>
+export const STYLE_ACCUEIL_BTP = `<style>
 .bd { --bd-ombre: 0 20px 44px -34px rgba(0,40,60,.55); }
 /* L'en-tête de la coquille s'efface sur CET écran seulement (:has), et le corps
    perd ses marges pour que le bandeau aille d'un bord à l'autre. */
@@ -3442,7 +3442,7 @@ const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
 // ⚠ STYLES DE L'ÉCRAN, ICI ET PAS DANS css/app.css (feuille travaillée en
 // parallèle). Préfixe `ca-` ; le bandeau et les cartes viennent de STYLE_ACCUEIL_BTP.
-const STYLE_CHARGES_BTP = `<style>
+export const STYLE_CHARGES_BTP = `<style>
 .ca-nouveau { padding: 9px 16px; border-radius: 999px; border: 0; background: #fff; color: var(--accent-ink, #004B62); font-weight: 700; font-size: 13px; cursor: pointer; }
 .ca-nouveau:hover { background: #E3F4FC; }
 .ca .bd-tuile { cursor: default; }
