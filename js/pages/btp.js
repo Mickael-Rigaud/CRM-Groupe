@@ -3442,15 +3442,14 @@ const STYLE_MISSIONS_BTP = `<style>
    bleu nuit vers la couleur vive du métier, filet cyan | orange en tête comme les deux bâtiments du logo. */
 .mi-expertise { --vif: #0BBBF6; --vif-encre: #0A7FB5; }
 .mi-amo { --vif: #FF8A00; --vif-encre: #B35F00; }
-.mi-expertise .bd-bandeau { background: linear-gradient(115deg, #262C42 0%, #0A93D4 38%, #0BBBF6 72%, #4FD3FF 100%); }
-.mi-amo .bd-bandeau { background: linear-gradient(115deg, #262C42 0%, #E87A00 38%, #FF8A00 72%, #FFA43D 100%); }
-.mi .bd-bandeau::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 5px;
-  background: linear-gradient(90deg, #0BBBF6 0 50%, #FF8A00 50% 100%); }
-.mi-expertise .bd-halo-1 { background: radial-gradient(circle, rgba(11,187,246,.7), transparent 65%); }
-.mi-expertise .bd-halo-2 { background: radial-gradient(circle, rgba(170,232,255,.4), transparent 65%); }
-.mi-amo .bd-halo-1 { background: radial-gradient(circle, rgba(255,170,60,.7), transparent 65%); }
-.mi-amo .bd-halo-2 { background: radial-gradient(circle, rgba(255,214,150,.4), transparent 65%); }
-.mi-expertise .bd-sur { color: #FFB45C; } .mi-amo .bd-sur { color: #9FE6FF; }
+.mi-expertise .bd-bandeau { background: #0BBBF6; }
+.mi-amo .bd-bandeau { background: #FF8A00; }
+/* « Mieux sans dégradé » (08/12) : aplat de la couleur du logo, halos et filet
+   cyan | orange retirés (sur l'aplat, une moitié du filet disparaissait). */
+.mi .bd-halo { display: none; }
+.mi .bd-entete h1, .mi .btp-metier { text-shadow: 0 1px 2px rgba(38,44,66,.25); }
+.mi .btp-metier.on { text-shadow: none; }
+.mi-expertise .bd-sur, .mi-amo .bd-sur { color: #262C42; }
 .mi .btp-metier.on { box-shadow: inset 0 -4px 0 var(--mc), 0 14px 30px -18px rgba(0,0,0,.45); }
 .mi .btp-metier.on .btp-metier-nom { color: #262C42; }
 .mi .bd-corps > .card, .mi .bd-corps > .btp-duo > .card { border-top: 5px solid var(--vif); }
