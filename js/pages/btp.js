@@ -750,8 +750,10 @@ export const btpHomePage = {
 
       // ⚠ LE BANDEAU REPREND LE BLEU DU MENU (`--accent-ink`, #004B62) en dégradé
       // vers un bleu plus clair — choix d'Élodie le 08/12/2026, sur quatre
-      // propositions (la version « nuit » était trop sombre). Les chiffres clés y
-      // sont posés, les cartes blanches le chevauchent.
+      // propositions (la version « nuit » était trop sombre). Il REMPLACE l'en-tête
+      // blanc de la coquille (« le bandeau qui monte en haut », 08/12) : titre,
+      // sélecteur de vue et date y sont posés avec les chiffres clés, sur toute la
+      // largeur, et les cartes blanches le chevauchent.
       // L'animation d'entrée ne joue qu'au premier dessin : `draw()` est rappelé à
       // chaque actualisation des données, et la page ne doit pas se rejouer à chaque
       // fois.
@@ -763,11 +765,23 @@ export const btpHomePage = {
           ${note ? `<span class="bd-tuile-note">${esc(note)}</span>` : ''}
         </a>`;
       const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+      // La vue « comme quelqu'un » : le bandeau d'alerte de la coquille est masqué
+      // sur cet écran (il s'intercalerait au-dessus du bandeau), on le redit ici.
+      const vueRegardee = (scope.vueBtp && scope.vueBtp !== 'direction')
+        ? (db.byId('profiles', scope.vueBtp)?.full_name || 'ce membre de l’équipe') : '';
 
       root.innerHTML = cadre('#/btp', 'Tableau de bord', `${STYLE_ACCUEIL_BTP}
         <div class="bd${premierDessin ? ' bd-anim' : ''}">
           <section class="bd-bandeau">
             <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+            <div class="bd-entete">
+              <div>
+                <p class="bd-sur">BTP Expertise</p>
+                <h1>Tableau de bord</h1>
+                ${vueRegardee ? `<p class="bd-vue-note">Vous regardez l’espace comme ${esc(vueRegardee)} : chiffres et missions sont les siens, vos droits ne changent pas.</p>` : ''}
+              </div>
+              <div class="bd-cmd">${selecteurVueBtp()}<span class="bd-date">${esc(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
+            </div>
             <div class="bd-tuiles">
               ${tuile({ label: 'Nouvelles demandes', valeur: nouveaux.length, sous: 'nouveau et RDV tel', puce: '#7FE0FF', href: '#/pipeline/btp' })}
               ${tuile({ label: 'Missions en cours', valeur: enCours.length, sous: 'expertise et AMO confondues', puce: couleurMission('amo').couleur, href: '#/btp/expertise' })}
@@ -870,21 +884,38 @@ function rangCharge(g) {
 // (teinteMission), le bleu du bandeau par `--accent-ink`, celui du menu.
 const STYLE_ACCUEIL_BTP = `<style>
 .bd { --bd-ombre: 0 20px 44px -34px rgba(0,40,60,.55); }
-.bd-bandeau { position: relative; overflow: hidden; border-radius: 22px; padding: 22px 22px 74px;
+/* L'en-tête de la coquille s'efface sur CET écran seulement (:has), et le corps
+   perd ses marges pour que le bandeau aille d'un bord à l'autre. */
+.esp-main:has(> .esp-body > .bd) > .esp-head { display: none; }
+.esp-body:has(> .bd) { padding: 0 0 50px; }
+.esp-body:has(> .bd) > .esp-vue-bandeau { display: none; }
+.bd-bandeau { position: relative; overflow: hidden; padding: 32px 28px 92px;
   background: linear-gradient(115deg, var(--accent-ink, #004B62) 0%, #006B88 50%, #0092B8 100%); }
 .bd-halo { position: absolute; border-radius: 50%; pointer-events: none; }
 .bd-halo-1 { width: 520px; height: 520px; top: -260px; right: -80px; background: radial-gradient(circle, rgba(0,187,246,.55), transparent 65%); animation: bd-derive 18s ease-in-out infinite; }
 .bd-halo-2 { width: 440px; height: 440px; bottom: -280px; left: 120px; background: radial-gradient(circle, rgba(247,147,30,.5), transparent 65%); animation: bd-derive 24s ease-in-out infinite reverse; }
+.bd-entete { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 26px; }
+.bd-sur { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: #7FE0FF; }
+.bd-entete h1 { margin: 0; font-family: var(--font-display); font-size: 38px; font-weight: 700; letter-spacing: -.03em; color: #fff; }
+.bd-vue-note { margin: 8px 0 0; font-size: 13px; color: #FFE2BF; }
+.bd-cmd { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bd-cmd .esp-vue { display: flex; align-items: center; gap: 6px; margin: 0; padding: 4px 6px 4px 14px; border-radius: 999px;
+  background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.24); color: #fff; }
+.bd-cmd .esp-vue > span { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.8); }
+.bd-cmd .esp-vue select { background: transparent; border: 0; color: #fff; font-weight: 600; font-size: 13px; padding: 4px 6px; box-shadow: none; }
+.bd-cmd .esp-vue select option { color: #16172B; }
+.bd-cmd .esp-vue.est-filtree { background: #F7931E; border-color: #F7931E; }
+.bd-date { padding: 8px 14px; border-radius: 999px; background: #F7931E; color: #2B1600; font-size: 13px; font-weight: 700; }
 .bd-tuiles { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .bd-tuile { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border-radius: 18px; text-decoration: none; color: #fff;
   background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.26); transition: transform .25s, background .25s; }
 .bd-tuile:hover { transform: translateY(-3px); background: rgba(255,255,255,.22); color: #fff; }
 .bd-tuile-lbl { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: rgba(255,255,255,.9); }
 .bd-tuile-lbl i { width: 9px; height: 9px; border-radius: 50%; flex: none; }
-.bd-tuile b { margin-top: 8px; font-family: var(--font-display); font-size: 32px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
+.bd-tuile b { margin-top: 10px; font-family: var(--font-display); font-size: 36px; font-weight: 700; letter-spacing: -.03em; line-height: 1.1; }
 .bd-tuile-sous { font-size: 12.5px; color: rgba(255,255,255,.86); }
 .bd-tuile-note { margin-top: 4px; font-size: 12px; font-weight: 600; color: #FFE2BF; }
-.bd-corps { position: relative; margin: -52px 14px 0; display: flex; flex-direction: column; gap: 18px; }
+.bd-corps { position: relative; margin: -56px 28px 0; display: flex; flex-direction: column; gap: 18px; }
 .bd-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .bd-duo-charge { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .bd-duo-seul { grid-template-columns: minmax(0, 1fr); }
@@ -944,9 +975,10 @@ const STYLE_ACCUEIL_BTP = `<style>
 @media (prefers-reduced-motion: reduce) { .bd *, .bd { animation: none !important; transition: none !important; } }
 @media screen and (max-width: 1100px) { .bd-tuiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bd-duo, .bd-duo-charge { grid-template-columns: minmax(0, 1fr); } }
 @media screen and (max-width: 640px) {
-  .bd-bandeau { padding: 14px 14px 64px; border-radius: 18px; }
+  .bd-bandeau { padding: 18px 16px 70px; }
+  .bd-entete { margin-bottom: 16px; } .bd-entete h1 { font-size: 26px; }
   .bd-tuiles { gap: 10px; } .bd-tuile { padding: 12px 13px; } .bd-tuile b { font-size: 24px; }
-  .bd-corps { margin: -48px 6px 0; }
+  .bd-corps { margin: -50px 16px 0; }
   .bd-etapes { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 12px; }
   .bd-gars { grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 10px; }
   .bd-cpt-ca { display: none; }
