@@ -63,7 +63,13 @@ export const STATUTS_PRO = {
 };
 
 // Monaco retiré le 08/12/2026 à la demande d'Élodie ; ses 3 profils sont passés dans le 06.
-export const DEPS = [['06', '06 · Alpes-Maritimes'], ['83', '83 · Var'], ['autre', 'Autre']];
+// 08/12/2026 : le vivier s'élargit à l'Île-de-France et à l'Oise (Élodie). Un
+// profil porte toujours UN département ; l'Île-de-France se lit par ses huit.
+export const DEPS = [['06', '06 · Alpes-Maritimes'], ['83', '83 · Var'],
+  ['75', '75 · Paris'], ['77', '77 · Seine-et-Marne'], ['78', '78 · Yvelines'], ['91', '91 · Essonne'],
+  ['92', '92 · Hauts-de-Seine'], ['93', '93 · Seine-Saint-Denis'], ['94', '94 · Val-de-Marne'], ['95', '95 · Val-d’Oise'],
+  ['60', '60 · Oise'], ['autre', 'Autre']];
+export const DEPS_IDF = ['75', '77', '78', '91', '92', '93', '94', '95'];
 export const CERTS = { certain: 'Certain', probable: 'Probable', a_verifier: 'À vérifier' };
 export const SOURCES = {
   linkedin: 'LinkedIn', google: 'Google', maps: 'Google Maps', site: 'Site entreprise', annuaire: 'Annuaire professionnel',
@@ -166,13 +172,15 @@ export const trancheExp = (n) => n == null ? null : n < 5 ? '0' : n < 10 ? '5' :
 export const trancheScore = (n) => (n >= 80 ? '80' : n >= 65 ? '65' : n >= 50 ? '50' : '0');
 
 // Villes du 06 par proximité de Nice/Antibes : le cœur de cible vaut 5, la
-// périphérie 4, le reste du 06 4, le Var 3, ailleurs 1.
+// périphérie 4, le reste du 06 4, le Var 3, Île-de-France et Oise 4, ailleurs 1.
 const COEUR_06 = ['nice', 'antibes', 'cannes', 'cagnes', 'villeneuve-loubet', 'villeneuve loubet', 'sophia', 'valbonne', 'biot', 'saint-laurent-du-var', 'saint laurent du var', 'vallauris', 'juan', 'mougins', 'le cannet', 'mandelieu'];
 const normv = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 export function proximite(ville, dep) {
   const v = normv(ville);
   if (dep === '06') return COEUR_06.some(c => v.includes(c)) ? 5 : 4;
   if (dep === '83') return 3;
+  // Île-de-France et Oise : secteurs du cabinet depuis le 08/12, comptés comme la périphérie du 06.
+  if (DEPS_IDF.includes(dep) || dep === '60') return 4;
   return 1;
 }
 

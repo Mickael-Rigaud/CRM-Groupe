@@ -12,11 +12,12 @@ import {
   csvDownload, userName, terms, hit, searchInput, bindSearch, restoreFocus, pickState, pickInit, multiPick, bindMultiPick, norm,
 } from '../ui.js';
 import {
-  CIBLES, badgeCible, FAMILLES, FONCTIONS, FONCTION_PAR_FAMILLE, STATUTS_PRO, DEPS, CERTS, SOURCES, STATUTS, PIPELINE, ORDRE_STATUT,
+  CIBLES, badgeCible, FAMILLES, FONCTIONS, FONCTION_PAR_FAMILLE, STATUTS_PRO, DEPS, DEPS_IDF, CERTS, SOURCES, STATUTS, PIPELINE, ORDRE_STATUT,
   CONTACTES, TYPES_EVENEMENT, EVENEMENTS_CONTACT, NIVEAUX, COMPETENCES, COMPETENCE_LABELS, EXPERIENCES, CRITERES,
   calculerScores, cibleSuggeree, qualifDe, TRANCHES_SCORE, TRANCHES_EXP, trancheExp, trancheScore, estimerSousScores, scorer, lotSemaine,
 } from '../data/vivier-btp.js';
 import { nomDep, zonesPropres, secteurDepuisZones } from '../data/zones-btp.js';
+import { CARTE_DEPS } from '../data/carte-departements.js';
 
 const T = 'btp_vivier';
 const TE = 'btp_vivier_evenements';
@@ -100,13 +101,13 @@ function demanderDoublon(dups) {
 }
 
 // ---------------------------------------------------------------- Formulaire
-export function profilForm(existing = null, onSaved, onClose = null) {
+export function profilForm(existing = null, onSaved, onClose = null, defauts = {}) {
   const users = scope.users();
   const spec = [
     { key: 'prenom', label: 'Prénom', type: 'text', half: true },
     { key: 'nom', label: 'Nom', type: 'text', required: true, half: true },
     { key: 'ville', label: 'Ville / secteur', type: 'text', required: true, half: true, placeholder: 'Nice / Sophia Antipolis' },
-    { key: 'dep', label: 'Département', type: 'select', options: DEPS, required: true, half: true, value: '06' },
+    { key: 'dep', label: 'Département', type: 'select', options: DEPS, required: true, half: true, value: defauts.dep || '06' },
     { key: 'entreprise', label: 'Entreprise actuelle', type: 'text', half: true },
     { key: 'statut_pro', label: 'Statut professionnel', type: 'select', options: Object.entries(STATUTS_PRO), required: true, half: true, value: 'a_verifier' },
     { key: 'metier_actuel', label: 'Métier actuel (tel qu\'affiché)', type: 'text', half: true, placeholder: 'Maître d\'œuvre d\'exécution' },
@@ -353,6 +354,58 @@ const STYLE_VIVIER = `<style>
 .vv-taux { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 18px 16px; font-size: 12px; color: var(--muted); }
 .vv-taux b { color: #262C42; }
 @keyframes ph-seg { from { transform: scaleX(0); } }
+.vv-carte { padding: 20px 22px 22px; }
+.vv-carte-tete { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; margin-bottom: 8px; }
+.vv-carte-tete h2 { margin: 0; font-family: var(--font-display); font-size: 19px; color: #262C42; }
+.vv-carte-tete p { margin: 3px 0 0; font-size: 12.5px; color: #9AA3B2; }
+.vv-tous { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 99px;
+  font-size: 12.5px; font-weight: 700; color: #262C42; background: #F4F6F9; white-space: nowrap; transition: background .2s, color .2s; }
+.vv-tous b { font-family: var(--font-display); }
+.vv-tous:hover, .vv-tous:focus-visible { background: #262C42; color: #fff; }
+.vv-cartes { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 224px; gap: 10px 22px; align-items: start; }
+.vv-cartes figure { margin: 0; min-width: 0; }
+.vv-idf { background: #F7F8FA; border-radius: 18px; padding: 10px 12px 6px; }
+.vv-idf figcaption { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #9AA3B2; }
+.vv-idf figcaption em { font-style: normal; font-weight: 600; text-transform: none; letter-spacing: 0; margin-left: 4px; }
+.vv-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.vv-svg path { fill: #EDF0F4; stroke: #fff; stroke-width: .8; stroke-linejoin: round; cursor: pointer;
+  transition: fill .25s, filter .25s; animation: vv-dep .55s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--i); }
+.vv-svg path.s { fill: #CDEFFC; } .vv-svg path.n1 { fill: #8FDDFB; } .vv-svg path.n2 { fill: #3FC8F8; } .vv-svg path.n3 { fill: #0A9FD4; }
+.vv-svg path:hover, .vv-svg path.vise { fill: #FF8A00; filter: drop-shadow(0 3px 6px rgba(255,138,0,.45)); }
+.vv-svg path:focus { outline: none; }
+.vv-bulle { pointer-events: none; animation: vv-pop .45s cubic-bezier(.3,1.6,.5,1) both; animation-delay: var(--i); }
+.vv-bulle circle { fill: #262C42; stroke: #fff; stroke-width: 2; }
+.vv-bulle text { fill: #fff; font: 800 11px var(--font-display, sans-serif); text-anchor: middle; }
+.vv-bulle text.vv-code { fill: #262C42; font-size: 10px; paint-order: stroke; stroke: rgba(255,255,255,.9); stroke-width: 3px; }
+.vv-secteurs { display: flex; flex-direction: column; gap: 12px; }
+.vv-groupe { display: flex; flex-direction: column; gap: 3px; }
+.vv-groupe > span { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #9AA3B2; margin: 0 0 2px 10px; }
+.vv-sect { all: unset; box-sizing: border-box; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 8px 6px 10px; border-radius: 10px;
+  font-size: 13px; font-weight: 600; color: #4A5868; transition: background .2s, color .2s, transform .2s; animation: bd-monte .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: var(--i); }
+.vv-sect em { font-style: normal; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vv-sect.tete { font-weight: 800; color: #262C42; }
+.vv-sect b { min-width: 26px; padding: 2px 8px; box-sizing: border-box; border-radius: 99px; text-align: center; font-family: var(--font-display); font-size: 12.5px; background: #E3F4FC; color: #00729F; }
+.vv-sect b.zero { background: #F4F6F9; color: #B5BDC8; }
+.vv-sect:hover, .vv-sect.vise, .vv-sect:focus-visible { background: #FFF3E5; color: #9A5600; transform: translateX(3px); }
+.vv-sect:hover b, .vv-sect.vise b { background: #FF8A00; color: #fff; }
+.vv-zone { display: flex; align-items: center; gap: 14px; padding: 14px 18px 4px; }
+.vv-zone b { display: block; font-family: var(--font-display); font-size: 18px; color: #262C42; }
+.vv-zone span { font-size: 12px; color: #9AA3B2; font-weight: 600; }
+.vv-retour { all: unset; box-sizing: border-box; cursor: pointer; padding: 7px 13px; border-radius: 99px; font-size: 12.5px; font-weight: 700; color: #00729F; background: #E3F4FC; transition: background .2s, color .2s; }
+.vv-retour:hover, .vv-retour:focus-visible { background: #0BBBF6; color: #fff; }
+@keyframes vv-dep { from { opacity: .35; transform: translateY(6px); } }
+@keyframes vv-pop { from { opacity: .35; transform: scale(.3); } }
+.vv-bulle { transform-box: fill-box; transform-origin: center; }
+@media screen and (max-width: 1100px) {
+  .vv-cartes { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .vv-secteurs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
+}
+@media screen and (max-width: 640px) {
+  .vv-cartes { grid-template-columns: minmax(0, 1fr); }
+  .vv-carte { padding: 16px 14px 18px; }
+  .vv-carte-tete { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) { .vv-svg path, .vv-bulle, .vv-sect { animation: none; } }
 .vv-meta { display: contents; }
 @media screen and (max-width: 1100px) {
   .vv .bb-ligne { align-items: start; }
@@ -371,6 +424,34 @@ const STYLE_VIVIER = `<style>
 }
 </style>`;
 
+// ---------------------------------------------------------------- Carte des secteurs
+// 08/12/2026 (Élodie : « je vois bien une carte de la France […] on clique sur
+// une zone et ça nous ouvre une base de données avec les experts du secteur »).
+// La page s'ouvre sur la carte ; un clic sur un département, ou sur une ligne de
+// la colonne des secteurs, ouvre la liste réduite à ce secteur. Les chiffres
+// suivent la tuile d'étape choisie dans le bandeau (pipeline actif par défaut).
+// Une zone : un code de département, 'IDF' (ses huit), 'autre' (hors secteurs du
+// cabinet) ou 'tous'.
+const CONNUS = new Set(DEPS.map(([d]) => d).filter(d => d !== 'autre'));
+const dansZone = (z) => (r) => z === 'tous' ? true : z === 'IDF' ? DEPS_IDF.includes(r.dep) : z === 'autre' ? !CONNUS.has(r.dep) : r.dep === z;
+const nomZone = (z) => z === 'tous' ? 'Tous les départements' : z === 'IDF' ? 'Île-de-France' : z === 'autre' ? 'Autres départements' : `${z} · ${nomDep(z)}`;
+const SECTEURS = [
+  ['Côte d’Azur', ['06', '83']],
+  ['Île-de-France', ['IDF', ...DEPS_IDF]],
+  ['Hauts-de-France', ['60']],
+  ['Ailleurs', ['autre']],
+];
+const teinte = (n, sect) => n >= 6 ? 'n3' : n >= 3 ? 'n2' : n >= 1 ? 'n1' : sect ? 's' : 'n0';
+function carteSvg(jeu, compte, opts = {}) {
+  const { w, h, d, c } = CARTE_DEPS[jeu];
+  const codes = Object.keys(d);
+  const liste = opts.etiquettes || codes.filter(k => compte(k) > 0).map(k => ({ k, n: compte(k), x: c[k][0], y: c[k][1] }));
+  return `<svg class="vv-svg" viewBox="-6 -6 ${w + 12} ${h + 12}" role="img" aria-label="${esc(opts.titre || 'Carte des départements')}">
+    ${codes.map((k, i) => { const n = compte(k); return `<path d="${d[k]}" class="${teinte(n, CONNUS.has(k))}" data-zone="${k}" style="--i:${(i % 24) * 0.018}s"><title>${esc(`${k} · ${nomDep(k)} — ${n} profil${n > 1 ? 's' : ''}`)}</title></path>`; }).join('')}
+    ${liste.map((e, i) => `<g transform="translate(${e.x} ${e.y})"><g class="vv-bulle" style="--i:${0.35 + i * 0.05}s">${e.code ? `<text class="vv-code" y="${e.n ? -15 : 4}">${esc(e.code)}</text>` : ''}${e.n ? `<circle r="${e.n > 9 ? 12 : 10.5}"/><text y="4">${e.n}</text>` : ''}</g></g>`).join('')}
+  </svg>`;
+}
+
 export const vivierBtpPage = {
   title: () => 'Vivier Experts & AMO — BTP Expertise',
   // opts.styles : les feuilles bd-/ca-/bb- que btp.js fournit. Elles sont réécrites
@@ -378,7 +459,7 @@ export const vivierBtpPage = {
   // c'est ce qui masque l'en-tête générique de la coquille (règle :has de btp.js).
   render(root, opts = {}) {
     if (!canSee()) return denied(root);
-    const vide = () => ({ q: '', dep: new Set(), cible: new Set(), famille: new Set(), statut: '', statutPro: '', exp: '', score: '', cert: '', resp: '', etape: 'actifs', semaine: false, plus: false, sort: 'score_global', dir: -1, focus: null });
+    const vide = () => ({ q: '', zone: null, cible: new Set(), famille: new Set(), statut: '', statutPro: '', exp: '', score: '', cert: '', resp: '', etape: 'actifs', semaine: false, plus: false, sort: 'score_global', dir: -1, focus: null });
     const state = vide();
     const pVille = pickState();
     const ORD_CIBLE = { expertise: 0, amo: 1, mixte: 2 };
@@ -394,7 +475,7 @@ export const vivierBtpPage = {
       const qt = terms(state.q);
       // Tous les filtres sauf la cible : les compteurs des puces de cible en dépendent.
       const horsCible = all.filter(r => etape.test(r)
-        && (!state.dep.size || state.dep.has(r.dep)) && (!r.ville_key || pVille.sel.has(r.ville_key))
+        && (!state.zone || dansZone(state.zone)(r)) && (!r.ville_key || pVille.sel.has(r.ville_key))
         && (!state.famille.size || state.famille.has(r.famille))
         && (!state.statut || r.statut === state.statut) && (!state.statutPro || r.statut_pro === state.statutPro)
         && (!state.exp || trancheExp(r.exp_years) === state.exp) && (!state.score || trancheScore(r.score_global) === state.score)
@@ -418,13 +499,36 @@ export const vivierBtpPage = {
       const entonnoir = [['Détectés', live.length], ['Validés', nbAtteint('valide')], ['Contactés', contactes], ['Réponses', reponses], ['RDV', rdv], ['Intéressés', interesses], ['Qualification', nbAtteint('qualification')], ['Recrutés', recrutes]];
       const maxE = Math.max(1, live.length);
 
+      // Carte : les comptes suivent la tuile d'étape seule.
+      const base = all.filter(etape.test);
+      const nDep = (k) => base.filter(r => r.dep === k).length;
+      const nZone = (z) => base.filter(dansZone(z)).length;
+      const { c: cFr } = CARTE_DEPS.france, { c: cIdf } = CARTE_DEPS.idf;
+      const etiqFr = [
+        ...['06', '83', '60'].map(k => ({ code: k, n: nDep(k), x: cFr[k][0], y: cFr[k][1] })),
+        { code: 'IDF', n: nZone('IDF'), x: cFr['75'][0], y: cFr['75'][1] - 4 },
+        ...Object.keys(cFr).filter(k => !CONNUS.has(k) && nDep(k) > 0).map(k => ({ code: k, n: nDep(k), x: cFr[k][0], y: cFr[k][1] })),
+      ];
+      const etiqIdf = Object.keys(cIdf).map(k => ({ code: k, n: nDep(k), x: cIdf[k][0], y: cIdf[k][1] }));
+      const carteBloc = `<div class="vv-carte">
+        <div class="vv-carte-tete"><div><h2>Experts par secteur</h2><p>${esc(etape.label)} &middot; cliquez sur un département pour ouvrir sa base.</p></div>
+          <button type="button" class="vv-tous" data-zone="tous">Tous les profils <b>${base.length}</b></button></div>
+        <div class="vv-cartes">
+          <figure class="vv-fr">${carteSvg('france', nDep, { titre: 'Carte de France des départements', etiquettes: etiqFr })}</figure>
+          <figure class="vv-idf"><figcaption>Île-de-France et Oise <em>gros plan</em></figcaption>${carteSvg('idf', nDep, { titre: 'Île-de-France et Oise', etiquettes: etiqIdf })}</figure>
+          <div class="vv-secteurs">${SECTEURS.map(([g, zs]) => `<div class="vv-groupe"><span>${esc(g)}</span>${zs.map((z, i) => { const n = nZone(z); return `<button type="button" class="vv-sect${z === 'IDF' ? ' tete' : ''}" data-zone="${z}" style="--i:${0.2 + i * 0.04}s"><em>${esc(z === 'IDF' ? 'Toute l’Île-de-France' : nomZone(z))}</em><b class="${n ? '' : 'zero'}">${n}</b></button>`; }).join('')}</div>`).join('')}</div>
+        </div>
+      </div>`;
+
       const opt = (arr, cur) => arr.map(([k, l]) => `<option value="${k}" ${cur === k ? 'selected' : ''}>${esc(l)}</option>`).join('');
       const chip = (f, v, label, on, extra = '') => `<button type="button" class="vv-chip${on ? ' on' : ''}" data-chip="${f}" data-v="${v}" ${extra}>${label}</button>`;
-      const nbFiltres = state.dep.size + state.famille.size + (pVille.sel.size < villeItems.length ? 1 : 0)
+      const nbFiltres = state.famille.size + (pVille.sel.size < villeItems.length ? 1 : 0)
         + ['statut', 'statutPro', 'exp', 'score', 'cert', 'resp'].filter(k => state[k]).length + (state.semaine ? 1 : 0);
       const actifFiltre = nbFiltres || state.cible.size || state.q;
       const tete = (k, label, cls = '') => k ? `<span data-sort="${k}" class="${cls}" style="cursor:pointer">${label}${state.sort === k ? (state.dir > 0 ? ' ▲' : ' ▼') : ''}</span>` : `<span class="${cls}">${label}</span>`;
-      const cols = '46px minmax(0, 2.2fr) minmax(0, 1.1fr) 92px 128px 168px minmax(0, 1fr) auto';
+      // Dernière colonne à largeur fixe : en `auto`, une ligne à un seul bouton de contact
+      // élargissait les autres colonnes et la cible ne tombait plus sous son en-tête.
+      const cols = '46px minmax(0, 2.2fr) minmax(0, 1.1fr) 92px 128px 168px minmax(0, 1fr) 122px';
       const qualCls = (n) => n == null ? 'bas' : n >= 80 ? 'haut' : n >= 65 ? 'moyen' : 'bas';
 
       const lignes = rows.map((r, i) => {
@@ -442,7 +546,7 @@ export const vivierBtpPage = {
           </div>
           <div class="bb-acts">${r.telephone ? `<a class="bb-rond" href="tel:${esc(r.telephone)}" title="Appeler ${esc(r.telephone)}">${SVG_TEL}</a>` : ''}${r.email ? `<a class="bb-rond" href="mailto:${esc(r.email)}" title="Écrire à ${esc(r.email)}">${SVG_MAIL}</a>` : ''}${r.linkedin_url ? `<a class="bb-rond" href="${esc(r.linkedin_url)}" target="_blank" rel="noopener" title="Profil LinkedIn" style="font-weight:800;font-size:12.5px">in</a>` : ''}${!r.telephone && !r.email && !r.linkedin_url ? '<span class="bb-rond mort" title="Aucun moyen de contact">—</span>' : ''}</div>
         </div>`;
-      }).join('') || `<div class="bb-vide">Aucun profil ne correspond à ces filtres.</div>`;
+      }).join('') || `<div class="bb-vide">${state.zone && !horsCible.length && !state.q ? `Aucun profil dans ce secteur pour l’instant.${CONNUS.has(state.zone) ? ' « + Profil » l’y range directement.' : ''}` : 'Aucun profil ne correspond à ces filtres.'}</div>`;
 
       root.innerHTML = `${opts.styles || ''}${STYLE_VIVIER}
         <div class="bd ca bb vv${premierDessin ? ' bd-anim' : ''}">
@@ -464,6 +568,10 @@ export const vivierBtpPage = {
 
           <div class="bd-corps">
             <div class="card bd-carte bb-carte">
+              ${!state.zone ? carteBloc : `<div class="vv-zone">
+                <button type="button" class="vv-retour" data-zone="">&larr; Carte</button>
+                <div><b>${esc(nomZone(state.zone))}</b><span>${rows.length} profil${rows.length > 1 ? 's' : ''} &middot; ${esc(etape.label)}</span></div>
+              </div>
               <div class="bb-barre">
                 ${searchInput('vbq', state, 'Nom, ville, métier, spécialité, téléphone…')}
                 <div class="vv-filtres">${Object.entries(CIBLES).map(([k, c]) => chip('cible', k, `${esc(c.label)} <i>${horsCible.filter(r => r.profil_cible === k).length}</i>`, state.cible.has(k), `style="--c:${k === 'mixte' ? '#3F4A56' : c.couleur}"`)).join('')}
@@ -474,7 +582,6 @@ export const vivierBtpPage = {
                 <button class="btn ghost sm" id="vb-export">Export CSV</button>
               </div>
               ${state.plus ? `<div class="vv-panneau">
-                <div class="vv-large"><span class="vv-lbl">Zone</span>${DEPS.map(([d]) => chip('dep', d, d === 'autre' ? 'Autres' : d, state.dep.has(d))).join('')}</div>
                 <div class="vv-large"><span class="vv-lbl">Métier</span>${[['moe', 'MOE'], ['moex', 'MOEX'], ['inspecteurs', 'Inspecteurs'], ['experts', 'Experts'], ['artisans', 'Artisans'], ['conduite', 'Conducteurs']].map(([k, l]) => chip('famille', k, l, state.famille.has(k))).join('')}
                   ${[...state.famille].filter(k => !['moe', 'moex', 'inspecteurs', 'experts', 'artisans', 'conduite'].includes(k)).map(k => chip('famille', k, esc(FAMILLES[k] || k), true)).join('')}
                   <select id="vb-famille" style="max-width:200px"><option value="">Autre famille…</option>${opt(Object.entries(FAMILLES), '')}</select></div>
@@ -490,7 +597,7 @@ export const vivierBtpPage = {
               <div class="bb-liste" style="--cols:${cols}">
                 <div class="bb-entetes" aria-hidden="true">${tete(null, '')}${tete('nom', 'Profil')}${tete('ville', 'Secteur')}${tete('cible', 'Cible')}${tete('score_global', 'Score')}${tete('statut', 'Suivi')}${tete('relance', 'Relance')}${tete(null, 'Contact', 'a-d')}</div>
                 ${lignes}
-              </div>
+              </div>`}
               <details class="vv-perf"${state.perf ? ' open' : ''}>
                 <summary>Performance du recrutement <em>Détecté → recruté ${taux(recrutes, live.length)}</em></summary>
                 <div class="vv-entonnoir">${entonnoir.map(([l, n]) => `<div><b>${n}</b><i style="width:${Math.max(4, Math.round(100 * n / maxE))}%"></i>${esc(l)}</div>`).join('')}</div>
@@ -501,15 +608,22 @@ export const vivierBtpPage = {
         </div>`;
       premierDessin = false;
 
-      bindSearch(root, 'vbq', state, draw);
+      if (state.zone) bindSearch(root, 'vbq', state, draw);
       if (state.plus) bindMultiPick(root, 'vb-ville', villeItems, pVille, draw, state);
       restoreFocus(root, state);
       const sel = (id, key) => { const el = root.querySelector(id); if (el) el.onchange = e => { state[key] = e.target.value; draw(); }; };
       sel('#vb-statut', 'statut'); sel('#vb-statutpro', 'statutPro'); sel('#vb-exp', 'exp'); sel('#vb-scoref', 'score'); sel('#vb-cert', 'cert'); sel('#vb-resp', 'resp');
       root.querySelector('#vb-famille')?.addEventListener('change', e => { if (e.target.value) state.famille.add(e.target.value); draw(); });
       root.querySelectorAll('[data-etape]').forEach(b => b.onclick = () => { state.etape = b.dataset.etape; draw(); });
-      root.querySelector('#vb-plus').onclick = () => { state.plus = !state.plus; draw(); };
-      root.querySelector('.vv-perf').ontoggle = (e) => { state.perf = e.target.open; };
+      root.querySelectorAll('[data-zone]').forEach(b => b.addEventListener('click', () => { state.zone = b.dataset.zone || null; draw(); root.querySelector('.bb-carte')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }));
+      // Survol croisé : une ligne de secteur allume ses départements, un département sa ligne.
+      const allumer = (z, on) => {
+        root.querySelectorAll('.vv-svg path').forEach(p => p.classList.toggle('vise', !!(on && dansZone(z)({ dep: p.dataset.zone }))));
+        root.querySelectorAll('.vv-sect').forEach(b => b.classList.toggle('vise', !!(on && (b.dataset.zone === z || (b.dataset.zone === 'IDF' && DEPS_IDF.includes(z))))));
+      };
+      root.querySelectorAll('.vv-sect, .vv-svg path').forEach(el => { el.addEventListener('mouseenter', () => allumer(el.dataset.zone, true)); el.addEventListener('mouseleave', () => allumer(el.dataset.zone, false)); });
+      root.querySelector('#vb-plus')?.addEventListener('click', () => { state.plus = !state.plus; draw(); });
+      const perf = root.querySelector('.vv-perf'); if (perf) perf.ontoggle = (e) => { state.perf = e.target.open; };
       root.querySelectorAll('[data-chip]').forEach(b => b.onclick = () => {
         const f = b.dataset.chip, v = b.dataset.v;
         if (state[f] instanceof Set) { state[f].has(v) ? state[f].delete(v) : state[f].add(v); }
@@ -517,9 +631,9 @@ export const vivierBtpPage = {
         draw();
       });
       root.querySelectorAll('[data-sort]').forEach(t => t.onclick = () => { if (state.sort === t.dataset.sort) state.dir *= -1; else { state.sort = t.dataset.sort; state.dir = ['nom', 'ville', 'statut', 'relance', 'cible'].includes(t.dataset.sort) ? 1 : -1; } draw(); });
-      root.querySelector('#vb-reset')?.addEventListener('click', () => { const garde = { etape: state.etape, plus: state.plus }; Object.assign(state, vide(), garde); pVille.sel = null; pVille.q = ''; draw(); });
-      root.querySelector('#vb-new').onclick = () => profilForm(null, (id) => { draw(); if (id) openProfil(id, draw); });
-      root.querySelector('#vb-export').onclick = () => csvDownload('vivier-experts-amo.csv', rows.map(r => ({
+      root.querySelector('#vb-reset')?.addEventListener('click', () => { const garde = { etape: state.etape, plus: state.plus, zone: state.zone }; Object.assign(state, vide(), garde); pVille.sel = null; pVille.q = ''; draw(); });
+      root.querySelector('#vb-new').onclick = () => profilForm(null, (id) => { draw(); if (id) openProfil(id, draw); }, null, { dep: CONNUS.has(state.zone) ? state.zone : undefined });
+      const exp = root.querySelector('#vb-export'); if (exp) exp.onclick = () => csvDownload('vivier-experts-amo.csv', rows.map(r => ({
         nom: r.nom, prenom: r.prenom, ville: r.ville, departement: r.dep, metier: r.metier_actuel, famille: FAMILLES[r.famille], fonction_dominante: FONCTIONS[r.fonction], entreprise: r.entreprise,
         profil_cible: CIBLES[r.profil_cible]?.label, specialites: (r.specialites || []).join(' ; '), experience_ans: r.exp_years, statut_professionnel: STATUTS_PRO[r.statut_pro], email: r.email, telephone: r.telephone,
         linkedin: r.linkedin_url, site: r.site_web, score_expertise: r.score_expertise, score_amo: r.score_amo, score_global: r.score_global, qualification: qualifDe(r.score_global)?.label, certitude: CERTS[r.cert], statut_suivi: STATUTS[r.statut]?.label,
