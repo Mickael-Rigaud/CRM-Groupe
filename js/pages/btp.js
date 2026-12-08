@@ -1426,34 +1426,43 @@ const qualificationExpertise = (cotes) => {
 };
 
 // 5. La gravité : elle commande l'urgence de la visite et le ton de l'alerte.
-const graviteExpertise = () => `<div class="card btp-ref" style="${teinteMission('expertise')}">
+// 08/12 : le tableau devient une échelle G0 → G3 qui se remplit, puis quatre cartes
+// qui montent l'une après l'autre ; G3 bat comme une alerte. Textes inchangés.
+const graviteExpertise = () => {
+  const n = GRAVITE_EXPERTISE.length;
+  return `<div class="card btp-ref gv" style="${teinteMission('expertise')}">
   <div class="card-head"><h2>Gravité et urgence</h2>
     <span class="grow"></span>
     <span class="muted small">Manuel V6 &middot; §17</span>
   </div>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Niveau</th><th>Définition interne</th><th>Action</th></tr></thead>
-    <tbody>${GRAVITE_EXPERTISE.map(g => `<tr>
-      <td><span class="pill ${g.ton}">${esc(g.code)}</span></td>
-      <td class="small">${esc(g.definition)}</td>
-      <td class="small">${esc(g.action)}</td>
-    </tr>`).join('')}</tbody>
-  </table></div>
+  <div class="gv-echelle" aria-hidden="true">
+    <div class="gv-rail"><i></i></div>
+    <div class="gv-crans">${GRAVITE_EXPERTISE.map((g, i) => `<span class="gv-${esc(g.ton)}" style="--i:${i}">${esc(g.code)}</span>`).join('')}</div>
+    <div class="gv-bornes"><span>Mineur</span><span>Sécurité des personnes</span></div>
+  </div>
+  <div class="gv-cartes">${GRAVITE_EXPERTISE.map((g, i) => `<article class="gv-carte gv-${esc(g.ton)}" style="--i:${i}">
+    <div class="gv-tete"><span class="gv-code">${esc(g.code)}</span>
+      <span class="gv-jauge" aria-label="Gravité ${i + 1} sur ${n}">${GRAVITE_EXPERTISE.map((_, k) => `<i class="${k <= i ? 'on' : ''}" style="--k:${k}"></i>`).join('')}</span></div>
+    <p class="gv-def">${esc(g.definition)}</p>
+    <p class="gv-action"><span>Action</span>${esc(g.action)}</p>
+  </article>`).join('')}</div>
   <p class="btp-ref-garde">${esc(GRAVITE_REGLE)}</p>
 </div>`;
+};
 
 // 6. Où l'expertise s'arrête. Le pendant de la frontière AMO / maîtrise d'œuvre.
-const specialistesExpertise = () => `<div class="card btp-ref btp-garde" style="${teinteMission('expertise')}">
+// 08/12 : une tuile par situation, la flèche file vers le spécialiste au survol.
+const specialistesExpertise = () => `<div class="card btp-ref btp-garde pm" style="${teinteMission('expertise')}">
   <div class="card-head"><h2>Quand passer la main</h2>
     <span class="grow"></span>
     <span class="muted small">Manuel V6 &middot; §18</span>
   </div>
-  <div class="table-wrap"><table>
-    <thead><tr><th>Situation</th><th>Orientation</th></tr></thead>
-    <tbody>${SPECIALISTES_EXPERTISE.map(([s, o]) => `<tr>
-      <td class="small"><b>${esc(s)}</b></td><td class="small">${esc(o)}</td>
-    </tr>`).join('')}</tbody>
-  </table></div>
+  <p class="mx-intro">Au-delà de ces situations, l'expertise s'arrête : on oriente le client vers le bon spécialiste.</p>
+  <div class="pm-grille">${SPECIALISTES_EXPERTISE.map(([sit, o], i) => `<div class="pm-tuile" style="--i:${i}">
+    <span class="pm-num">${String(i + 1).padStart(2, '0')}</span>
+    <p class="pm-sit">${esc(sit)}</p>
+    <div class="pm-vers"><span class="pm-fleche" aria-hidden="true"><i></i></span><b>${esc(o)}</b></div>
+  </div>`).join('')}</div>
 </div>`;
 
 // ---------------------------------------------------------------- Missions, par métier
@@ -3641,6 +3650,60 @@ const STYLE_MISSIONS_BTP = `<style>
 .bd-anim.mi .mi-duo, .bd-anim.mi .mi-ref { animation: bd-monte .7s cubic-bezier(.2,.8,.2,1) .25s both; }
 .bd-anim.mi .mi-anneau circle + circle { animation: mi-trace 1.4s .5s both; }
 @keyframes mi-trace { from { stroke-dashoffset: 201.1; } }
+/* Gravité et urgence (08/12) */
+.gv { --g-ok: #2E9E6A; --g-info: #0BBBF6; --g-warn: #FF8A00; --g-bad: #E5484D; }
+.gv .gv-ok { --g: var(--g-ok); } .gv .gv-info { --g: var(--g-info); } .gv .gv-warn { --g: var(--g-warn); } .gv .gv-bad { --g: var(--g-bad); }
+.gv-echelle { margin: 4px 0 18px; }
+.gv-rail { height: 10px; border-radius: 99px; background: #EEF0F4; overflow: hidden; }
+.gv-rail i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--g-ok), var(--g-info), var(--g-warn), var(--g-bad));
+  transform-origin: left; animation: gv-remplit 1.2s cubic-bezier(.2,.8,.2,1) both; }
+.gv-crans { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
+.gv-crans span { justify-self: center; font-weight: 800; font-size: 13px; color: var(--g); opacity: 0; animation: gv-pop .4s ease-out both; animation-delay: calc(.25s + var(--i) * .22s); }
+.gv-bornes { display: flex; justify-content: space-between; margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+.gv-cartes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.gv-carte { position: relative; padding: 16px; border-radius: 16px; background: color-mix(in srgb, var(--g) 7%, #fff); border-top: 4px solid var(--g);
+  display: flex; flex-direction: column; gap: 10px; animation: gv-monte .55s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.15s + var(--i) * .12s);
+  transition: transform .2s, box-shadow .2s; }
+.gv-carte:hover { transform: translateY(-4px); box-shadow: 0 12px 26px -14px color-mix(in srgb, var(--g) 70%, transparent); }
+.gv-tete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gv-code { position: relative; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--g); color: #fff;
+  font-family: var(--font-display); font-weight: 800; font-size: 16px; }
+.gv-bad .gv-code::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--g); animation: gv-bat 1.6s ease-out infinite; }
+.gv-jauge { display: flex; gap: 3px; align-items: flex-end; }
+.gv-jauge i { width: 6px; border-radius: 3px; background: color-mix(in srgb, var(--g) 18%, #fff); height: calc(8px + var(--k) * 5px); }
+.gv-jauge i.on { background: var(--g); animation: gv-barre .35s ease-out both; animation-delay: calc(.5s + var(--i) * .12s + var(--k) * .08s); }
+.gv-def { margin: 0; font-size: 13.5px; font-weight: 600; color: #262C42; }
+.gv-action { margin: auto 0 0; padding: 9px 11px; border-radius: 10px; background: #fff; font-size: 12.5px; color: #262C42; }
+.gv-action span { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--g); margin-bottom: 2px; }
+@keyframes gv-remplit { from { transform: scaleX(0); } }
+@keyframes gv-pop { from { opacity: 0; transform: translateY(6px) scale(.8); } to { opacity: 1; transform: none; } }
+@keyframes gv-monte { from { opacity: 0; transform: translateY(16px); } }
+@keyframes gv-bat { 0% { transform: scale(1); opacity: .8; } 100% { transform: scale(1.6); opacity: 0; } }
+@keyframes gv-barre { from { transform: scaleY(0); } }
+.gv-jauge i { transform-origin: bottom; }
+@media screen and (max-width: 980px) { .gv-cartes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media screen and (max-width: 520px) { .gv-cartes { grid-template-columns: 1fr; } }
+
+/* Quand passer la main (08/12) */
+.pm-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.pm-tuile { position: relative; padding: 14px 16px; border-radius: 16px; background: #F7F8FA; overflow: hidden;
+  display: flex; flex-direction: column; gap: 10px; animation: gv-monte .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.1s + var(--i) * .07s);
+  transition: background .25s, transform .25s; }
+.pm-tuile::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--vif); transform: scaleY(0); transform-origin: top; transition: transform .3s; }
+.pm-tuile:hover { background: color-mix(in srgb, var(--vif) 8%, #fff); transform: translateY(-2px); }
+.pm-tuile:hover::before { transform: none; }
+.pm-num { font-family: var(--font-display); font-weight: 800; font-size: 12px; color: var(--vif-encre); letter-spacing: .05em; }
+.pm-sit { margin: 0; font-weight: 700; font-size: 14px; color: #262C42; }
+.pm-vers { margin-top: auto; display: flex; align-items: center; gap: 10px; }
+.pm-vers b { font-size: 12.5px; font-weight: 600; color: #262C42; padding: 6px 10px; border-radius: 99px; background: #fff;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--vif) 45%, #fff); transition: background .25s, color .25s, box-shadow .25s; }
+.pm-tuile:hover .pm-vers b { background: var(--vif); color: #fff; box-shadow: none; }
+.pm-fleche { position: relative; flex: none; width: 26px; height: 2px; background: var(--vif); border-radius: 2px; transition: width .3s; }
+.pm-fleche::after { content: ''; position: absolute; right: -1px; top: -4px; width: 8px; height: 8px; border-top: 2px solid var(--vif); border-right: 2px solid var(--vif); transform: rotate(45deg); }
+.pm-fleche i { position: absolute; top: -2px; left: 0; width: 6px; height: 6px; border-radius: 50%; background: var(--vif); animation: pm-file 2.2s ease-in-out infinite; animation-delay: calc(var(--i) * .25s); }
+.pm-tuile:hover .pm-fleche { width: 40px; }
+@keyframes pm-file { 0% { left: 0; opacity: 0; } 20% { opacity: 1; } 70% { opacity: 1; } 100% { left: calc(100% - 6px); opacity: 0; } }
+
 @media screen and (max-width: 980px) { .mi-duo { grid-template-columns: 1fr; } }
 @media screen and (max-width: 760px) {
   .mi-ref { grid-template-columns: 1fr; }
