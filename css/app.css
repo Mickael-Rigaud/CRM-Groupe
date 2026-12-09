@@ -5482,7 +5482,13 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
    collé à gauche et les trois boutons à l'extrême droite, sept cents pixels
    de vide entre la question et la réponse, sur cinquante-quatre lignes
    (« trop espacé », 30/09/2026). C'était la LARGEUR, pas les marges. */
-.cl-releve { max-width: 1000px; margin: 0 auto; }
+.cl-releve { width: 100%; max-width: 1000px; margin: 0 auto; }
+/* ⚠ `width: 100%` EST INDISPENSABLE (09/12/2026). `.esp-body` est une
+   colonne flex : avec `margin: 0 auto` et sans largeur, l'element ne s'etire
+   plus, il prend sa largeur de contenu — et il la prend MINIMALE, c'est-a-dire
+   la plus large rangee indechirable. Sur telephone, le releve faisait 608 px
+   dans une fenetre de 375 : toute la page glissait de cote, les boutons
+   « N.V. » hors de l'ecran. Meme piege que `.rp-tete` et `.rp-corps`. */
 
 /* ---- Le bandeau ----------------------------------------------------------
    ⚠ MEME DEGRADE ET MEMES HALOS QUE LA FICHE PROJET (`.fpb-apercu`,
@@ -5548,33 +5554,43 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
   letter-spacing: 0; color: #fff; padding: 6px 10px; background: rgba(255,255,255,.14);
   border: 1px solid rgba(255,255,255,.24); border-radius: 9px; color-scheme: dark; }
 
-/* ---- La frise des zones --------------------------------------------------
-   ⚠ ELLE REMPLACE L'ACCORDEON (08/12/2026). Les huit zones restent visibles
-   en permanence avec leur jauge : c'est ce que le repli de l'accordeon
-   servait à retrouver, et il fallait fermer sa zone pour l'obtenir. */
-.cl-frise { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory;
-  padding: 18px 2px 6px; margin: 0 -2px; scrollbar-width: none; }
-.cl-frise::-webkit-scrollbar { display: none; }
-.cl-zone { scroll-snap-align: start; flex: none; min-width: 196px; max-width: 280px;
-  text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 14px;
-  padding: 12px 14px; display: flex; gap: 11px; align-items: center; cursor: pointer;
-  font: inherit; color: var(--text); box-shadow: var(--shadow);
-  transition: transform .2s, border-color .2s, box-shadow .2s; }
-.cl-zone:hover { transform: translateY(-2px); border-color: var(--accent); }
-.cl-zone.on { border-color: var(--accent);
-  box-shadow: 0 2px 4px color-mix(in srgb, var(--accent) 18%, transparent),
-              0 14px 32px -14px color-mix(in srgb, var(--accent) 70%, transparent); }
-.cl-zone-n { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid;
-  place-content: center; font-family: var(--font-display); font-weight: 800; font-size: 14px;
-  background: var(--accent-soft); color: var(--accent-ink); transition: background .2s, color .2s; }
+/* ---- Le sommaire des zones -----------------------------------------------
+   ⚠ C'ÉTAIT UNE FRISE QUI DÉFILAIT DE CÔTÉ (jusqu'au 09/12/2026). Les huit
+   zones réclamaient 812 px : sur téléphone on en voyait une et demie, et le
+   but affiché de la frise — « elles restent visibles en permanence » —
+   n'était tenu que sur grand écran. Elles forment maintenant une colonne à
+   gauche sur ordinateur, et sur téléphone une liste repliée derrière sa ligne
+   courante, qu'on touche pour la dérouler. Maquette D, validée le 09/12/2026.
+   ⚠ LE DÉTAIL « · 2 anomalies » EST PASSÉ EN INFOBULLE : la ligne porte le
+   titre, la jauge et le ratio. La pastille rouge après le titre dit déjà
+   qu'il y a des anomalies, et le compte exact est dans le bandeau. */
+.cl-plan { display: grid; grid-template-columns: 262px minmax(0, 1fr);
+  gap: 18px; align-items: start; margin-top: 16px; }
+.cl-colonne { min-width: 0; }
+.cl-som { position: sticky; top: 12px; padding: 7px; border-radius: 16px;
+  background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.cl-som-t { margin: 6px 9px 7px; font-size: 10.5px; font-weight: 800; letter-spacing: .1em;
+  text-transform: uppercase; color: var(--muted-2); }
+/* ⚠ LA LIGNE DE REPLI N'EXISTE QUE SUR TÉLÉPHONE (plus bas), et elle doit
+   être PLUS PRÉCISE que `.cl-zone` qui la suit : elle porte les deux classes,
+   et à force égale c'est la règle écrite en dernier qui l'emporte — elle
+   s'affichait donc sur ordinateur, en double de la zone courante. */
+.cl-som > .cl-repli { display: none; }
+.cl-som-voir { font-size: 11.5px; font-weight: 700; color: var(--muted-2); white-space: nowrap; }
+.cl-zone { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 10px;
+  border: 0; border-radius: 11px; background: none; font: inherit; color: var(--text);
+  text-align: left; cursor: pointer; transition: background .18s; }
+.cl-zone:hover { background: var(--card-2); }
+.cl-zone.on { background: var(--accent-soft); }
+.cl-zone-n { width: 26px; height: 26px; border-radius: 8px; flex: none; display: grid;
+  place-content: center; font-family: var(--font-display); font-weight: 700; font-size: 12.5px;
+  background: var(--card-2); color: var(--muted); transition: background .2s, color .2s; }
 .cl-zone.on .cl-zone-n { background: var(--accent); color: var(--on-accent); }
 .cl-zone.est-finie .cl-zone-n { background: var(--green-soft); color: var(--green); }
 .cl-zone-dit { flex: 1; min-width: 0; }
-/* En bloc : posés en ligne, le nom et le ratio se suivaient sur une seule
-   ligne et la jauge de 4 px, inline elle aussi, ne se voyait pas du tout. */
 .cl-zone-t { display: block; font-weight: 700; font-size: 13.5px; line-height: 1.25; }
-.cl-zone-avance { display: block; font-size: 12px; color: var(--muted); font-weight: 600;
-  font-variant-numeric: tabular-nums; }
+.cl-zone-avance { font-size: 11.5px; color: var(--muted-2); font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cl-zone-jauge { display: block; height: 4px; border-radius: 999px; background: var(--line);
   margin-top: 5px; overflow: hidden; }
 .cl-zone-jauge i { display: block; height: 100%; background: var(--accent); border-radius: 999px;
@@ -5760,7 +5776,25 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 @media (max-width: 720px) {
   .cl-bandeau { padding: 16px; border-radius: 18px; }
   .cl-bandeau h2 { font-size: 21px; }
-  .cl-anneau { width: 86px; height: 86px; }
+  /* ⚠ LE SVG SUIT SON CADRE. Il porte width/height 104 en attribut : sans
+     cette ligne, l'anneau reduit a 86 px debordait de 18 px et le bandeau,
+     qui rogne ce qui depasse, lui coupait le flanc droit. */
+  /* ⚠ L'ANNEAU EN HAUT À DROITE ET PLUS PETIT (09/12/2026, Élodie : « sur le
+     téléphone je voudrais que le curseur soit en haut à droite et prenne moins
+     de place »). `align-items: flex-start` le colle à la première ligne du
+     titre au lieu de le centrer, et il descend de 104 à 68 px. */
+  .cl-bandeau-corps { align-items: flex-start; gap: 14px; }
+  .cl-bandeau-t { flex: 1 1 140px; }
+  .cl-anneau { width: 68px; height: 68px; }
+  /* Le SVG porte width/height 104 en attribut : sans cette ligne il déborde
+     de son cadre réduit, et le bandeau lui coupe le flanc droit. */
+  .cl-anneau svg { width: 100%; height: 100%; }
+  .cl-anneau b { font-size: 15px; }
+  .cl-anneau b span { font-size: 8px; letter-spacing: .08em; }
+  .cl-plan { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .cl-som { position: static; }
+  .cl-som > .cl-repli { display: flex; }
+  .cl-som.est-ferme .cl-liste { display: none; }
   .cl-date-champ { margin-left: 0; }
   .cl-point-haut { align-items: stretch; }
   .cl-choix { width: 100%; }
@@ -6475,6 +6509,12 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
 .rp-etape.est-faite .rp-etape-n .trait { stroke: var(--green); }
 .rp-etape.est-faite .rp-etape-n em { color: var(--green); }
 .rp-etape-t { font-size: 13.5px; font-weight: 600; line-height: 1.25; }
+/* La ligne qui replie le sommaire : telephone seulement (plus bas). */
+.rp-repli { display: none; width: 100%; align-items: center; gap: 10px; padding: 9px 11px;
+  border: 0; border-radius: 11px; background: var(--card-2); font: inherit; color: var(--text);
+  text-align: left; cursor: pointer; }
+.rp-repli-t { flex: 1; font-size: 13.5px; font-weight: 700; }
+.rp-repli-v { font-size: 11.5px; font-weight: 700; color: var(--muted-2); white-space: nowrap; }
 /* Ce qu'il reste a faire, en chiffre : c'est la question qu'on se pose avant
    de remettre le document, et elle ne se lit pas dans six pastilles. */
 .rp-reste { margin-top: 10px; padding: 10px 12px; border-radius: 11px;
@@ -6654,6 +6694,25 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
   /* ⚠ `.rp-etapes`, PAS `.rp-rail > div` : la boite « reste a faire » est
      elle aussi un div du rail, et la grille la coupait en deux colonnes. */
   .rp-etapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 2px; }
+}
+/* ⚠ SUR TÉLÉPHONE, LE GABARIT DE LA MAQUETTE D (09/12/2026, validée par
+   Élodie). L'anneau monte en haut à droite et perd un tiers de sa taille
+   (« qu'il prenne moins de place »), et les six sections se replient derrière
+   une ligne : dépliées, elles posaient trois cents pixels entre le titre et
+   la première section. Même geste que le sommaire des zones de la
+   check-list — les deux écrans se tiennent. */
+@media (max-width: 720px) {
+  .rp-tete-corps { align-items: flex-start; gap: 14px; }
+  .rp-tete-t { flex: 1 1 140px; }
+  .rp-anneau { width: 68px; height: 68px; }
+  /* Le SVG porte width/height 104 en attribut : sans ça il déborde de son
+     cadre réduit et le bandeau, qui rogne, lui coupe le flanc droit. */
+  .rp-anneau svg { width: 100%; height: 100%; }
+  .rp-anneau b { font-size: 15px; }
+  .rp-anneau b span { font-size: 8px; letter-spacing: .08em; }
+  .rp-rail { padding: 10px; }
+  .rp-repli { display: flex; }
+  .rp-rail.est-ferme .rp-etapes { display: none; }
 }
 
 /* ---- les preconisations, par priorite ------------------------------- */

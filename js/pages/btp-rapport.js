@@ -66,8 +66,11 @@ const lireAdresse = () => {
   // visite le porte. On remonte de l'affaire a sa visite une fois, puis
   // l'adresse reprend sa forme normale - `ecrireAdresse` ne recopie pas
   // `affaire`.
+  // ⚠ `railOuvert` N'EST PAS DANS L'ADRESSE : sur telephone le sommaire des
+  // six sections se replie derriere sa ligne, et ce pli est une preference de
+  // l'instant, pas un etat a partager par lien.
   return { ouvert: p.get('visite') || null, affaire: p.get('affaire') || null,
-    deplie: p.get('d') || null };
+    deplie: p.get('d') || null, railOuvert: false };
 };
 
 // `replaceState`, jamais `pushState` : sinon chaque ouverture de section
@@ -226,8 +229,14 @@ function rail(ctx) {
     + SECTIONS.filter(s => !s.fait(ctx)).length;
   const fini = ctx.rap.statut === 'finalise';
   return `
-    <nav class="rp-rail">
+    <nav class="rp-rail${etat.railOuvert ? '' : ' est-ferme'}">
       <h3>Les six sections</h3>
+      ${/* La ligne de repli n'existe que sur telephone (css/app.css). */ ''}
+      <button type="button" class="rp-repli" data-repli="1"
+              aria-expanded="${etat.railOuvert ? 'true' : 'false'}">
+        <span class="rp-repli-t">Aller à une section</span>
+        <span class="rp-repli-v">${etat.railOuvert ? 'replier ▴' : 'tout voir ▾'}</span>
+      </button>
       <div class="rp-etapes">
         ${SECTIONS.map((s, i) => {
           const part = partSection(s, ctx);
@@ -885,9 +894,16 @@ export const btpRapportPage = {
         q('[data-liste]').forEach(b => b.onclick = () => { etat.ouvert = null; etat.affaire = null; etat.deplie = null; dessine(); });
         // ⚠ LA SECTION VISEE S'ALLUME UNE SECONDE : un defilement de huit cents
         // pixels ne dit pas, a l'arrivee, ou l'on a atterri.
+        q('[data-repli]').forEach(b => b.onclick = () => {
+          etat.railOuvert = !etat.railOuvert;
+          rafraichirTete();
+        });
         q('[data-aller]').forEach(b => b.onclick = () => {
           const cible = root.querySelector('#' + b.dataset.aller);
           if (!cible) return;
+          // Choisir une section referme le sommaire deroule sur telephone :
+          // on l'a ouvert POUR choisir.
+          etat.railOuvert = false;
           q('.rp-etape').forEach(x => x.classList.toggle('on', x === b));
           cible.scrollIntoView({ behavior: 'smooth', block: 'start' });
           cible.classList.add('est-visee');

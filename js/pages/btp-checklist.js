@@ -74,7 +74,7 @@ const lireAdresse = () => {
   // dure qu'une seconde - le temps que le point suivant s'allume.
   return { ouvert: p.get('visite') || null, affaire: p.get('affaire') || null,
     zone: n(p.get('zone')) ?? 1, point: n(p.get('point')),
-    fermes: new Set(), visee: null, partVue: 0 };
+    fermes: new Set(), visee: null, partVue: 0, somOuvert: false };
 };
 
 // ⚠ `replaceState`, PAS `pushState` : cocher quinze points empilerait quinze
@@ -292,7 +292,9 @@ function vueReleve(r, etat) {
   return `
     <div class="cl-releve">
       ${bandeauReleve(r, b, etat)}
-      <div class="cl-frise">${zs.map(z => chipZone(z, parPoint, etat)).join('')}</div>
+      <div class="cl-plan">
+      ${sommaireZones(zs, parPoint, etat, zone)}
+      <div class="cl-colonne">
       <div class="cl-points">
         ${pts.length
           ? pts.map(p => unPoint(p, parPoint.get(p.id), etat)).join('')
@@ -313,6 +315,8 @@ function vueReleve(r, etat) {
       </div>
 
       ${barreBasse(r, zone, faits, pts.length, reste, suivante)}
+      </div>
+      </div>
     </div>`;
 }
 
@@ -367,8 +371,29 @@ function bandeauReleve(r, b, etat) {
     </div>`;
 }
 
-// Une zone dans la frise : son rang, son avancement, et le point rouge qui dit
-// qu'elle porte des anomalies — c'est elle qu'on rouvrira pour le rapport.
+// ⚠ LE SOMMAIRE DES ZONES (09/12/2026, maquette D). Sur ordinateur c'est la
+// colonne de gauche, qui reste en place quand on descend la liste des points.
+// Sur téléphone il n'y a pas de côté : il se replie derrière sa ligne
+// courante, qu'on touche pour dérouler les huit zones. Le repli se referme
+// tout seul quand on en choisit une — sinon il faudrait deux gestes pour un.
+function sommaireZones(zs, parPoint, etat, zone) {
+  return `
+    <div class="cl-som${etat.somOuvert ? '' : ' est-ferme'}">
+      <p class="cl-som-t">${zs.length} zone${zs.length > 1 ? 's' : ''}</p>
+      <button type="button" class="cl-zone cl-repli" data-repli="1"
+              aria-expanded="${etat.somOuvert ? 'true' : 'false'}">
+        <span class="cl-zone-n">${zone ? zone.rang : '—'}</span>
+        <span class="cl-zone-dit">
+          <span class="cl-zone-t">${esc(zone?.titre || 'Aucune zone')}</span>
+        </span>
+        <span class="cl-som-voir">${etat.somOuvert ? 'replier ▴' : 'tout voir ▾'}</span>
+      </button>
+      <div class="cl-liste">${zs.map(z => chipZone(z, parPoint, etat)).join('')}</div>
+    </div>`;
+}
+
+// Une zone du sommaire : son rang, sa jauge, son ratio, et le point rouge qui
+// dit qu'elle porte des anomalies — c'est elle qu'on rouvrira pour le rapport.
 function chipZone(z, parPoint, etat) {
   const pts = pointsDe(z.rang);
   const faits = pts.filter(p => parPoint.has(p.id)).length;
@@ -377,13 +402,14 @@ function chipZone(z, parPoint, etat) {
   const pct = pts.length ? Math.round(faits / pts.length * 100) : 0;
   return `
     <button type="button" class="cl-zone${z.rang === etat.zone ? ' on' : ''}${finie ? ' est-finie' : ''}${anos ? ' a-des-anomalies' : ''}"
-            data-zone="${z.rang}" aria-pressed="${z.rang === etat.zone}">
+            data-zone="${z.rang}" aria-pressed="${z.rang === etat.zone}"
+            title="${faits}/${pts.length} relevés${anos ? ` · ${anos} anomalie${anos > 1 ? 's' : ''}` : ''}">
       <span class="cl-zone-n">${finie ? '✓' : z.rang}</span>
       <span class="cl-zone-dit">
         <span class="cl-zone-t">${esc(z.titre)}</span>
-        <span class="cl-zone-avance">${faits}/${pts.length} relevés${anos ? ` · ${anos} anomalie${anos > 1 ? 's' : ''}` : ''}</span>
         <span class="cl-zone-jauge"><i style="width:${pct}%"></i></span>
       </span>
+      <span class="cl-zone-avance">${faits}/${pts.length}</span>
     </button>`;
 }
 
@@ -510,17 +536,23 @@ function lier(root, etat, dessine) {
   if (neuve) neuve.onclick = () => nouvelleVisite(etat, dessine);
 
   // ⚠ LA ZONE CHOISIE NE SE REFERME PLUS (08/12/2026). Le repli servait a
-  // revoir les huit zones d'un coup ; la frise les montre en permanence, et un
-  // ecran sans aucun point n'apprend rien a personne.
+  // revoir les huit zones d'un coup ; le sommaire les montre en permanence, et
+  // un ecran sans aucun point n'apprend rien a personne.
   q('[data-zone]').forEach(b => b.onclick = () => {
     etat.zone = Number(b.dataset.zone);
+    // Le sommaire deroule sur telephone se referme : on l'a ouvert POUR
+    // choisir, le garder ouvert mettrait huit lignes entre le titre et le
+    // premier point.
+    etat.somOuvert = false;
     etat.point = null; etat.visee = null; etat.fermes.clear(); dessine();
   });
+  const repli = root.querySelector('[data-repli]');
+  if (repli) repli.onclick = () => { etat.somOuvert = !etat.somOuvert; dessine(); };
   const suivante = root.querySelector('[data-suivante]');
   if (suivante) suivante.onclick = () => {
     etat.zone = Number(suivante.dataset.suivante);
     etat.point = null; etat.visee = null; etat.fermes.clear(); dessine();
-    root.querySelector('.cl-frise')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    root.querySelector('.cl-plan')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   // ⚠ PLIER UN TIROIR NE REDESSINE PAS L'ECRAN : on bascule la classe sur le
