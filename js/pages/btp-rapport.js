@@ -384,7 +384,8 @@ function secInfos(ctx) {
         <input type="text" value="${esc(jour(ctx.rel.date_visite))}" readonly
                title="La date vient du relevé : elle se change dans la check-list">
       </label>
-      ${l('meteo', 'Conditions météo', ctx.rap.meteo, 'Ex. : temps sec, 14 °C, après trois jours de pluie')}
+      ${l('meteo', 'Conditions météo', ctx.rap.meteo,
+          i.meteo || 'Notée pendant la visite, dans la check-list')}
     </div>
     ${bien ? `<p class="rp-note">Le bien : ${esc(bien)}.</p>` : ''}
     ${coordonnees(i)}
@@ -686,7 +687,7 @@ function documentHtml(ctx) {
         ? info('Adresse du client', t.adresseClient) : ''}
       ${info('Intervenant', t.intervenant)}
       ${info('Date de la visite', jour(ctx.rel.date_visite))}
-      ${info('Conditions météo', rap.meteo)}
+      ${info('Conditions météo', t.meteo)}
     </table>
 
     ${titreSec(2, 'Objet et limites de la visite')}

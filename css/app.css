@@ -5554,9 +5554,15 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 .cl-date-champ { display: inline-flex; align-items: center; gap: 8px; margin-left: auto;
   font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em;
   color: rgba(255,255,255,.66); }
+/* Le champ météo est libre : il lui faut la place d'une phrase courte, là
+   où la date tient dans sa case. */
+.cl-meteo-champ input { width: 190px; }
 .cl-date-champ input { font: inherit; font-size: 13px; font-weight: 600; text-transform: none;
   letter-spacing: 0; color: #fff; padding: 6px 10px; background: rgba(255,255,255,.14);
   border: 1px solid rgba(255,255,255,.24); border-radius: 9px; color-scheme: dark; }
+/* Le filigrane prend la couleur par defaut du navigateur, pensee pour un fond
+   clair : sur le bandeau sombre il sortait saumon, a peine lisible. */
+.cl-date-champ input::placeholder { color: rgba(255,255,255,.5); opacity: 1; }
 
 /* ---- Le sommaire des zones -----------------------------------------------
    ⚠ C'ÉTAIT UNE FRISE QUI DÉFILAIT DE CÔTÉ (jusqu'au 09/12/2026). Les huit

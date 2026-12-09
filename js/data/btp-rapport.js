@@ -152,6 +152,7 @@ export function informations(releve) {
       .filter(Boolean).join(', '),
     intervenant: (auteur || proprio)?.full_name || '',
     dateVisite: releve.date_visite || '',
+    meteo: releve.meteo || '',
   };
 }
 
@@ -174,6 +175,9 @@ export function enTete(releve, rapport) {
     bien: retenu(rapport?.bien, i.bien),
     maitreOuvrage: retenu(rapport?.maitre_ouvrage, i.maitreOuvrage),
     intervenant: retenu(rapport?.intervenant, i.intervenant),
+    // La météo vient du relévé, notée sur place ; le rapport ne porte que la
+    // correction, comme pour l'adresse et le maître d'ouvrage.
+    meteo: retenu(rapport?.meteo, i.meteo),
   };
 }
 

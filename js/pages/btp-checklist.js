@@ -367,6 +367,15 @@ function bandeauReleve(r, b, etat) {
         <label class="cl-date-champ">Visite du
           <input type="date" value="${esc(r.date_visite || '')}" data-date="1">
         </label>
+        ${/* ⚠ LA MÉTÉO SE NOTE ICI, PAS DANS LE RAPPORT (09/12/2026). C'était
+             la seule information du document qu'on ne pouvait pas écrire au
+             moment où on la constate : l'expert est sur place, sous la pluie
+             ou au soleil, et le champ l'attendait au bureau trois jours plus
+             tard. Le rapport la reprend, et garde la main pour la corriger. */ ''}
+        <label class="cl-date-champ cl-meteo-champ">Météo
+          <input type="text" value="${esc(r.meteo || '')}" data-meteo="1"
+                 placeholder="Temps sec, 14 °C…">
+        </label>
       </div>
     </div>`;
 }
@@ -624,6 +633,17 @@ function lier(root, etat, dessine) {
     if (!date.value) return;
     try { await majReleve(etat.ouvert, { date_visite: date.value }); toast('Date enregistrée', 'ok'); }
     catch (e) { toast('Date non enregistrée : ' + e.message, 'warn'); }
+  };
+
+  // ⚠ PAS DE REDESSIN APRÈS LA MÉTÉO : le champ vit dans le DOM, et redessiner
+  // l'écran sur un `change` fermerait les tiroirs ouverts plus bas. Rien
+  // d'autre sur cet écran n'affiche la valeur.
+  const meteo = root.querySelector('[data-meteo]');
+  if (meteo) meteo.onchange = async () => {
+    try {
+      await majReleve(etat.ouvert, { meteo: meteo.value.trim() || null });
+      toast('Météo enregistrée', 'ok');
+    } catch (e) { toast('Météo non enregistrée : ' + e.message, 'warn'); }
   };
 
   // ⚠ LA FENÊTRE NE REDESSINE PAS L'ÉCRAN EN SE FERMANT : une note en cours de
