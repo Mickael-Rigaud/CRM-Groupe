@@ -5012,7 +5012,7 @@ export const btpDtuPage = {
 // et l'amont (avant le rendez-vous) prend le bleu nuit de la charte -- un
 // second orange se serait confondu avec l'AMO.
 const SEQUENCES = [
-  { theme: 'Avant le rendez-vous téléphonique', court: 'Avant le RDV', icon: '☎', tint: '#262C42',
+  { theme: 'Avant le rendez-vous téléphonique', court: 'Avant le RDV', icon: '☎', tint: '#0E9F6E',
     sous: 'De la prise de rendez-vous au premier échange' },
   { theme: 'Séquence expertise', court: 'Expertise', icon: '🔍', tint: '#0D6E9E',
     sous: 'Du devis à la remise du rapport' },
@@ -5072,6 +5072,21 @@ const STYLE_MAILS_BTP = `<style>
 .ml .mail-etape:hover { background: #F2F8FC; }
 .ml .mail-mode::before { content: ''; display: inline-block; width: 6px; height: 6px;
   border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
+/* Les deux tableaux du moment. La hauteur est celle du plus long, et chaque
+   colonne porte la couleur de son metier en haut et dans son entete. */
+.ml .mail-cols { display: grid; grid-template-columns: repeat(var(--n, 2), minmax(0, 1fr)); }
+.ml .mail-col { min-width: 0; box-shadow: inset 0 3px 0 var(--t); }
+.ml .mail-col + .mail-col { border-left: 1px solid var(--line); }
+.ml .mail-col-tete { position: relative; overflow: hidden; display: flex; align-items: center;
+  gap: 8px; padding: 9px 14px 8px; border-bottom: 1px solid var(--line); }
+.ml .mail-col-tete::before { content: ''; position: absolute; inset: 0; background: var(--t); opacity: .09; }
+.ml .mail-col-nom { position: relative; font-size: 11.5px; font-weight: 800;
+  letter-spacing: .09em; text-transform: uppercase; color: var(--t); }
+.ml .mail-col-tete b { position: relative; margin-left: auto; font-size: 13px;
+  font-weight: 800; color: var(--t); }
+/* Dans une colonne, le filet du metier ferait doublon avec l'entete et la
+   barre du haut : il sort, et la place revient au titre. */
+.ml .mail-col .mail-etape { box-shadow: none; padding-left: 14px; }
 .ml .bb-carte { padding: 0; overflow: hidden; }
 .ml .bb-barre { padding: 12px 16px; border-bottom: 1px solid var(--line); }
 @media screen and (max-width: 820px) {
@@ -5101,6 +5116,10 @@ const STYLE_MAILS_BTP = `<style>
   .ml .mail-seq-tete > div { grid-column: 2; grid-row: 1; }
   .ml .mail-seq-tete .grow { display: none; }
   .ml .mail-repart { grid-column: 1 / -1; grid-row: 2; margin-top: 9px; }
+  /* Deux colonnes de 187 px couperaient tous les titres : elles s'empilent. */
+  .ml .mail-cols { grid-template-columns: minmax(0, 1fr); }
+  .ml .mail-col + .mail-col { border-left: 0; border-top: 1px solid var(--line); }
+  .ml .mail-col .mail-etape { padding-left: 12px; }
 }
 </style>`;
 
@@ -5108,7 +5127,7 @@ const STYLE_MAILS_BTP = `<style>
 // depuis supabase/lot12-mails-moment.sql (09/12/2026) ; momentDe() ne deduit
 // plus que pour un modele qui ne l'a pas.
 const MOMENTS_MAIL = [
-  { key: 'avant', label: 'Avant le rendez-vous', puce: '#C9D6E3', tuile: '#51637A', icon: '☎',
+  { key: 'avant', label: 'Avant le rendez-vous', puce: '#6FE3B6', tuile: '#0E9F6E', icon: '☎',
     sous: 'Du créneau réservé au premier échange' },
   { key: 'proposition', label: 'La proposition', puce: '#7FD3F0', tuile: '#0D6E9E', icon: '✎',
     sous: 'Le devis ou la proposition, et ses relances' },
@@ -5347,6 +5366,38 @@ export const btpMailsPage = {
       const trouves = tous.filter(m => hit([m.ref, m.title, m.theme, m.subject, m.body, m.trigger_text], ts)).sort(ordre);
       const courant = dossiers.find(d => d.key === state.seq) || dossiers.find(d => d.mails.length) || dossiers[0];
 
+      // Les deux metiers cote a cote, un tableau chacun. La hauteur du moment
+      // devient celle du plus long des deux, pas leur somme : « Pendant la
+      // mission » passe de 14 rangees a 8.
+      // ⚠ UNE SEULE COLONNE NE S'OUVRE PAS. « Avant le rendez-vous » n'a que
+      // des C : un tableau etroit avec un entete de metier n'y aurait aucun
+      // sens, la liste reste pleine largeur.
+      const colonnes = (mails) => {
+        const vide = '<div class="empty">Aucun modèle à ce moment du dossier.</div>';
+        if (!mails.length) return `<div class="mail-suite">${vide}</div>`;
+        const groupes = METIERS
+          .map(q => ({ nom: q.court, tint: q.tint, mails: mails.filter(m => sequenceDe(m.theme) === q) }))
+          .filter(g => g.mails.length);
+        // ⚠ CE QUI N'EST NI AMO NI EXPERTISE NE FAIT PAS UNE TROISIEME COLONNE.
+        // Un seul modele aujourd'hui (C5, « Demande hors perimetre ») ; en
+        // colonne il ramenait les trois a 333 px, le titre le plus long passait
+        // sur trois lignes et la rangee a 111 px contre 59 ailleurs. Il passe
+        // en bande sous les colonnes, pleine largeur.
+        const autres = mails.filter(m => !METIERS.includes(sequenceDe(m.theme)));
+        const bloc = (g) => `<section class="mail-col" style="--t:${g.tint}">
+            <header class="mail-col-tete"><span class="mail-col-nom">${esc(g.nom)}</span><b>${g.mails.length}</b></header>
+            <div class="mail-suite">${g.mails.map(m => ligne(m, sequenceDe(m.theme))).join('')}</div>
+          </section>`;
+        // ⚠ PAS DE BANDE SANS COLONNES. « Avant le rendez-vous » n'a que des C :
+        // tous « hors des deux metiers », alors que ce moment est le leur. La
+        // bande n'a de sens qu'a cote des colonnes qu'elle complete.
+        if (groupes.length < 2) {
+          return `<div class="mail-suite">${mails.map(m => ligne(m, sequenceDe(m.theme))).join('')}</div>`;
+        }
+        const bas = autres.length ? bloc({ nom: 'Hors parcours', tint: '#7A8798', mails: autres }) : '';
+        return `<div class="mail-cols" style="--n:${groupes.length}">${groupes.map(bloc).join('')}</div>${bas}`;
+      };
+
       // ⚠ NE NOMMER QUE LES DEUX METIERS. La troisieme sequence (« Avant le
       // rendez-vous telephonique ») n'en est pas un : sur « La proposition »,
       // la repartition sortait « 3 Expertise, 3 AMO, 1 Avant le RDV ». Le
@@ -5407,10 +5458,8 @@ export const btpMailsPage = {
                 : courant ? `<div class="mail-seq-tete">
                     <span class="mail-seq-ico" aria-hidden="true">${courant.icon}</span>
                     <div><h2>${esc(courant.label)}</h2><p>${esc(courant.sous)}</p></div>
-                    <span class="grow"></span>
-                    ${repartition(courant.mails)}
                   </div>
-                  <div class="mail-suite">${courant.mails.map(m => ligne(m, sequenceDe(m.theme))).join('') || '<div class="empty">Aucun modèle à ce moment du dossier.</div>'}</div>`
+                  ${colonnes(courant.mails)}`
                 : '<div class="empty">Aucun modèle. Lancez le script d&rsquo;import des séquences du cabinet, ou créez le premier.</div>'}
             </div>
           </div>
