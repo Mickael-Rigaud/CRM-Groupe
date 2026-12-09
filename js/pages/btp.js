@@ -2272,7 +2272,6 @@ function ficheCharge(existante, apres) {
     profile_id: existante?.profile_id || '',
     points_max: existante?.points_max ?? CAPACITE_BTP.points,
     amo_max: existante?.amo_max ?? CAPACITE_BTP.amoActives,
-    objectif_ca: existante?.objectif_ca ?? '',
     actif: existante?.actif !== false,
     notes: existante?.notes || '',
   };
@@ -2355,13 +2354,9 @@ function ficheCharge(existante, apres) {
               <div><span>Capacité annuelle (plein)</span><b id="cf-plein"></b></div>
               <div class="cf-conseil"><span id="cf-conseil-lbl"></span><b id="cf-conseil"></b></div>
             </div>
-            <span class="cf-lbl" style="margin-top:16px">Objectif de CA annuel retenu (€ HT)</span>
-            <div class="cf-obj">
-              <label class="cf-obj-champ"><input type="number" id="c-objectif" data-v="objectif_ca" min="0" step="50" value="${esc(v.objectif_ca)}" aria-label="Objectif de CA annuel retenu"><span>€ HT</span></label>
-              <button type="button" class="cf-reprendre" id="cf-reprendre"
-                aria-label="Reprendre l'objectif conseillé"></button>
-            </div>
-            <p class="cf-note" id="cf-obj-note" style="margin:8px 0 0"></p>
+            <span class="cf-lbl" style="margin-top:16px">Ce qui revient au cabinet</span>
+            <div class="cf-part"><b id="cf-part"></b><span id="cf-part-sous"></span></div>
+            <p class="cf-note" id="cf-part-note" style="margin:8px 0 0"></p>
           </div>
         </div></div>
         <div class="cf-hyp" id="cf-hyp"></div>
@@ -2434,6 +2429,13 @@ function ficheCharge(existante, apres) {
   // avec les hypothèses du cabinet (grille des tarifs). 08/12/2026, maquette A.
   const COURTS = { exp_reception: ['réception', 'réceptions'], exp_preachat: ['pré-achat', 'pré-achats'], exp_desordres: ['désordres', 'désordres'] };
   const euros = (x) => `${Math.round(x).toLocaleString('fr-FR').replace(/\s/g, '\u00a0')}\u00a0€`;
+  // ⚠ 30 %, ET CE N'EST PAS CE QUE DIT L'ÉCRAN « MODÈLE DE RÉMUNÉRATION »
+  // (manuel V5 §13), qui porte deux clés selon l'origine du dossier : 45 % pour
+  // un client venu du cabinet, 35 % pour un client que le chargé est allé
+  // chercher lui-même. Le taux ci-dessous est celui demandé pour CETTE
+  // projection, arbitré le 09/12/2026 : l'écart avec les deux clés est connu,
+  // ce n'est pas un oubli. Si les clés changent, c'est ici qu'il faut revenir.
+  const PART_CABINET_BTP = 30;
   const pluriel = (k, un, plus) => `${k} ${k > 1 ? plus : un}`;
   const capacite = () => {
     const pr = projectionCapacite(Number(v.points_max) || 0, Number(v.amo_max) || 0);
@@ -2474,35 +2476,17 @@ function ficheCharge(existante, apres) {
     $('#cf-plein').textContent = euros(pr.total);
     $('#cf-conseil-lbl').textContent = `Objectif conseillé à ${h.remplissage} %`;
     $('#cf-conseil').textContent = euros(pr.conseille);
-    const obj = $('#c-objectif');
-    obj.placeholder = String(pr.conseille);
-    const o = Number(v.objectif_ca) || 0;
-    const note = $('#cf-obj-note');
-    const bouton = $('#cf-reprendre');
-    // ⚠ LE BOUTON NE SORT QUE S'IL A QUELQUE CHOSE À FAIRE. Quand l'objectif
-    // retenu vaut déjà le conseillé, l'écran affichait deux fois le même
-    // nombre et un bouton sans effet visible : on ne pouvait pas deviner que
-    // l'un est calculé et l'autre enregistré. Il disparaît donc, et la note
-    // dit à sa place que les deux coïncident.
-    // Les deux chiffres ne sont volontairement PAS liés : le conseillé bouge
-    // dès qu'on touche aux points, et un engagement déjà pris ne doit pas se
-    // réécrire tout seul. Le bouton est le geste qui rattrape, quand on le
-    // veut.
-    const saisi = v.objectif_ca !== '' && v.objectif_ca != null && String(v.objectif_ca).trim() !== '';
-    const ecart = Math.abs(o - pr.conseille);
-    const etat = !saisi ? 'vide'
-      : o > pr.total ? 'trop'
-        : ecart < 1 ? 'pareil' : 'ecart';
-    bouton.hidden = etat === 'pareil';
-    bouton.textContent = `Reprendre : ${euros(pr.conseille)}`;
-    bouton.dataset.val = pr.conseille;
-    note.className = etat === 'trop' ? 'cf-alerte att' : 'cf-note';
-    note.textContent = {
-      vide: `Aucun objectif retenu : la carte du membre et le total du réseau n'auront rien à comparer. Le conseillé est de ${euros(pr.conseille)}.`,
-      trop: `Au-dessus de la capacité annuelle (${euros(pr.total)}) : ${euros(o - pr.total)} de plus que ce qu’il peut produire à plein.`,
-      pareil: `C'est le conseillé à ${h.remplissage} % de la capacité. Il est enregistré sur la fiche : changez les points et il ne suivra pas tout seul.`,
-      ecart: `Le conseillé à ${h.remplissage} % est de ${euros(pr.conseille)}, soit ${euros(ecart)} de ${o < pr.conseille ? 'plus' : 'moins'} que l'objectif retenu.`,
-    }[etat];
+    // ⚠ IL N'Y A PLUS QU'UN SEUL OBJECTIF À L'ÉCRAN (09/12/2026). Un champ
+    // « objectif de CA annuel retenu » se tenait ici, sous une ligne calculée
+    // qui s'appelait aussi « objectif » : les deux portaient le plus souvent
+    // le même nombre, et rien ne disait que l'un était proposé et l'autre
+    // décidé. La question posée à cet endroit n'est plus « quel objectif lui
+    // donne-t-on » mais « combien le cabinet en garde ».
+    const partCab = Math.round((pr.conseille * PART_CABINET_BTP) / 100);
+    $('#cf-part').textContent = euros(partCab);
+    $('#cf-part-sous').textContent = `${PART_CABINET_BTP} % de l'objectif conseillé (${euros(pr.conseille)})`;
+    $('#cf-part-note').textContent =
+      `Il reste ${euros(pr.conseille - partCab)} pour l'indépendant. Ce montant suit la capacité réglée ci-dessus : il se recalcule, il n'est pas enregistré sur la fiche.`;
     $('#cf-hyp').innerHTML = `
       <span>Expertise : <b>${h.exp_semaines} semaine${h.exp_semaines > 1 ? 's' : ''}</b> de la commande au rapport · <b>${h.exp_points} pts</b> · <b>${euros(h.exp_panier)} HT</b></span>
       <span>AMO : <b>${h.amo_mois} mois</b> · <b>${h.amo_points} pts</b> · <b>${euros(h.amo_honoraires)} HT</b></span>
@@ -2582,7 +2566,6 @@ function ficheCharge(existante, apres) {
     poserEspaces(el);
     v[el.dataset.v] = el.value;
     if (el.dataset.v === 'assurance_echeance') assurance();
-    if (el.dataset.v === 'objectif_ca') capacite();
     apercu();
   }));
   m.querySelectorAll('[data-statut]').forEach(b => b.onclick = () => {
@@ -2601,12 +2584,6 @@ function ficheCharge(existante, apres) {
     v.amo_max = Math.max(0, Math.min(CAPACITE_BTP.amoActives * 3, (Number(v.amo_max) || 0) + Number(b.dataset.amo)));
     capacite(); apercu();
   });
-  $('#cf-reprendre').onclick = () => {
-    const obj = $('#c-objectif');
-    obj.value = $('#cf-reprendre').dataset.val || '';
-    v.objectif_ca = obj.value;
-    capacite(); apercu();
-  };
   $('#c-profil').onchange = (e) => { v.profile_id = e.target.value; compte(); apercu(); };
   $('#c-ok').onclick = enregistrer;
   $('#ca-del')?.addEventListener('click', supprimer);
@@ -2636,7 +2613,6 @@ function ficheCharge(existante, apres) {
       profile_id: v.profile_id || null,
       points_max: Number(v.points_max) || CAPACITE_BTP.points,
       amo_max: Number(v.amo_max) || 0,
-      objectif_ca: v.objectif_ca === '' || v.objectif_ca == null ? null : Number(v.objectif_ca),
       actif: v.actif,
       notes: net(v.notes),
     };
@@ -3309,14 +3285,12 @@ const STYLE_FICHE_CA = `<style>
 .cf-annuel .cf-conseil span { opacity: 1; }
 .cf-annuel .cf-conseil b { font-size: 30px; }
 .cf-an > .cf-lbl { display: block; }
-.cf-obj { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.cf-obj-champ { flex: 1 1 170px; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 12px 14px; border: 1.5px solid #DDE3EC; border-radius: 12px; background: #fff; cursor: text; transition: border-color .2s, box-shadow .2s; }
-.cf-obj-champ:focus-within { border-color: #039BE5; box-shadow: 0 0 0 4px rgba(3,155,229,.14); }
-.cf-obj-champ input { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; padding: 0; font-family: var(--font-display); font-size: 20px; font-weight: 700; color: var(--text); }
-.cf-obj-champ input:focus { outline: none; }
-.cf-obj-champ span { font-size: 14px; font-weight: 500; color: var(--muted); }
-.cf-reprendre { flex: none; padding: 10px 16px; border-radius: 12px; background: #FEF1E2; color: #9A5600; border: 1.5px solid #F7931E; font-weight: 700; font-size: 13.5px; cursor: pointer; }
-.cf-reprendre:hover { background: #F7931E; color: #fff; }
+/* Ce qui revient au cabinet, là où se tenait le champ de l'objectif retenu.
+   Une valeur qui se lit, plus une valeur qui se saisit : pas de bordure de
+   champ ni de curseur de texte, sinon on essaie d'écrire dedans. */
+.cf-part { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; padding: 14px 16px; border: 1.5px solid #DDE3EC; border-radius: 12px; background: #fff; }
+.cf-part b { font-family: var(--font-display); font-size: 26px; font-weight: 700; letter-spacing: -.02em; color: var(--text); }
+.cf-part span { font-size: 13px; font-weight: 600; color: var(--muted); }
 .cf-hyp { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
 .cf-hyp span { display: inline-flex; align-items: center; gap: 4px; padding: 7px 11px; border-radius: 10px; background: #F5F8FC; border: 1px dashed #C6D1DF; font-size: 12.5px; color: #3C4559; }
 .cf-hyp span b { color: var(--text); }
@@ -3381,7 +3355,11 @@ export const btpChargesPage = {
       const amoPrises = avecCompte.reduce((t, l) => t + l.charge.amo.length, 0);
       const amoMax = avecCompte.reduce((t, l) => t + l.amoMax, 0);
       const caReseau = avecCompte.reduce((t, l) => t + (l.charge.ca || 0), 0);
-      const objReseau = actives.reduce((t, l) => t + (Number(l.f.objectif_ca) || 0), 0);
+      // Même source que la carte du membre : le conseillé calculé, plus
+      // l'objectif saisi. La population ne change pas (les fiches actives),
+      // pour qu'un seul des deux paramètres bouge à la fois.
+      const objReseau = actives.reduce((t, l) =>
+        t + projectionCapacite(Number(l.f.points_max) || 0, Number(l.f.amo_max) || 0).conseille, 0);
       const dispo = actives.filter(l => !l.sature).length;
       const annee = String(new Date().getFullYear());
       const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
@@ -3613,7 +3591,11 @@ function editeurTarifs(apres) {
 // missions en étiquettes cliquables (elles ouvrent l'affaire).
 function carteMembre({ f, charge, max, amoMax, points, sature }) {
   const pct = (v) => (max ? Math.min(100, (v / max) * 100) : 0);
-  const objectif = Number(f.objectif_ca) || 0;
+  // ⚠ LE REPÈRE N'EST PLUS SAISI, IL EST CALCULÉ (09/12/2026). L'objectif
+  // retenu a été retiré de la fiche ; le CA réel se compare maintenant au
+  // conseillé, 70 % de la capacité, qui suit les points tout seul. Plus rien
+  // à tenir à jour à la main, donc plus de repère oublié à l'ancienne valeur.
+  const objectif = projectionCapacite(Number(f.points_max) || 0, Number(f.amo_max) || 0).conseille;
   const cExp = couleurMission('expertise');
   const cAmo = couleurMission('amo');
   const initiales = String(f.nom || '?').split(/\s+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase();
