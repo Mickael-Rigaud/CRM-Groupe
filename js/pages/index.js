@@ -104,13 +104,14 @@ export const pages = {
   // TIRET parce que l'adresse en porte un : `route()` compose
   // `pages['btp_' + param]` à partir du second segment du hash, et le routeur
   // n'en lit que deux — `#/btp/expertise/checklist` n'irait nulle part.
-  // ⚠ L'ecran de check-list n'est plus un placeholder : il porte le releve
-  // de visite (`btp-checklist.js`). Les trois autres ecrans BTP restent en
-  // attente de leur contenu.
+  // ⚠ PLUS AUCUN ECRAN BTP N'EST UN PLACEHOLDER (09/12/2026) : le dernier,
+  // le rapport AMO, a recu son contenu (`btp-amo-rapport.js`) et `btp-pages.js`
+  // a disparu avec lui. Un module exporte que plus aucune route n'appelle se
+  // fait rebrancher par megarde a la premiere relecture.
   'btp_expertise-checklist': ecran('./btp-checklist.js', 'btpChecklistPage'),
   'btp_expertise-rapport': ecran('./btp-rapport.js', 'btpRapportPage'),
   'btp_amo-checklist': ecran('./btp-amo-checklist.js', 'btpAmoChecklistPage'),
-  'btp_amo-rapport': ecran('./btp-pages.js', 'btpRapportAmoPage'),
+  'btp_amo-rapport': ecran('./btp-amo-rapport.js', 'btpRapportAmoPage'),
   btp_atlas: ecran('./btp-atlas.js', 'btpAtlasPage'),
   courtage_home: ecran('./courtage.js', 'courtageHomePage'),
   courtage_base: ecran('./courtage.js', 'courtageBasePage'),

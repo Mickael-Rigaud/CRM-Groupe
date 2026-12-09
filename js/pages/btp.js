@@ -157,13 +157,14 @@ const ONGLETS = [
   ] },
 ];
 // Enveloppe un écran dans la coquille commune aux espaces de structure.
-// ⚠ EXPORTÉE POUR `btp-pages.js`, qui porte les cinq écrans neufs. Recopier le
-// menu là-bas aurait donné deux listes à tenir, et la seconde aurait cessé de
-// suivre au premier ajout — le genre d'écart qui ne se voit que le jour où un
-// écran n'allume plus rien dans la colonne.
+// ⚠ EXPORTÉE POUR LES CINQ ÉCRANS D'OUTILS (`btp-checklist.js`,
+// `btp-rapport.js`, `btp-amo-checklist.js`, `btp-amo-rapport.js`,
+// `btp-atlas.js`). Recopier le menu là-bas aurait donné deux listes à tenir, et
+// la seconde aurait cessé de suivre au premier ajout — le genre d'écart qui ne
+// se voit que le jour où un écran n'allume plus rien dans la colonne.
 // ⚠ LE SÉLECTEUR DE VUE ET SON BANDEAU (07/10/2026, demandés « même
 // fonctionnement que RGD Renova »). Ils vivent dans `cadreBtp`, donc sur TOUS
-// les écrans du cabinet — celui-ci est aussi appelé par `btp-pages.js`.
+// les écrans du cabinet, les cinq écrans d'outils compris.
 //
 // ⚠ CE N'EST PAS SE CONNECTER À SA PLACE, et la différence n'est pas théorique :
 // l'usurpation ferait signer les écritures par quelqu'un d'autre et

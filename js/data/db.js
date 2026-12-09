@@ -57,6 +57,11 @@ export const TABLES = ['profiles', 'organisations', 'contacts', 'deals', 'activi
   // referentiel (38 points, 6 phases) vit dans le depot du front et non en
   // base — il est ecrit pour le cabinet, rien a proteger.
   'btp_amo_suivi',
+  // Le rapport de suivi d'une mission AMO. ⚠ Il ne porte QUE ce qui s'ecrit :
+  // l'avancement des phases, les vigilances et les points de frontiere restent
+  // dans `btp_amo_suivi`, dates et signes. Un seul rapport par mission — il se
+  // reedite a chaque jalon, il ne se duplique pas.
+  'btp_amo_rapports',
   // espace RGD Renova : le relevé déposé toutes les 30 min par son worker.
   // Cloudflare D1 reste la source ; ces tables en sont le reflet, personne
   // n'y écrit depuis le CRM tant que la migration n'est pas terminée.

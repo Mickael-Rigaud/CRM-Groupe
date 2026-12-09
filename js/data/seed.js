@@ -169,7 +169,7 @@ export const SEED = {
     // étape du métier — tout en portant `amo_contrat` dans son historique : la
     // carte se serait affichée avant la signature sur une mission signée, et le
     // bloc de facturation serait apparu sur une colonne qui ne le mérite plus.
-    { id: 'd8b', title: 'Rénovation lourde — SCI Les Tilleuls', activity: 'btp', stage: 'amo_consultation', status: 'open', organisation_id: 'o4', owner_id: 'u-mickael', amount: 14000, channel: 'Réseau professionnel', fields: { type_mission: 'amo', problematique: 'Assistance à maîtrise d’ouvrage', type_bien: 'Immeuble', contexte: 'Rénovation lourde' }, stage_history: [{ stage: 'lead', at: d(-70) }, { stage: 'rdv1', at: d(-62) }, { stage: 'amo_programme', at: d(-50) }, { stage: 'amo_cadrage', at: d(-44) }, { stage: 'amo_contrat', at: d(-38) }, { stage: 'amo_consultation', at: d(-20) }], created_at: d(-70), stage_changed_at: d(-20) },
+    { id: 'd8b', title: 'Rénovation lourde — SCI Les Tilleuls', activity: 'btp', stage: 'amo_consultation', status: 'open', organisation_id: 'o4', owner_id: 'u-mickael', amount: 14000, channel: 'Réseau professionnel', fields: { type_mission: 'amo', niveau: 'amo_etendue', problematique: 'Assistance à maîtrise d’ouvrage', type_bien: 'Immeuble', contexte: 'Rénovation lourde', adresse: '14 rue Barla', code_postal: '06300', ville: 'Nice', travaux_montant: 180000, taux_amo: 7.5 }, stage_history: [{ stage: 'lead', at: d(-70) }, { stage: 'rdv1', at: d(-62) }, { stage: 'amo_programme', at: d(-50) }, { stage: 'amo_cadrage', at: d(-44) }, { stage: 'amo_contrat', at: d(-38) }, { stage: 'amo_consultation', at: d(-20) }], created_at: d(-70), stage_changed_at: d(-20) },
     // ⚠ LES DEUX DOSSIERS QUI ALIMENTENT LA TO DO LIST (06/10/2026). Le tableau
     // en colonnes montre les affaires arrêtées à une étape d'écriture : sans ces
     // deux-là, ni la carte violette (« Rédaction en cours », expertise) ni la
@@ -474,6 +474,18 @@ export const SEED = {
     // Un point de frontiere signale par ecrit, pas simplement coche.
     { id: 'am12', deal_id: 'd8b', point_id: 13, etat: 'alerte', fait_le: day(-22), auteur_id: 'u-mickael',
       note: 'Le client demandait un descriptif d’execution lot par lot. Refuse par mail du 08 : cela releve de la maitrise d’œuvre.' },
+  ],
+
+  // Le rapport de suivi de la mission AMO de la SCI (`d8b`). ⚠ IL NE RECOPIE
+  // RIEN DU SUIVI : l'avancement, la vigilance du point 13 et ce qui reste se
+  // lisent de `btp_amo_suivi` ci-dessus. Trois textes, c'est tout ce que le
+  // rapport ajoute.
+  btp_amo_rapports: [
+    { id: 'ar1', deal_id: 'd8b', bien: null, maitre_ouvrage: null, intervenant: null,
+      objet: "Le cabinet est intervenu au titre d'une mission d'assistance a maitrise d'ouvrage, a la demande du maitre d'ouvrage designe ci-dessus.\n\nLe present rapport rend compte de l'avancement de cette mission a la date de son etablissement : ce qui a ete fait phase par phase, les points signales par ecrit, et ce qui reste a conduire.",
+      perimetre: "L'AMO assiste et conseille le maitre d'ouvrage ; elle n'est jamais presentee comme une mission de maitrise d'oeuvre. Le cabinet n'intervient pas dans la conception, ne prescrit pas l'execution et ne dirige pas les entreprises.\n\nLes menuiseries exterieures restent hors perimetre (lot 7, decision du maitre d'ouvrage du 12).",
+      conclusions: "La preparation est terminee et le budget par lot est arrete. La consultation des entreprises peut partir des que le maitre d'ouvrage aura tranche sur le lot menuiseries.\n\nUn point reste a surveiller : la demande de descriptif d'execution lot par lot, qui ne releve pas de notre mission.",
+      lieu_signature: 'Nice', date_signature: day(-20), statut: 'brouillon' },
   ],
 
   dtu_sheets: [
