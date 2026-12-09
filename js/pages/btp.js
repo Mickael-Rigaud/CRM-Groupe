@@ -8,7 +8,7 @@ import {
   ACTIVITIES, CHANNELS, weightedAmount, stagesDe, stageOf, missionDe, etapeEquivalente, estNouveauLead, estEngagee, ORIGINE_PAR_CANAL, ORIGINE_DEFAUT, NIVEAUX_BTP, niveauxExpertiseParCharge, CAPACITE_BTP,
   HONORAIRES_AMO, MISSIONS_BTP, couleurMission, niveauDe, pointsDe,
   MATRICE_AMO, tauxSuggere, honorairesAmo, PHASES_AMO, FRONTIERE_AMO, FICHE_CHARGE_BTP,
-  REMUNERATION_BTP, partRemuneration, partChargeAffaires,
+  REMUNERATION_BTP, partRemuneration, partChargeAffaires, tauxCabinetBtp,
   POSITIONNEMENT_EXPERTISE, TYPOLOGIE_EXPERTISE, OFFRE_EXPERTISE_NOTE, QUALIF_EXPERTISE_V6,
   QUALIF_EXPERTISE_REGLE, niveauExpertise, GRAVITE_EXPERTISE, GRAVITE_REGLE, SPECIALISTES_EXPERTISE,
 } from '../data/schema.js';
@@ -1377,9 +1377,11 @@ const frontiereAmo = () => `<div class="card btp-ref fr" style="${teinteMission(
   <p class="btp-ref-garde"><b>Référence de travail&nbsp;:</b> ${esc(FRONTIERE_AMO.reference)}</p>
 </div>`;
 
-// 13. Le partage des honoraires. Deux clés selon l'origine du dossier : un client que
-// le cabinet a apporté ne se partage pas comme un client que le chargé d'affaires
-// amène lui-même — et c'est toujours l'apporteur qui prend la plus grosse part.
+// 13. Le partage des honoraires. Deux clés existent, selon l'origine du dossier,
+// mais elles portent le MÊME taux depuis le 09/12/2026 : 70 % pour l'indépendant,
+// 30 % pour le cabinet. L'écran le dit alors en une seule carte — deux blocs
+// identiques côte à côte feraient lire une différence qui n'existe plus. Dès
+// qu'un taux rediverge dans schema.js, les deux blocs reviennent d'eux-mêmes.
 // Les taux et les montants viennent tous de REMUNERATION_BTP : rien n'est écrit en
 // dur ici, changer la clé dans schema.js suffit à refaire les barres, le simulateur
 // et le tableau.
@@ -1388,14 +1390,21 @@ const frontiereAmo = () => `<div class="card btp-ref fr" style="${teinteMission(
 // exemples replié dessous.
 const SIMU_DEFAUT = 9000;
 const modeleRemuneration = () => {
-  const o = REMUNERATION_BTP.origines;
+  const toutes = REMUNERATION_BTP.origines;
+  // Une carte par clé TANT QU'ELLES DIFFÈRENT ; une seule quand elles se valent.
+  const memeTaux = toutes.every(x => x.cabinet === toutes[0].cabinet && x.independant === toutes[0].independant);
+  const o = memeTaux
+    ? [{ cle: 'unique', label: 'Toutes origines', court: 'Toutes origines',
+      independant: toutes[0].independant, cabinet: toutes[0].cabinet, memeTaux: true }]
+    : toutes;
   return `<section class="card bd-carte ca-remu">
     <div class="bd-tete"><h2>Modèle de rémunération</h2><span class="muted small">Manuel V5 &middot; §13</span></div>
-    <p class="ca-sous">Ce qui revient au chargé d'affaires indépendant, et ce qui reste au cabinet, selon l'origine du dossier.</p>
-    <div class="ca-cles">${o.map(x => `<div class="ca-cle">
+    <p class="ca-sous">Ce qui revient au chargé d'affaires indépendant, et ce qui reste au cabinet${memeTaux ? '' : ", selon l'origine du dossier"}.</p>
+    <div class="ca-cles${memeTaux ? ' est-une' : ''}">${o.map(x => `<div class="ca-cle">
       <span class="ca-cle-t">${esc(x.label)}</span>
       <div class="ca-split"><i style="width:${x.independant}%">${x.independant} % indépendant</i><em>${x.cabinet} % cabinet</em></div>
-      <p>${x.canaux ? `Origine du lead : ${x.canaux.map(c => esc(c)).join(' ou ')}.`
+      <p>${x.memeTaux ? "L'origine du dossier ne change pas le partage : la même clé s'applique à tous les dossiers, apportés comme reçus."
+        : x.canaux ? `Origine du lead : ${x.canaux.map(c => esc(c)).join(' ou ')}.`
         : 'Toutes les autres origines : site, publicité, partenaire, appel entrant, ancien client.'}</p>
     </div>`).join('')}</div>
     <div class="ca-simu">
@@ -1405,7 +1414,9 @@ const modeleRemuneration = () => {
       <output id="ca-simu-val">${eur(SIMU_DEFAUT)}</output>
       <div class="ca-simu-parts">${o.map(x => `<span class="ca-simu-part ${esc(x.cle)}">${esc(x.court)} : <b data-part="${x.independant}">${eur(partRemuneration(SIMU_DEFAUT, x.independant))}</b> pour l'indépendant</span>`).join('')}</div>
     </div>
-    <p class="ca-sous">La clé se lit sur l'<b>origine du lead</b> choisie au moment de la fiche découverte, expertise comme AMO — rien d'autre à cocher, rien à ressaisir. Une origine non listée relève du cabinet.</p>
+    <p class="ca-sous">${memeTaux
+      ? "L'origine du lead reste enregistrée sur chaque affaire, mais elle ne change plus le partage : le même taux s'applique partout."
+      : "La clé se lit sur l'<b>origine du lead</b> choisie au moment de la fiche découverte, expertise comme AMO — rien d'autre à cocher, rien à ressaisir. Une origine non listée relève du cabinet."}</p>
     <details class="ca-plis"><summary>Le tableau des exemples</summary>
       <div class="table-wrap"><table class="btp-remu">
         <thead>
@@ -2429,13 +2440,11 @@ function ficheCharge(existante, apres) {
   // avec les hypothèses du cabinet (grille des tarifs). 08/12/2026, maquette A.
   const COURTS = { exp_reception: ['réception', 'réceptions'], exp_preachat: ['pré-achat', 'pré-achats'], exp_desordres: ['désordres', 'désordres'] };
   const euros = (x) => `${Math.round(x).toLocaleString('fr-FR').replace(/\s/g, '\u00a0')}\u00a0€`;
-  // ⚠ 30 %, ET CE N'EST PAS CE QUE DIT L'ÉCRAN « MODÈLE DE RÉMUNÉRATION »
-  // (manuel V5 §13), qui porte deux clés selon l'origine du dossier : 45 % pour
-  // un client venu du cabinet, 35 % pour un client que le chargé est allé
-  // chercher lui-même. Le taux ci-dessous est celui demandé pour CETTE
-  // projection, arbitré le 09/12/2026 : l'écart avec les deux clés est connu,
-  // ce n'est pas un oubli. Si les clés changent, c'est ici qu'il faut revenir.
-  const PART_CABINET_BTP = 30;
+  // ⚠ LE TAUX N'EST PLUS ÉCRIT ICI. Il valait 30 en dur pendant que le modèle
+  // de rémunération portait 45 et 35 : deux écrans, deux réponses. Il vient
+  // maintenant de REMUNERATION_BTP, qui est la règle du cabinet (manuel V5
+  // §13). Si ses deux clés redivergent, on ne peut plus donner un nombre
+  // unique : on affiche la fourchette plutôt que d'en choisir un.
   const pluriel = (k, un, plus) => `${k} ${k > 1 ? plus : un}`;
   const capacite = () => {
     const pr = projectionCapacite(Number(v.points_max) || 0, Number(v.amo_max) || 0);
@@ -2482,11 +2491,17 @@ function ficheCharge(existante, apres) {
     // le même nombre, et rien ne disait que l'un était proposé et l'autre
     // décidé. La question posée à cet endroit n'est plus « quel objectif lui
     // donne-t-on » mais « combien le cabinet en garde ».
-    const partCab = Math.round((pr.conseille * PART_CABINET_BTP) / 100);
-    $('#cf-part').textContent = euros(partCab);
-    $('#cf-part-sous').textContent = `${PART_CABINET_BTP} % de l'objectif conseillé (${euros(pr.conseille)})`;
-    $('#cf-part-note').textContent =
-      `Il reste ${euros(pr.conseille - partCab)} pour l'indépendant. Ce montant suit la capacité réglée ci-dessus : il se recalcule, il n'est pas enregistré sur la fiche.`;
+    const taux = tauxCabinetBtp();
+    const bas = taux[0] || 0, haut = taux[taux.length - 1] || 0;
+    const part = (t) => Math.round((pr.conseille * t) / 100);
+    const unSeul = bas === haut;
+    $('#cf-part').textContent = unSeul ? euros(part(bas)) : `${euros(part(bas))} à ${euros(part(haut))}`;
+    $('#cf-part-sous').textContent = unSeul
+      ? `${bas} % de l'objectif conseillé (${euros(pr.conseille)})`
+      : `${bas} % à ${haut} % de l'objectif conseillé (${euros(pr.conseille)}), selon l'origine des dossiers`;
+    $('#cf-part-note').textContent = unSeul
+      ? `Il reste ${euros(pr.conseille - part(bas))} pour l'indépendant. Ce montant suit la capacité réglée ci-dessus : il se recalcule, il n'est pas enregistré sur la fiche.`
+      : `Il reste ${euros(pr.conseille - part(haut))} à ${euros(pr.conseille - part(bas))} pour l'indépendant, selon l'origine des dossiers. Ces montants suivent la capacité réglée ci-dessus : ils se recalculent, ils ne sont pas enregistrés sur la fiche.`;
     $('#cf-hyp').innerHTML = `
       <span>Expertise : <b>${h.exp_semaines} semaine${h.exp_semaines > 1 ? 's' : ''}</b> de la commande au rapport · <b>${h.exp_points} pts</b> · <b>${euros(h.exp_panier)} HT</b></span>
       <span>AMO : <b>${h.amo_mois} mois</b> · <b>${h.amo_points} pts</b> · <b>${euros(h.amo_honoraires)} HT</b></span>
@@ -3717,6 +3732,9 @@ export const STYLE_CHARGES_BTP = `<style>
 .ca-regle-note { margin: -6px 4px 0; }
 .ca-sous { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
 .ca-cles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-bottom: 16px; }
+/* Une seule clé : elle prend toute la largeur au lieu de laisser une colonne
+   vide à côté d'elle. */
+.ca-cles.est-une { grid-template-columns: minmax(0, 1fr); }
 .ca-cle-t { font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .ca-split { display: flex; height: 46px; border-radius: 14px; overflow: hidden; margin-top: 10px; background: var(--card-2); }
 .ca-split i { display: flex; align-items: center; padding: 0 14px; font-style: normal; font-weight: 700; color: #fff; white-space: nowrap; background: linear-gradient(90deg, var(--accent-ink, #004B62), #0092B8); }

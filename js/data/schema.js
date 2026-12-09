@@ -951,8 +951,14 @@ export const EXEMPLES_CHARGE = [
 // qu'ICI — l'écran « Chargés d'affaires » et le tableau de bord les lisent, ils ne
 // les recopient pas. Une révision se fait donc sur ces deux lignes, nulle part ailleurs.
 export const REMUNERATION_BTP = {
+  // ⚠ LES DEUX CLÉS PORTENT LE MÊME TAUX DEPUIS LE 09/12/2026 : 70 % pour
+  // l'indépendant, 30 % pour le cabinet, quelle que soit l'origine du dossier.
+  // Elles valaient 55/45 et 65/35. L'origine du lead continue d'être lue et
+  // rangée sur chaque affaire, donc le jour où les taux redivergent il n'y a
+  // qu'ici à changer : les barres, le simulateur, le tableau des exemples et
+  // la projection de la fiche chargé d'affaires suivent tous ce bloc.
   origines: [
-    { cle: 'cabinet', label: 'Client BTP Expertise', court: 'Client cabinet', independant: 55, cabinet: 45 },
+    { cle: 'cabinet', label: 'Client BTP Expertise', court: 'Client cabinet', independant: 70, cabinet: 30 },
     // Ce qui fait d'un dossier un CLIENT APPORTE, ce n'est pas une case a cocher : c'est
     // l'origine du lead choisie sur la fiche decouverte, expertise comme AMO. Deux
     // canaux disent que le chargé d'affaires est alle chercher le client lui-meme —
@@ -960,7 +966,7 @@ export const REMUNERATION_BTP = {
     // autres canaux decrivent un lead venu au cabinet (site, publicite, partenaire,
     // telephone), donc un client du cabinet. Arbitre le 18/09/2026.
     { cle: 'apporte', label: "Client apporté par le chargé d'affaires", court: 'Client apporté',
-      independant: 65, cabinet: 35, canaux: ['Recommandation client', 'Prospection directe'] },
+      independant: 70, cabinet: 30, canaux: ['Recommandation client', 'Prospection directe'] },
   ],
   // Les honoraires servant d'exemples sont ceux du barème AMO du §3.
   exemples: [3500, 6000, 9000, 14000, 21000, 24000],
@@ -968,6 +974,17 @@ export const REMUNERATION_BTP = {
 };
 export const partRemuneration = (honoraires, pourcentage) =>
   Math.round((Number(honoraires) || 0) * (Number(pourcentage) || 0)) / 100;
+
+// ⚠ LA PART DU CABINET NE DOIT EXISTER QU'À UN SEUL ENDROIT. Elle a été
+// écrite en dur (30) dans la projection de la fiche chargé d'affaires pendant
+// que ce modèle-ci portait 45 et 35 : deux écrans du CRM donnaient alors une
+// part cabinet différente, et un commentaire n'y pouvait rien. La projection
+// lit maintenant ceci.
+// Rendu trié et sans doublon : UN seul taux quand les clés s'accordent, deux
+// quand elles divergent — l'écran de la fiche affiche alors une fourchette au
+// lieu d'un nombre, plutôt que d'en élire un au hasard.
+export const tauxCabinetBtp = () =>
+  [...new Set(REMUNERATION_BTP.origines.map(x => Number(x.cabinet) || 0))].sort((a, b) => a - b);
 
 // Quelle clé de partage s'applique à une affaire. La source est `deals.channel`,
 // c'est-à-dire l'« Origine du lead » saisie au moment de la fiche découverte : elle
