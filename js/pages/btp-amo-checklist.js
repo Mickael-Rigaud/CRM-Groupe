@@ -28,6 +28,7 @@ import { esc, toast, confirm as confirmer } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
 import { ETATS_AMO, FRONTIERE_AMO } from '../data/btp-amo-checklist.js';
+import { LIVRABLES_AMO } from '../data/btp-documents.js';
 import {
   missionsAmo, suiviDe, noterPoint, effacerPoint,
   bilanAmo, phasesAvecPoints, frontiereDe, jalonsAmo,
@@ -83,7 +84,7 @@ const lireAdresse = () => {
   // `partVue` : la part DEJA PEINTE par l'anneau. Il repart d'elle et monte,
   // au lieu de resauter de zero a chaque point coche.
   return { ouvert: p.get('mission') || null, phase: n(p.get('phase')) ?? 1,
-    somOuvert: false, partVue: 0 };
+    somOuvert: false, partVue: 0, menuLivrables: false };
 };
 
 // `replaceState`, jamais `pushState` : cocher vingt points empilerait vingt
@@ -356,8 +357,53 @@ function barreBasse(deal, b, courante, phases) {
         <b>${b.reste}</b> point${b.reste > 1 ? 's' : ''} restant${b.reste > 1 ? 's' : ''} sur la mission
       </span>
       ${suivante ? `<button type="button" class="btn ghost" data-suivante="${suivante.num}">Phase suivante →</button>` : ''}
-      <a class="btn${tout ? ' green' : ''}" href="#/btp/amo-rapport?mission=${esc(deal.id)}">Rédiger le rapport</a>
+      ${menuLivrables(deal, tout)}
     </div>`;
+}
+
+// ⚠ TROIS LIVRABLES, PAS UN (09/12/2026, Élodie : « quand on clique sur
+// rédiger le rapport je voudrais une liste déroulante avec les 3 livrables »).
+// Le bouton menait au seul rapport de suivi ; les comptes rendus de visite et
+// l'assistance à la réception ne s'atteignaient que par le menu de gauche,
+// où il fallait rechercher sa mission à la main alors qu'on en sortait.
+//
+// ⚠ LE MENU S'OUVRE VERS LE HAUT : la barre est collée au bas de la fenêtre,
+// un menu vers le bas sortirait de l'écran. `bottom: calc(100% + 8px)`, pas
+// `top` — c'est l'inverse du menu de compte, qui pend d'une barre de titre.
+function menuLivrables(deal, tout) {
+  return `
+    <div class="cl-livrables${etat.menuLivrables ? ' est-ouvert' : ''}">
+      <button type="button" class="btn${tout ? ' green' : ''}" data-livrables="1"
+        aria-expanded="${etat.menuLivrables ? 'true' : 'false'}">Rédiger un livrable ▴</button>
+      ${etat.menuLivrables ? `
+        <div class="cl-livrables-menu">
+          ${LIVRABLES_AMO.map(l => `
+            <a class="cl-livrable" href="${l.hash(deal.id)}">
+              <i aria-hidden="true">${l.icone}</i>
+              <span><b>${esc(l.titre)}</b>${esc(l.aide)}</span>
+            </a>`).join('')}
+        </div>` : ''}
+    </div>`;
+}
+
+// ⚠ LE MENU SE FERME DE LUI-MÊME, et les deux écouteurs sont posés UNE FOIS
+// sur le document, pas à chaque rendu : `dessine` repeint la barre à chaque
+// coche, et des écouteurs reposés à chaque fois s'empileraient sans jamais
+// être retirés. Le garde `etat.menuLivrables` évite de redessiner l'écran
+// entier au moindre clic.
+let fermetureLiee = false;
+function lierFermeture(dessine) {
+  if (fermetureLiee) return;
+  fermetureLiee = true;
+  document.addEventListener('click', (e) => {
+    if (!etat.menuLivrables) return;
+    if (e.target.closest('.cl-livrables')) return;
+    etat.menuLivrables = false; dessine();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !etat.menuLivrables) return;
+    etat.menuLivrables = false; dessine();
+  });
 }
 
 // ⚠ CE QUI NE PEUT SE FAIRE QU'APRÈS LE RENDU, repris tel quel de la
@@ -438,7 +484,12 @@ export const btpAmoChecklistPage = {
       q('[data-suivante]').forEach(b => b.onclick = () => {
         etat.phase = Number(b.dataset.suivante); etat.somOuvert = false; dessine();
       });
+      q('[data-livrables]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        etat.menuLivrables = !etat.menuLivrables; dessine();
+      });
       apresRendu(root);
+      lierFermeture(dessine);
 
       q('.am-p').forEach(bloc => {
         const id = Number(bloc.dataset.point);

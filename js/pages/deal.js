@@ -4,6 +4,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { ACTIVITIES, CHANNELS, LOST_REASONS, stageOf, stageIndex, stagesDe, missionDe, couleurMission, estNouveauLead, etapeEquivalente, estEtapeFinale, etapeFinale, estEngagee } from '../data/schema.js';
 import { esc, eur, openModal, closeModal, renderForm, readForm, refField, bindRefFields, toast, fmtDate, fmtDateTime, userName, marqueResponsable, contactName, dealParty, actBadge, daysSince, confirm } from '../ui.js';
+import { livrablesDuProjet, livrablesDuMetier, estFinalise } from '../data/btp-documents.js';
 import { documentsSection, bindDocuments, docsOf } from '../documents.js';
 import { estAmoHenrri, blocHenrri, lierHenrri, etatHenrri } from '../henrri.js';
 // ⚠ LA PRÉSENTATION EST CELLE DE LA FICHE CLIENT RGD, empruntée et non
@@ -877,6 +878,8 @@ export function openDeal(id, onChange) {
       const projet = lignesDe('projet');
       const mission = lignesDe('mission');
       const docs = docsOf('deals', id);
+      const livrables = livrablesDuProjet(id);
+      const livrablesPossibles = livrablesDuMetier(d);
       const compte = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
       // Le metier de l'affaire teinte la fiche : `couleurMission` est la seule
@@ -951,7 +954,7 @@ export function openDeal(id, onChange) {
                   écran vide d'un côté. */ ''}
             <div class="fpb-outils">${(missionDe(d) === 'amo' ? [
     ['☑', 'Check-list', `#/btp/amo-checklist?mission=${encodeURIComponent(id)}`],
-    ['📄', 'Rapport', '#/btp/amo-rapport'],
+    ['📄', 'Rapport', `#/btp/amo-rapport?mission=${encodeURIComponent(id)}`],
   ] : [
     ['☑', 'Check-list', `#/btp/expertise-checklist?affaire=${encodeURIComponent(id)}`],
     ['📄', 'Rapport', `#/btp/expertise-rapport?affaire=${encodeURIComponent(id)}`],
@@ -1019,7 +1022,33 @@ export function openDeal(id, onChange) {
                 : '<p class="fpb-rien">Aucun échange enregistré.</p>'}</div>
             </div>
 
-            <h3 class="fpb-sec"><b>6</b>Documents<em>${esc(compte(docs.length, 'document'))}</em></h3>
+            ${/* ⚠ LES LIVRABLES NE SONT PAS LES PIÈCES JOINTES (09/12/2026,
+                  Élodie : « tout document pdf/livrable que l'on crée je voudrais
+                  pouvoir retrouver ce document dans la fiche projet »). En
+                  dessous vivent les photos, devis et factures qu'on DÉPOSE ;
+                  ici, les documents que le cabinet PRODUIT et signe. Les
+                  mélanger dans un seul bloc aurait noyé le rapport au milieu de
+                  quarante photos de fissures.
+                  ⚠ LA LISTE EST CELLE DE `btp-documents.js`, pas une liste
+                  réécrite ici : elle connaît les deux métiers, et un quatrième
+                  livrable ajouté là-bas apparaîtra ici sans qu'on y touche. */ ''}
+            <h3 class="fpb-sec"><b>6</b>Les livrables<em>${esc(compte(livrables.length, 'document'))}</em></h3>
+            <div class="fpb-bloc fpb-livrables">
+              ${livrables.length ? `<ul class="fpl-liste">${livrables.map(l => `
+                <li><a class="fpl" href="${l.hash}" data-outil>
+                  <i aria-hidden="true">${l.icone}</i>
+                  <span class="fpl-t"><b>${esc(l.titre)}</b>${l.detail ? `<em>${esc(l.detail)}</em>` : ''}</span>
+                  <span class="fpl-d">${l.date ? esc(fmtDate(l.date)) : 'sans date'}</span>
+                  <span class="fpl-e${estFinalise(l) ? ' est-finalise' : ''}">${estFinalise(l) ? 'Finalisé' : 'Brouillon'}</span>
+                </a></li>`).join('')}</ul>`
+                : `<p class="fpb-rien">Aucun livrable n’a encore été ouvert pour ce projet.
+                   ${/* ⚠ `data-outil` SUR CES LIENS AUSSI : sans lui la modale reste
+                         ouverte et l'écran s'affiche DERRIÈRE elle, défilement bloqué.
+                         Même piège que les trois boutons du bandeau. */ ''}
+                   ${livrablesPossibles.map(l => `<a class="fpl-vide" data-outil href="${l.hash(id)}">${esc(l.titre)}</a>`).join('')}</p>`}
+            </div>
+
+            <h3 class="fpb-sec"><b>7</b>Pièces jointes<em>${esc(compte(docs.length, 'document'))}</em></h3>
             <div class="fpb-bloc fpb-docs">${documentsSection('deals', id, { title: '' })}</div>
           </div>
 
