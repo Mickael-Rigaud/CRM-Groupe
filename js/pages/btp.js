@@ -5036,6 +5036,9 @@ const STYLE_MAILS_BTP = `<style>
    un modele : il remonte sous le titre, a la taille de l'objet qu'il remplace. */
 .ml .mail-etape-quand { font-size: 12.5px; color: var(--muted); }
 .ml .mail-seq-tete h2 { font-size: 16px; }
+@supports not (color: color-mix(in srgb, #000 10%, #fff)) {
+  .ml .mail-part { background: #F1F4F8; border-color: #E2E8F0; }
+}
 /* Le mode affiche est celui de la base, pas un « auto / manuel » reconstruit :
    Conditionnel et Recurrent ont leur propre couleur, sinon ils se lisaient
    comme du manuel. */
@@ -5046,7 +5049,29 @@ const STYLE_MAILS_BTP = `<style>
    (flex: 1; display: flex). L'etiquette heritait de sa largeur et
    s'etirait jusqu'au bord de la ligne. */
 .ml .mail-mode.ml-avous { background: #FFF1DD; color: #9A5A00; }
-.ml .mail-seq-tete { padding: 14px 16px 12px; margin: 0; border-bottom: 1px solid var(--line); }
+/* L'entete de section etait du texte noir sur blanc. Elle reprend la tuile
+   d'icone carree des fiches DTU, et une teinte du moment qui s'efface vers la
+   droite -- le seul ecran BTP dont le corps ne portait ni icone ni degrade. */
+.ml .mail-seq-tete { position: relative; overflow: hidden; display: flex; align-items: center;
+  gap: 13px; padding: 13px 16px; margin: 0; border-bottom: 1px solid var(--line); }
+.ml .mail-seq-tete::before { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(100deg, var(--u, #039BE5) 0%, transparent 58%); opacity: .12; }
+.ml .mail-seq-tete > * { position: relative; }
+.ml .mail-seq-ico { flex-shrink: 0; width: 42px; height: 42px; border-radius: 13px;
+  display: grid; place-items: center; font-size: 19px; line-height: 1; color: #fff;
+  background: var(--u, #039BE5); box-shadow: 0 6px 15px rgba(0, 75, 98, .26); }
+.ml .mail-seq-tete p { margin: 2px 0 0; }
+.ml .mail-repart { display: flex; gap: 6px; flex-shrink: 0; }
+.ml .mail-part { font-size: 11.5px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+  color: var(--t); background: color-mix(in srgb, var(--t) 13%, #fff);
+  border: 1px solid color-mix(in srgb, var(--t) 28%, #fff); white-space: nowrap; }
+/* Le filet du metier, comme la carte DTU : il rend la ligne AMO et la ligne
+   expertise distinctes AVANT meme de lire la reference. */
+.ml .mail-etape { box-shadow: inset 3px 0 0 var(--t); }
+.ml .mail-etape:nth-child(even) { background: #FAFCFE; }
+.ml .mail-etape:hover { background: #F2F8FC; }
+.ml .mail-mode::before { content: ''; display: inline-block; width: 6px; height: 6px;
+  border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: currentColor; }
 .ml .bb-carte { padding: 0; overflow: hidden; }
 .ml .bb-barre { padding: 12px 16px; border-bottom: 1px solid var(--line); }
 @media screen and (max-width: 820px) {
@@ -5068,23 +5093,28 @@ const STYLE_MAILS_BTP = `<style>
     -webkit-line-clamp: 2; -webkit-box-orient: vertical; display: -webkit-box; }
   .ml .mail-mode { grid-area: 1 / 3; align-self: start; }
   .ml .mail-etape::before { left: 15px; }
+  /* En flex, la tuile, le titre, le sous-titre et les pastilles se partageaient
+     375 px : titre sur deux lignes, sous-titre sur quatre. */
+  .ml .mail-seq-tete { display: grid; grid-template-columns: auto minmax(0, 1fr);
+    gap: 0 11px; align-items: center; padding: 12px 14px; }
+  .ml .mail-seq-ico { grid-row: 1; width: 38px; height: 38px; font-size: 17px; border-radius: 12px; }
+  .ml .mail-seq-tete > div { grid-column: 2; grid-row: 1; }
+  .ml .mail-seq-tete .grow { display: none; }
+  .ml .mail-repart { grid-column: 1 / -1; grid-row: 2; margin-top: 9px; }
 }
 </style>`;
 
-// ⚠ LE MOMENT EST DEDUIT, IL N'EST PAS UNE DONNEE. La table `mail_templates`
-// ne porte que la sequence et la position ; on en tire le moment du dossier.
-// C'est juste sur les 32 modeles du cabinet (3 / 7 / 14 / 8, aucun mal place),
-// mais un modele ajoute demain tombera dans « Pendant la mission » par defaut.
-// Le jour ou ce rangement est adopte, il doit devenir une colonne, remplie une
-// fois et modifiable dans le formulaire du modele.
+// Les quatre moments du dossier. `mail_templates.moment` porte la valeur
+// depuis supabase/lot12-mails-moment.sql (09/12/2026) ; momentDe() ne deduit
+// plus que pour un modele qui ne l'a pas.
 const MOMENTS_MAIL = [
-  { key: 'avant', label: 'Avant le rendez-vous', puce: '#C9D6E3',
+  { key: 'avant', label: 'Avant le rendez-vous', puce: '#C9D6E3', tuile: '#51637A', icon: '☎',
     sous: 'Du créneau réservé au premier échange' },
-  { key: 'proposition', label: 'La proposition', puce: '#7FD3F0',
+  { key: 'proposition', label: 'La proposition', puce: '#7FD3F0', tuile: '#0D6E9E', icon: '✎',
     sous: 'Le devis ou la proposition, et ses relances' },
-  { key: 'mission', label: 'Pendant la mission', puce: '#0BBBF6',
+  { key: 'mission', label: 'Pendant la mission', puce: '#0BBBF6', tuile: '#039BE5', icon: '⚙',
     sous: 'Du démarrage aux points d’avancement' },
-  { key: 'fin', label: 'Fin de mission', puce: '#00729F',
+  { key: 'fin', label: 'Fin de mission', puce: '#00729F', tuile: '#00729F', icon: '✓',
     sous: 'Le livrable, la clôture et l’après' },
 ];
 const momentDe = (m) => {
@@ -5309,13 +5339,30 @@ export const btpMailsPage = {
       // Les quatre moments du dossier, les deux metiers melanges. Un moment
       // vide reste affiche : son compte a zero dit quelque chose.
       const dossiers = MOMENTS_MAIL
-        .map(o => ({ ...o, court: o.label, icon: '', tint: o.puce,
+        .map(o => ({ ...o, court: o.label, tint: o.puce,
           mails: tous.filter(m => momentDe(m) === o.key).sort(ordre) }));
 
       const ts = terms(state.q);
       const recherche = state.q.trim().length > 0;
       const trouves = tous.filter(m => hit([m.ref, m.title, m.theme, m.subject, m.body, m.trigger_text], ts)).sort(ordre);
       const courant = dossiers.find(d => d.key === state.seq) || dossiers.find(d => d.mails.length) || dossiers[0];
+
+      // ⚠ NE NOMMER QUE LES DEUX METIERS. La troisieme sequence (« Avant le
+      // rendez-vous telephonique ») n'en est pas un : sur « La proposition »,
+      // la repartition sortait « 3 Expertise, 3 AMO, 1 Avant le RDV ». Le
+      // reste passe en « N autre », pour que la somme des pastilles fasse
+      // toujours le compte annonce a gauche de la barre.
+      const METIERS = SEQUENCES.filter(q => !String(q.theme).startsWith('Avant'));
+      const repartition = (mails) => {
+        const n = {};
+        mails.forEach(m => { const q = sequenceDe(m.theme); n[q.court] = (n[q.court] || 0) + 1; });
+        const parts = METIERS.filter(q => n[q.court])
+          .sort((a, b) => n[b.court] - n[a.court])
+          .map(q => `<span class="mail-part" style="--t:${q.tint}">${n[q.court]} ${esc(q.court)}</span>`);
+        const reste = mails.length - METIERS.reduce((t, q) => t + (n[q.court] || 0), 0);
+        if (reste > 0) parts.push(`<span class="mail-part" style="--t:#7A8798">${reste} autre${reste > 1 ? 's' : ''}</span>`);
+        return parts.length > 1 ? `<span class="mail-repart">${parts.join('')}</span>` : '';
+      };
 
       const ligne = (m, s) => `
         <button type="button" class="mail-etape" data-m="${m.id}" style="--t:${s.tint}" title="${esc(s.court)}${m.subject ? ` — objet : ${esc(m.subject)}` : ''}">
@@ -5349,7 +5396,7 @@ export const btpMailsPage = {
             </button>`).join('')}</div>
           </section>
           <div class="bd-corps">
-            <div class="card bd-carte bb-carte mail-seq" style="--t:${recherche ? '#0BBBF6' : (courant ? courant.puce : '#0BBBF6')}">
+            <div class="card bd-carte bb-carte mail-seq" style="--t:${recherche ? '#0BBBF6' : (courant ? courant.puce : '#0BBBF6')};--u:${courant ? courant.tuile : '#039BE5'}">
               <div class="bb-barre">
                 ${searchInput('b-q', state, 'Rechercher dans tous les mails…')}
                 <span class="grow"></span>
@@ -5358,7 +5405,10 @@ export const btpMailsPage = {
               ${recherche
                 ? `<div class="mail-suite">${trouves.map(m => ligne(m, sequenceDe(m.theme))).join('') || '<div class="empty">Aucun modèle ne correspond.</div>'}</div>`
                 : courant ? `<div class="mail-seq-tete">
+                    <span class="mail-seq-ico" aria-hidden="true">${courant.icon}</span>
                     <div><h2>${esc(courant.label)}</h2><p>${esc(courant.sous)}</p></div>
+                    <span class="grow"></span>
+                    ${repartition(courant.mails)}
                   </div>
                   <div class="mail-suite">${courant.mails.map(m => ligne(m, sequenceDe(m.theme))).join('') || '<div class="empty">Aucun modèle à ce moment du dossier.</div>'}</div>`
                 : '<div class="empty">Aucun modèle. Lancez le script d&rsquo;import des séquences du cabinet, ou créez le premier.</div>'}
