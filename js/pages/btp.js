@@ -5006,23 +5006,116 @@ export const btpDtuPage = {
 // Les séquences du cabinet, rangées comme dans le dossier d'origine : trois
 // dossiers, chacun sa couleur, et à l'intérieur la chronologie des envois avec
 // la référence de chaque mail (C1…C5, E1…E14, B1…B14).
+// ⚠ LES TROIS COULEURS SONT CELLES DES METIERS BTP, pas des teintes libres.
+// L'AMO etait en violet #7B4FAE : le violet a ete retire des metiers BTP
+// ailleurs dans le CRM, il revenait ici. L'AMO est orange, l'expertise bleue,
+// et l'amont (avant le rendez-vous) prend le bleu nuit de la charte -- un
+// second orange se serait confondu avec l'AMO.
 const SEQUENCES = [
-  { theme: 'Avant le rendez-vous téléphonique', court: 'Avant le RDV', icon: '☎', tint: '#D97B1E',
+  { theme: 'Avant le rendez-vous téléphonique', court: 'Avant le RDV', icon: '☎', tint: '#262C42',
     sous: 'De la prise de rendez-vous au premier échange' },
   { theme: 'Séquence expertise', court: 'Expertise', icon: '🔍', tint: '#0D6E9E',
     sous: 'Du devis à la remise du rapport' },
-  { theme: 'Séquence AMO', court: 'AMO', icon: '🏗', tint: '#7B4FAE',
+  { theme: 'Séquence AMO', court: 'AMO', icon: '🏗', tint: '#F7931E',
     sous: "De la proposition d'accompagnement au suivi post-mission" },
 ];
 const sequenceDe = (theme) => SEQUENCES.find(s => s.theme === theme)
   || { theme, court: theme, icon: '✉', tint: '#7a8794', sous: '' };
+
+// Les styles de cet ecran vivent ICI et non dans css/app.css : la feuille est
+// partagee et en chantier dans d'autres sessions. Deux classes (.ml .mail-*)
+// suffisent a passer devant les regles d'app.css, qui n'en portent qu'une.
+const STYLE_MAILS_BTP = `<style>
+.ml .mail-suite { margin-top: 0; }
+.ml .mail-etape { padding: 11px 16px 11px 14px; gap: 12px; align-items: center; border-radius: 0; }
+.ml .mail-etape + .mail-etape { border-top: 1px solid var(--line); }
+.ml .mail-etape-corps { gap: 1px; }
+.ml .mail-etape-corps b { font-size: 13.5px; line-height: 1.3; }
+.ml .mail-etape-objet, .ml .mail-etape-quand { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Le « quand » etait en gris minuscule sous l'objet. C'est lui qui fait choisir
+   un modele : il remonte sous le titre, a la taille de l'objet qu'il remplace. */
+.ml .mail-etape-quand { font-size: 12.5px; color: var(--muted); }
+.ml .mail-seq-tete h2 { font-size: 16px; }
+/* Le mode affiche est celui de la base, pas un « auto / manuel » reconstruit :
+   Conditionnel et Recurrent ont leur propre couleur, sinon ils se lisaient
+   comme du manuel. */
+.ml .mail-mode { flex-shrink: 0; font-size: 11px; font-weight: 700; letter-spacing: .02em;
+  padding: 3px 10px; border-radius: 999px; background: #F1F4F8; color: #6B7686; white-space: nowrap; }
+.ml .mail-mode.auto { background: #E4F7EC; color: #1C7A47; }
+/* ⚠ PAS LA CLASSE main : app.css:156 la definit pour la mise en page
+   (flex: 1; display: flex). L'etiquette heritait de sa largeur et
+   s'etirait jusqu'au bord de la ligne. */
+.ml .mail-mode.ml-avous { background: #FFF1DD; color: #9A5A00; }
+.ml .mail-seq-tete { padding: 14px 16px 12px; margin: 0; border-bottom: 1px solid var(--line); }
+.ml .bb-carte { padding: 0; overflow: hidden; }
+.ml .bb-barre { padding: 12px 16px; border-bottom: 1px solid var(--line); }
+@media screen and (max-width: 820px) {
+  /* Une ligne tenait sur 173 a 309 px : titre casse sur trois lignes, objet sur
+     trois, « quand » sur deux. Le « quand » part -- il est dans la fiche du
+     modele -- le titre garde deux lignes, et l'objet une seule. */
+  .ml .mail-etape { display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 3px 10px; padding: 10px 14px 11px 12px; }
+  .ml .mail-etape-ref { grid-area: 1 / 1; }
+  .ml .mail-etape-corps b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden; }
+  /* ⚠ L'OBJET ET LE BOUTON PARTAGENT LA DEUXIEME RANGEE. Le bouton seul sur sa
+     rangee ajoutait 36 px a chacune des 14 lignes, pour un geste qui se fait
+     de toute facon depuis la fiche (c'est la qu'on choisit le dossier et le
+     destinataire). */
+  .ml .mail-etape-corps { display: contents; }
+  .ml .mail-etape-corps b { grid-area: 1 / 2; }
+  .ml .mail-etape-quand { grid-area: 2 / 2 / 3 / 4; display: block; white-space: normal;
+    -webkit-line-clamp: 2; -webkit-box-orient: vertical; display: -webkit-box; }
+  .ml .mail-mode { grid-area: 1 / 3; align-self: start; }
+  .ml .mail-etape::before { left: 15px; }
+}
+</style>`;
+
+// ⚠ LE MOMENT EST DEDUIT, IL N'EST PAS UNE DONNEE. La table `mail_templates`
+// ne porte que la sequence et la position ; on en tire le moment du dossier.
+// C'est juste sur les 32 modeles du cabinet (3 / 7 / 14 / 8, aucun mal place),
+// mais un modele ajoute demain tombera dans « Pendant la mission » par defaut.
+// Le jour ou ce rangement est adopte, il doit devenir une colonne, remplie une
+// fois et modifiable dans le formulaire du modele.
+const MOMENTS_MAIL = [
+  { key: 'avant', label: 'Avant le rendez-vous', puce: '#C9D6E3',
+    sous: 'Du créneau réservé au premier échange' },
+  { key: 'proposition', label: 'La proposition', puce: '#7FD3F0',
+    sous: 'Le devis ou la proposition, et ses relances' },
+  { key: 'mission', label: 'Pendant la mission', puce: '#0BBBF6',
+    sous: 'Du démarrage aux points d’avancement' },
+  { key: 'fin', label: 'Fin de mission', puce: '#00729F',
+    sous: 'Le livrable, la clôture et l’après' },
+];
+const momentDe = (m) => {
+  // La colonne `moment` fait foi depuis le 09/12/2026. Ce qui suit n'est qu'un
+  // repli pour les modeles qui ne la portent pas : import ancien, ou creation
+  // sans choix explicite.
+  if (MOMENTS_MAIL.some(o => o.key === m.moment)) return m.moment;
+  const p = m.position || 0;
+  if (String(m.theme || '').startsWith('Avant')) return p <= 40 ? 'avant' : 'proposition';
+  if (p <= 30) return 'proposition';
+  // ⚠ LE SEUIL DE LA FIN DIFFERE ENTRE LES DEUX SEQUENCES : en expertise, la
+  // remise du rapport (E10, position 100) ouvre la fin ; en AMO, c'est la fin
+  // de mission (B12, position 120). Un seuil unique rangeait E10 et E11 dans
+  // « Pendant la mission ».
+  return p < (m.theme === 'Séquence expertise' ? 100 : 120) ? 'mission' : 'fin';
+};
 
 const MAIL_FORM = [
   { key: 'theme', label: 'Séquence', type: 'select', options: SEQUENCES.map(s => s.theme), required: true, half: true },
   { key: 'ref', label: 'Référence', half: true, placeholder: 'E7' },
   { key: 'title', label: 'Nom du modèle', required: true },
   { key: 'trigger_text', label: 'Quand l\'envoyer', half: true, placeholder: 'Trois jours après le devis, sans réponse' },
-  { key: 'mode', label: 'Mode', type: 'select', options: ['Manuel', 'Automatique'], half: true },
+  // ⚠ LES CINQ MODES DE LA BASE, pas deux. Le select n'offrait que « Manuel »
+  // et « Automatique » : ouvrir un modele « Conditionnel », « Récurrent » ou
+  // « Manuel / conditionnel » le laissait sur l'option vide, et l'enregistrer
+  // effaçait son mode.
+  { key: 'mode', label: 'Mode', type: 'select', half: true,
+    options: ['Automatique', 'Conditionnel', 'Récurrent', 'Manuel / conditionnel', 'Manuel'] },
+  { key: 'moment', label: 'Moment du dossier', type: 'select', half: true,
+    hint: 'Vide : déduit de la séquence et de la position',
+    options: MOMENTS_MAIL.map(o => [o.key, o.label]) },
   { key: 'subject', label: 'Objet du mail' },
   { key: 'body', label: 'Corps du mail', type: 'textarea', rows: 16, required: true },
 ];
@@ -5032,7 +5125,7 @@ export const btpMailsPage = {
   render(root) {
     if (guard(root)) return {};
     const coquille = poser(root);
-    const state = { seq: SEQUENCES[0].theme, q: '', modele: null, focus: null, dossier: null, dest: '', saisie: {} };
+    const state = { seq: MOMENTS_MAIL[0].key, q: '', modele: null, focus: null, dossier: null, dest: '', saisie: {} };
 
     const editer = (m0, apres) => {
       const m = openModal(m0 ? `${m0.ref ? m0.ref + ' — ' : ''}${m0.title}` : 'Nouveau modèle',
@@ -5058,6 +5151,12 @@ export const btpMailsPage = {
     };
 
     const auto = (m) => (m.mode || '').toLowerCase() === 'automatique';
+
+    // ⚠ LA LISTE NE REPETE PAS LE MODE DE LA BASE, elle repond a la question
+    // qu'on se pose en la parcourant : est-ce que ca part tout seul, ou est-ce
+    // a moi de l'envoyer. « Conditionnel » et « Récurrent » ne repondaient pas
+    // -- quelqu'un doit constater l'absence au rendez-vous, ou decider qu'un
+    // point d'avancement est du. Le mode exact reste dans la fiche du modele.
 
     // ---- Composer un mail à partir d'un modèle
     // Les crochets du modèle ne se demandent plus dans une fenêtre qui bloque :
@@ -5094,7 +5193,7 @@ export const btpMailsPage = {
       const trous = trousDe(m);
       return `
       <div class="fiche-topbar">
-        <button type="button" class="btn ghost sm" id="m-back">← ${esc(s.court)}</button>
+        <button type="button" class="btn ghost sm" id="m-back">← ${esc((MOMENTS_MAIL.find(o => o.key === momentDe(m)) || MOMENTS_MAIL[0]).label)}</button>
         <span class="grow"></span>
         <button type="button" class="btn ghost sm" id="m-eml" title="Télécharge le mail entier, mise en page comprise ; à ouvrir avec Outlook">Fichier .eml</button>
         <button type="button" class="btn sm" id="m-open">Ouvrir dans Outlook</button>
@@ -5163,7 +5262,7 @@ export const btpMailsPage = {
         root.innerHTML = cadre('#/btp/mails', 'Mails & modèles', vueModele(m));
         rafraichirApercu(m);
 
-        root.querySelector('#m-back').onclick = () => { state.seq = m.theme; state.modele = null; draw(); };
+        root.querySelector('#m-back').onclick = () => { state.seq = momentDe(m); state.modele = null; draw(); };
         root.querySelector('#m-edit').onclick = () => editer(m, draw);
 
         root.querySelector('#m-dossier').onchange = (e) => {
@@ -5207,70 +5306,70 @@ export const btpMailsPage = {
         return;
       }
 
-      // Les séquences connues d'abord, puis celles qu'on aurait ajoutées à la main
-      const autres = [...new Set(tous.map(m => m.theme))].filter(t => !SEQUENCES.some(s => s.theme === t));
-      const dossiers = [...SEQUENCES, ...autres.map(sequenceDe)]
-        .map(s => ({ ...s, mails: tous.filter(m => m.theme === s.theme).sort(ordre) }))
-        .filter(d => d.mails.length);
+      // Les quatre moments du dossier, les deux metiers melanges. Un moment
+      // vide reste affiche : son compte a zero dit quelque chose.
+      const dossiers = MOMENTS_MAIL
+        .map(o => ({ ...o, court: o.label, icon: '', tint: o.puce,
+          mails: tous.filter(m => momentDe(m) === o.key).sort(ordre) }));
 
       const ts = terms(state.q);
       const recherche = state.q.trim().length > 0;
       const trouves = tous.filter(m => hit([m.ref, m.title, m.theme, m.subject, m.body, m.trigger_text], ts)).sort(ordre);
-      const courant = dossiers.find(d => d.theme === state.seq) || dossiers[0];
+      const courant = dossiers.find(d => d.key === state.seq) || dossiers.find(d => d.mails.length) || dossiers[0];
 
       const ligne = (m, s) => `
-        <button type="button" class="mail-etape" data-m="${m.id}" style="--t:${s.tint}">
+        <button type="button" class="mail-etape" data-m="${m.id}" style="--t:${s.tint}" title="${esc(s.court)}${m.subject ? ` — objet : ${esc(m.subject)}` : ''}">
           <span class="mail-etape-ref">${esc(m.ref || '·')}</span>
           <span class="mail-etape-corps">
             <b>${esc(m.title)}</b>
-            ${m.subject ? `<span class="mail-etape-objet">${esc(m.subject)}</span>` : ''}
             ${m.trigger_text ? `<span class="mail-etape-quand">${esc(m.trigger_text)}</span>` : ''}
           </span>
-          <span class="mail-mode ${auto(m) ? 'auto' : ''}">${auto(m) ? 'Auto' : 'Manuel'}</span>
-          <span class="mail-etape-act" data-envoi="${m.id}" role="button" tabindex="0" title="Ouvrir dans Outlook">Ouvrir</span>
+          <span class="mail-mode ${auto(m) ? 'auto' : 'ml-avous'}">${auto(m) ? 'Part tout seul' : 'À envoyer'}</span>
         </button>`;
 
-      root.innerHTML = cadre('#/btp/mails', 'Mails & modèles', `
-        <div class="mail-dossiers">${dossiers.map(d => `
-          <button type="button" class="mail-dossier ${d.theme === courant?.theme && !recherche ? 'on' : ''}" data-seq="${esc(d.theme)}" style="--t:${d.tint}">
-            <span class="mail-dossier-ico">${esc(d.icon)}</span>
-            <span class="mail-dossier-corps">
-              <b>${esc(d.court)}</b>
-              <span>${esc(d.sous)}</span>
-            </span>
-            <span class="mail-dossier-cnt">${d.mails.length}</span>
-          </button>`).join('')}</div>
-
-        <div class="toolbar">
-          ${searchInput('b-q', state, 'Rechercher dans tous les mails…')}
-          <span class="muted small">${recherche ? `${trouves.length} résultat${trouves.length > 1 ? 's' : ''} sur ${tous.length}` : `${courant ? courant.mails.length : 0} mail${courant && courant.mails.length > 1 ? 's' : ''} dans cette séquence`}</span>
-          <span class="grow"></span>
-          <button class="btn" id="b-new">+ Modèle</button>
-        </div>
-
-        ${recherche
-          ? `<div class="card"><div class="mail-suite">${trouves.map(m => ligne(m, sequenceDe(m.theme))).join('') || '<div class="empty">Aucun modèle ne correspond.</div>'}</div></div>`
-          : courant ? `<div class="card mail-seq" style="--t:${courant.tint}">
-              <div class="mail-seq-tete">
-                <span class="mail-seq-ico">${esc(courant.icon)}</span>
-                <div><h2>${esc(courant.theme)}</h2><p>${esc(courant.sous)}</p></div>
+      // Les trois sequences deviennent les onglets DU bandeau. En cartes
+      // au-dessus de la liste, elles prenaient 261 px sur telephone avant le
+      // premier mail, et l'ecran n'avait pas le bandeau des autres ecrans BTP.
+      root.innerHTML = cadre('#/btp/mails', 'Mails & modèles', `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_BASE_BTP}${STYLE_MAILS_BTP}
+        <div class="bd ca bb ml">
+          <section class="bd-bandeau">
+            <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+            <div class="bd-entete">
+              <div>
+                <p class="bd-sur">BTP Expertise &middot; documentation</p>
+                <h1>Mails &amp; modèles</h1>
               </div>
-              <div class="mail-suite">${courant.mails.map(m => ligne(m, courant)).join('')}</div>
-            </div>`
-          : '<div class="card"><div class="empty">Aucun modèle. Lancez le script d&rsquo;import des séquences du cabinet, ou créez le premier.</div></div>'}`);
+              <div class="bd-cmd">
+                <button type="button" class="ca-nouveau" id="b-new">+ Modèle</button>
+              </div>
+            </div>
+            <div class="bb-onglets">${dossiers.map(d => `<button type="button" class="bb-onglet${d.key === courant?.key && !recherche ? ' on' : ''}" data-seq="${esc(d.key)}"
+              aria-pressed="${d.key === courant?.key && !recherche}" style="--p:${d.puce}">
+              <span class="bb-onglet-nom"><i></i>${esc(d.label)}</span><b>${d.mails.length}</b>
+            </button>`).join('')}</div>
+          </section>
+          <div class="bd-corps">
+            <div class="card bd-carte bb-carte mail-seq" style="--t:${recherche ? '#0BBBF6' : (courant ? courant.puce : '#0BBBF6')}">
+              <div class="bb-barre">
+                ${searchInput('b-q', state, 'Rechercher dans tous les mails…')}
+                <span class="grow"></span>
+                <span class="bb-cpt">${recherche ? `${trouves.length} résultat${trouves.length > 1 ? 's' : ''} sur ${tous.length}` : `${courant ? courant.mails.length : 0} mail${courant && courant.mails.length > 1 ? 's' : ''}`}</span>
+              </div>
+              ${recherche
+                ? `<div class="mail-suite">${trouves.map(m => ligne(m, sequenceDe(m.theme))).join('') || '<div class="empty">Aucun modèle ne correspond.</div>'}</div>`
+                : courant ? `<div class="mail-seq-tete">
+                    <div><h2>${esc(courant.label)}</h2><p>${esc(courant.sous)}</p></div>
+                  </div>
+                  <div class="mail-suite">${courant.mails.map(m => ligne(m, sequenceDe(m.theme))).join('') || '<div class="empty">Aucun modèle à ce moment du dossier.</div>'}</div>`
+                : '<div class="empty">Aucun modèle. Lancez le script d&rsquo;import des séquences du cabinet, ou créez le premier.</div>'}
+            </div>
+          </div>
+        </div>`);
 
       bindSearch(root, 'b-q', state, draw); restoreFocus(root, state);
       root.querySelectorAll('[data-seq]').forEach(b => b.onclick = () => { state.seq = b.dataset.seq; state.q = ''; draw(); });
       root.querySelector('#b-new').onclick = () => editer(null, draw);
-      root.querySelectorAll('[data-m]').forEach(l => l.onclick = (e) => {
-        if (e.target.closest('[data-envoi]')) return;
-        state.modele = l.dataset.m; draw();
-      });
-      root.querySelectorAll('[data-envoi]').forEach(b => b.onclick = (e) => {
-        e.stopPropagation();
-        const m = db.byId('mail_templates', b.dataset.envoi);
-        if (m) envoyer(m);
-      });
+      root.querySelectorAll('[data-m]').forEach(l => l.onclick = () => { state.modele = l.dataset.m; draw(); });
     };
 
     draw();
