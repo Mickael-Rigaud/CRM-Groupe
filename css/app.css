@@ -5477,12 +5477,16 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
 .cl-pastille.est-anomalie { background: var(--red-soft); color: var(--red); }
 .cl-pastille.est-nv { background: var(--muted-soft); color: var(--muted); }
 
-/* ---- Le relevé : tout est borné et centré --------------------------------
-   Les points faisaient toute la largeur de la fenetre : le libellé restait
-   collé à gauche et les trois boutons à l'extrême droite, sept cents pixels
-   de vide entre la question et la réponse, sur cinquante-quatre lignes
-   (« trop espacé », 30/09/2026). C'était la LARGEUR, pas les marges. */
-.cl-releve { width: 100%; max-width: 1000px; margin: 0 auto; }
+/* ---- Le relevé : toute la largeur de la fenêtre -------------------------
+   ⚠ IL A ÉTÉ BORNÉ À 1000 px, PUIS RELÂCHÉ (09/12/2026, Élodie : « je veux
+   que ça prenne toute la largeur de l'écran »). La borne venait d'un grief
+   opposé du 30/09/2026 — « trop espacé » : les points tenaient toute la
+   fenêtre, le libellé collé à gauche et les trois boutons à l'extrême
+   droite, sept cents pixels de vide entre la question et la réponse, sur
+   cinquante-quatre lignes. Ce qui a changé entre les deux : le sommaire
+   occupe désormais 262 px à gauche, et c'est lui qui remplit ce vide. Si le
+   grief revient, borner la colonne des points, pas l'écran entier. */
+.cl-releve { width: 100%; margin: 0 auto; }
 /* ⚠ `width: 100%` EST INDISPENSABLE (09/12/2026). `.esp-body` est une
    colonne flex : avec `margin: 0 auto` et sans largeur, l'element ne s'etire
    plus, il prend sa largeur de contenu — et il la prend MINIMALE, c'est-a-dire
@@ -6352,11 +6356,13 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
    elements dans le DOM, jamais leur apparence.
    ===================================================================== */
 
-/* ---- le contenu est borne et centre, comme la check-list -------------
-   Les sections faisaient 1400 px de large sur grand ecran : une ligne de
-   texte qu'on lit d'un bord a l'autre de la fenetre se relit mal, et
-   c'est la remarque « trop espace » deja faite sur la check-list. */
-.rp-corps { width: 100%; max-width: 1000px; margin: 0 auto; }
+/* ---- toute la largeur de la fenêtre, comme la check-list -------------
+   ⚠ BORNÉ À 1000 px JUSQU'AU 09/12/2026, puis relâché avec la check-list :
+   les deux écrans se tiennent, un seul des deux qui s'élargit se lirait
+   comme deux applications. La borne protégeait la longueur de ligne des
+   sections rédigées ; ce sont les champs de texte qu'il faudra borner si
+   la lecture en souffre, pas l'écran. */
+.rp-corps { width: 100%; margin: 0 auto; }
 .rp-intro { max-width: 720px; margin: 0 0 16px; color: var(--muted); font-size: 13px; }
 
 /* ---- le numero EST la pastille de couleur ----------------------------
@@ -6426,7 +6432,7 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
    marches sont celles de la fiche projet (`.fpb-apercu`, js/pages/deal.js) a
    la valeur pres — deux en-tetes de la meme structure qui ne montent pas de
    la meme encre se lisent comme deux applications. */
-.rp-tete { position: relative; overflow: clip; width: 100%; max-width: 1000px; margin: 0 auto 16px;
+.rp-tete { position: relative; overflow: clip; width: 100%; margin: 0 auto 16px;
   padding: 20px 24px; border-radius: 22px; color: #fff;
   --rp-a: #004B62; --rp-b: #006B88; --rp-c: #0092B8; --rp-clair: #7FE0FF;
   background: linear-gradient(135deg, var(--rp-a) 0%, var(--rp-b) 52%, var(--rp-c) 100%);
