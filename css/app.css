@@ -6368,6 +6368,23 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
    sections rédigées ; ce sont les champs de texte qu'il faudra borner si
    la lecture en souffre, pas l'écran. */
 .rp-corps { width: 100%; margin: 0 auto; }
+/* Les coordonnées déduites, et d'où elles viennent (09/12/2026). */
+.rp-coord { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 10px;
+  padding: 10px 12px; border-radius: 11px; background: var(--card-2); }
+.rp-coord span { font-size: 13px; font-weight: 600; }
+.rp-coord em { display: block; font-style: normal; font-size: 10.5px; font-weight: 800;
+  letter-spacing: .08em; text-transform: uppercase; color: var(--muted-2); }
+.rp-source { margin: 10px 0 0; font-size: 12.5px; color: var(--muted); }
+/* Les notes du relévé, posées au-dessus de l'objet : de la matière, pas du
+   texte fini — d'où le filet à gauche et le fond neutre, qui disent « ceci
+   n'est pas encore le rapport ». */
+.rp-notes-v { margin: 0 0 14px; padding: 11px 14px; border-radius: 12px;
+  background: var(--card-2); border-left: 3px solid var(--line); }
+.rp-notes-v p { margin: 0 0 4px; font-size: 13.5px; line-height: 1.5; }
+.rp-notes-v p:last-child { margin-bottom: 0; }
+.rp-notes-v-t { display: flex; flex-wrap: wrap; align-items: center; gap: 10px;
+  font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase;
+  color: var(--muted-2); }
 .rp-intro { max-width: 720px; margin: 0 0 16px; color: var(--muted); font-size: 13px; }
 
 /* ---- le numero EST la pastille de couleur ----------------------------

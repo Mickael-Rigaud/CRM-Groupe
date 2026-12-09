@@ -332,6 +332,34 @@ const section = (i, cle, titre, aide, corps, ctx) => {
   </section>`;
 };
 
+// Les coordonnées du maître d'ouvrage. ⚠ ELLES NE SE SAISISSENT PAS ICI
+// (09/12/2026) : elles sont déduites de la fiche projet et du contact, et une
+// deuxième case où les retaper serait une deuxième vérité — le jour où le
+// numéro change, l'un des deux rapports porterait l'ancien. On les corrige à
+// la source, par le bouton sous le bloc.
+function coordonnees(i) {
+  const l = [
+    i.telephone ? ['Téléphone', i.telephone] : null,
+    i.email ? ['E-mail', i.email] : null,
+    i.adresseClient && i.adresseClient !== i.bien ? ['Adresse du client', i.adresseClient] : null,
+  ].filter(Boolean);
+  if (!l.length) return '';
+  return `<div class="rp-coord">${l.map(([k, v]) =>
+    `<span><em>${esc(k)}</em>${esc(v)}</span>`).join('')}</div>`;
+}
+
+// Ce que la fiche projet ne porte pas encore. ⚠ LE RAPPORT NE LE RÉCLAME PAS
+// POUR LUI : on peut le corriger ici en deux secondes, mais la correction ne
+// vaudrait que pour ce document. Le bouton ouvre la vraie fiche, et tout le
+// CRM en profite — le devis, la facture, le prochain rapport.
+function manqueFiche(i) {
+  return [
+    !i.bien && 'l’adresse du bien',
+    !i.maitreOuvrage && 'le maître d’ouvrage',
+    !i.telephone && !i.email && 'ses coordonnées',
+  ].filter(Boolean);
+}
+
 // 1. Les informations. ⚠ TOUT Y EST DÉJÀ REMPLI : les champs portent la valeur
 // déduite en filigrane, et taper dedans ne fait que corriger. Vider reprend la
 // fiche projet.
@@ -358,7 +386,32 @@ function secInfos(ctx) {
       </label>
       ${l('meteo', 'Conditions météo', ctx.rap.meteo, 'Ex. : temps sec, 14 °C, après trois jours de pluie')}
     </div>
-    ${bien ? `<p class="rp-note">Le bien : ${esc(bien)}.</p>` : ''}`, ctx);
+    ${bien ? `<p class="rp-note">Le bien : ${esc(bien)}.</p>` : ''}
+    ${coordonnees(i)}
+    <p class="rp-source">${manqueFiche(i).length
+      ? `La fiche projet ne porte pas encore ${manqueFiche(i).join(', ')}.`
+      : 'Tout vient de la fiche projet et du relevé.'}
+      <button type="button" class="rp-lien" data-fiche-projet>${manqueFiche(i).length
+        ? 'Compléter la fiche projet' : 'Ouvrir la fiche projet'}</button></p>`, ctx);
+}
+
+// Ce qui a été noté pendant la visite. ⚠ CE N'EST PAS RECOPIÉ TOUT SEUL dans
+// l'objet (09/12/2026) : ces notes sont prises debout devant un mur, en style
+// télégraphique, et le rapport part au client. On les POSE sous les yeux au
+// moment de rédiger, avec un bouton pour les verser dans le texte — c'est le
+// même geste que les points non vérifiés vers les limites.
+function notesVisite(ctx) {
+  const n = String(ctx.rel.notes || '').trim();
+  if (!n) return '';
+  const premiere = n.split('\n')[0].trim();
+  const deja = String(ctx.rap.objet || '').includes(premiere);
+  return `
+    <div class="rp-notes-v">
+      <p class="rp-notes-v-t">Notes prises pendant la visite
+        <button type="button" class="rp-lien" data-reprendre-notes ${deja ? 'disabled' : ''}>
+          Reprendre dans l’objet</button></p>
+      ${n.split('\n').filter(x => x.trim()).map(x => `<p>${esc(x)}</p>`).join('')}
+    </div>`;
 }
 
 // 2. Objet et limites.
@@ -367,6 +420,7 @@ function secObjet(ctx) {
   const memeQueProposees = String(ctx.rap.limites || '').trim() === nv.trim();
   return section(2, 'objet', 'Objet et limites de la visite',
     'Ce que vous avez observé, et ce qui n’était pas vérifiable. C’est la section qui vous protège.', `
+    ${notesVisite(ctx)}
     <label class="rp-bloc">
       <span>Objet de la visite</span>
       <textarea data-champ="objet" rows="4"
@@ -623,6 +677,13 @@ function documentHtml(ctx) {
     <table class="rp-doc-infos">
       ${info('Bien / adresse', t.bien)}
       ${info('Maître d’ouvrage', t.maitreOuvrage)}
+      ${/* Les coordonnées ne sortent QUE si elles existent : une ligne
+            « Téléphone — » sur un document remis au client se lit comme un
+            oubli, alors que le rapport n'en a pas besoin pour valoir. */ ''}
+      ${t.telephone ? info('Téléphone', t.telephone) : ''}
+      ${t.email ? info('E-mail', t.email) : ''}
+      ${t.adresseClient && t.adresseClient !== t.bien
+        ? info('Adresse du client', t.adresseClient) : ''}
       ${info('Intervenant', t.intervenant)}
       ${info('Date de la visite', jour(ctx.rel.date_visite))}
       ${info('Conditions météo', rap.meteo)}
@@ -935,6 +996,25 @@ export const btpRapportPage = {
       // Les champs de l'en-tête et des sections de texte.
       q('[data-champ]').forEach(ch => {
         ch.onchange = () => enregistrer({ [ch.dataset.champ]: ch.value.trim() || null });
+      });
+
+      q('[data-fiche-projet]').forEach(b => b.onclick = () => {
+        const deal = ctx.info.dealId ? db.byId('deals', ctx.info.dealId) : null;
+        if (!deal) return toast('Cette visite n’est rattachée à aucune affaire', 'warn');
+        // La vraie fiche, pas une copie : le formulaire en quatre étapes de
+        // btp-projet.js. `dessine` au retour, pour que ce qui vient d'être
+        // saisi apparaisse dans le rapport sans recharger.
+        import('./btp-projet.js').then(({ ficheProjet }) => ficheProjet(deal, {}, () => dessine()));
+      });
+
+      q('[data-reprendre-notes]').forEach(b => b.onclick = async () => {
+        const txt = String(ctx.rel.notes || '').trim();
+        const zone = root.querySelector('[data-champ="objet"]');
+        if (!zone || !txt) return;
+        const deja = String(zone.value || '').trim();
+        zone.value = deja ? deja + '\n' + txt : txt;
+        await enregistrer({ objet: zone.value }, 'Notes de visite reprises');
+        dessine();
       });
 
       q('[data-reprendre-nv]').forEach(b => b.onclick = async () => {
