@@ -71,8 +71,64 @@ const MOTS_DES_ESPACES = [
 const aplatir = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ');
 
-export function placerDepuisLeMessage(message, motifs = [], voulus = []) {
+// Les désordres que le message NOMME, dans les mots de la grille du schéma.
+// ⚠ PAS DE « sol » : après aplatissement, « sous-sol » devient « sous sol ».
+const MOTS_DES_DESORDRES = [
+  [/\bfissur|\blezard/, 'Fissures'],
+  [/\bhumidit|\bremontee|\bsalpetre/, 'Humidité / remontées capillaires'],
+  [/\binfiltr|\bdegat des eaux/, 'Infiltration'],
+  [/\bmoisi|\bcondensation|\bchampignon/, 'Condensation / moisissures'],
+  [/\betancheit/, 'Étanchéité'],
+  [/\bmalfacon|\bnon conformit/, 'Malfaçons / non-conformités'],
+  [/\bplomberie|\bcanalisation|\bevacuation|\bfuite/, 'Plomberie / évacuation'],
+  [/\belectri/, 'Électricité'],
+  [/\bchauffage|\bchaudiere|\bradiateur/, 'Chauffage'],
+  [/\bvmc\b|\bventilation/, 'Ventilation / VMC'],
+  [/\bisolation/, 'Isolation / thermique'],
+  [/\bplafond/, 'Plafonds'],
+  [/\bcarrelage|\bparquet/, 'Sol / parquet / carrelage'],
+  [/\bmenuiserie|\bfenetre|\bvolet/, 'Menuiseries'],
+];
+// La « demande » du site, traduite en désordre de la grille. Pré-achat,
+// réception, litige et « Autre » ne sont pas des désordres : ils restent tels
+// quels (voir `niveauDuSite` pour ce qu'ils commandent).
+const DESORDRE_DE_LA_DEMANDE = {
+  Fissures: 'Fissures',
+  'Humidité': 'Humidité / remontées capillaires',
+  'Malfaçons': 'Malfaçons / non-conformités',
+  Plomberie: 'Plomberie / évacuation',
+  'Électricité': 'Électricité',
+};
+const HUMIDES = ['Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures'];
+
+// ⚠ LA PRESTATION SE DÉDUIT DE LA DEMANDE DU SITE (09/12/2026, Élodie) :
+// pré-achat → Expertise pré-achat, réception de travaux → Assistance à
+// réception, « Autre » → rien, tout le reste → Expertise désordres &
+// malfaçons. Seulement pour une demande venue du site, et seulement tant
+// qu'aucune prestation n'a été choisie.
+export function niveauDuSite(f = {}) {
+  if (!/btpexpertise/i.test(f.origine || '') || f.type_mission === 'amo') return null;
+  const t = aplatir(f.problematique);
+  if (!t.trim() || /\bautre\b/.test(t)) return null;
+  if (/achat/.test(t)) return 'exp_preachat';
+  if (/reception/.test(t)) return 'exp_reception';
+  return 'exp_desordres';
+}
+
+export function placerDepuisLeMessage(message, demandes = [], voulus = []) {
   const texte = ` ${aplatir(message)} `;
+  // ⚠ LES MOTS DU MESSAGE PRIMENT SUR LA DEMANDE (09/12/2026) : « Humidité /
+  // infiltration » arrive comme « Humidité », qui n'est pas un motif de la
+  // grille — il finissait seul dans « Non localisé », alors que le client
+  // écrivait « infiltration et moisissures dans ma salle de bain ».
+  const nommes = MOTS_DES_DESORDRES.filter(([re]) => re.test(texte)).map(([, m]) => m);
+  const traduits = demandes.map(m => DESORDRE_DE_LA_DEMANDE[m] || null);
+  const motifs = [...new Set([
+    ...nommes,
+    ...traduits.filter(m => m && !(HUMIDES.includes(m) && nommes.some(n => HUMIDES.includes(n)))),
+  ])];
+  // Ce que la grille ne connaît pas (litige, pré-achat…) garde l'ancienne place.
+  const inconnus = demandes.filter((m, i) => !traduits[i]);
   const noms = new Set(voulus.map(e => e.nom));
   const cibles = [];
   const ajouts = [];
@@ -97,7 +153,7 @@ export function placerDepuisLeMessage(message, motifs = [], voulus = []) {
     e.desordres = [...new Set([...(e.desordres || []), ...ici])];
     ici.forEach(m => places.add(m));
   }
-  return { ajouts, restants: motifs.filter(m => !places.has(m)) };
+  return { ajouts, restants: [...motifs.filter(m => !places.has(m)), ...inconnus] };
 }
 
 export function ficheProjet(existing = null, presets = {}, apres = null, onClose = null) {
@@ -224,7 +280,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // pas encore d'identifiant auquel les rattacher.
     fichiers: [],
     cotes: d.cotesBrutes || {},
-    niveau: cleNiveau(f.niveau) || null,
+    niveau: cleNiveau(f.niveau) || (existing && !d.niveau ? niveauDuSite(f) : null) || null,
     tarif: existing?.amount ?? '',
     // ⚠ LES CRITÈRES DE LA GRILLE TARIFAIRE V2 (02/10/2026). Trois d'entre eux
     // n'existaient pas : la distance, l'analyse documentaire et le montant des

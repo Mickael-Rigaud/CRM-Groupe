@@ -185,6 +185,10 @@ const STYLE_FICHE_BTP = `<style>
   background: linear-gradient(135deg, var(--m, #0BBBF6), var(--m-encre, #00729F));
   box-shadow: 0 6px 14px -6px var(--m-encre, #00729F); transition: transform .12s, box-shadow .12s, filter .12s; }
 .fpb-outil i { font-style: normal; font-size: 14px; line-height: 1; }
+/* L'AMO en orange franc : son encre est un brun, et le dégradé vers elle
+   donnait des boutons ternes (09/12/2026, Élodie : « plus orange que brun »). */
+.est-amo .fpb-outil { background: linear-gradient(135deg, #FFB443, #F27A00); box-shadow: 0 6px 14px -6px #F27A00; }
+.est-amo .fpb-outil:hover { box-shadow: 0 9px 18px -7px #F27A00; }
 .fpb-outil:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 9px 18px -7px var(--m-encre, #00729F); color: #fff; }
 .fpb-outil:active { transform: none; }
 /* Le responsable se choisit sur place : la liste a l'air d'une valeur tant
@@ -953,18 +957,18 @@ export function openDeal(id, onChange) {
                   l'affaire). Un seul paramètre pour les deux aurait ouvert un
                   écran vide d'un côté. */ ''}
             <div class="fpb-outils">${(missionDe(d) === 'amo' ? [
-    ['☑', 'Check-list', `#/btp/amo-checklist?mission=${encodeURIComponent(id)}`],
-    ['📄', 'Rapport', `#/btp/amo-rapport?mission=${encodeURIComponent(id)}`],
+    ['Check-list', `#/btp/amo-checklist?mission=${encodeURIComponent(id)}`],
+    ['Rapport', `#/btp/amo-rapport?mission=${encodeURIComponent(id)}`],
   ] : [
-    ['☑', 'Check-list', `#/btp/expertise-checklist?affaire=${encodeURIComponent(id)}`],
-    ['📄', 'Rapport', `#/btp/expertise-rapport?affaire=${encodeURIComponent(id)}`],
-  ]).map(([ico, mot, href]) => `<a class="fpb-outil" data-outil href="${href}"><i>${ico}</i>${esc(mot)}</a>`).join('')}${
+    ['Check-list', `#/btp/expertise-checklist?affaire=${encodeURIComponent(id)}`],
+    ['Rapport', `#/btp/expertise-rapport?affaire=${encodeURIComponent(id)}`],
+  ]).map(([mot, href]) => `<a class="fpb-outil" data-outil href="${href}">${esc(mot)}</a>`).join('')}${
     /* ⚠ LA FICHE DE MISSION EST TOUJOURS LÀ (09/12/2026, Élodie : « sur cette
        fiche je ne retrouve pas le bouton de la fiche de mission »). Elle
        n'apparaissait, en pied de fiche, qu'une fois la fiche projet
        enregistrée — c'est elle qui fige la copie qu'on imprime. Une affaire
        arrivée du site n'en a pas encore : le bouton ouvre alors « Modifier »,
-       et le dit, plutôt que de disparaître. */ ''}<button type="button" class="fpb-outil" id="d-fiche"><i>🖨</i>Fiche de mission</button></div>
+       et le dit, plutôt que de disparaître. */ ''}<button type="button" class="fpb-outil" id="d-fiche">Fiche de mission</button></div>
             <!-- ⚠ LA FACTURATION RESTE DERRIERE SON ONGLET (25/09/2026) : six
                  lignes de chiffres et le bloc Henrri au milieu du dossier
                  noyaient le projet. L'onglet n'était pas dans la maquette ;
@@ -1061,7 +1065,8 @@ export function openDeal(id, onChange) {
           <!-- ⚠ LE PIED EST HORS DES DEUX VOLETS : passer à la facturation ne
                doit pas faire disparaître « Modifier » ni « Gagnée ». -->
           <div class="fpb-pied">
-            ${scope.isDirection ? `<button class="btn ghost sm" id="d-attr">👤 ${d.owner_id ? 'Changer de responsable' : 'Attribuer'}</button>` : ''}
+            ${/* Plus de « Changer de responsable » ici (09/12/2026) : le champ
+                 Responsable de la rubrique 1 fait la même chose, sur place. */ ''}
             <button class="btn ghost sm" id="d-edit">✎ Modifier</button>
             <button class="btn ghost sm danger" id="d-del">🗑 Mettre à la corbeille</button>
             <span class="fpb-espace"></span>
