@@ -47,6 +47,59 @@ const NIVEAUX_AMO = NIVEAUX_BTP.filter(n => n.mission === 'amo');
 // du passage.
 const ETAPE_LIVRABLE = { expertise: 'rapport_remis', amo: 'amo_reception' };
 
+// ---- Les pièces nommées dans le message du client (09/12/2026) ----
+// Des mots du langage courant vers les espaces du schéma. « Salle à manger »,
+// « salon » et « pièce de vie » sont le séjour ; une chambre sans numéro est la
+// première. Un mot qui ne désigne aucun espace du bien est ignoré.
+const MOTS_DES_ESPACES = [
+  [/\bfacade|\bpignon|\bcrepi|\bravalement/, ['Façade']],
+  [/\btoit|\btuile|\bcouverture|\bcharpente|\bgouttiere/, ['Toiture']],
+  [/\bsalle a manger|\bsalon\b|\bsejour|\bpiece (de vie|a vivre)|\bsalle de sejour/, ['Séjour']],
+  [/\bchambre/, ['Chambre 1']],
+  [/\bcuisine/, ['Cuisine']],
+  [/\bsalle (de bain|d eau)|\bsalles de bain|\bdouche|\bbaignoire/, ['Salle de bains']],
+  [/\bwc\b|\btoilettes?\b/, ['WC']],
+  [/\bentree|\bcouloir|\bhall\b|\bdegagement/, ['Entrée / couloir']],
+  [/\bescalier/, ['Escalier']],
+  [/\bbuanderie|\bcellier/, ['Buanderie / cellier']],
+  [/\bcombles?\b|\bgrenier/, ['Combles']],
+  [/\bsous sol|\bcave\b|\bvide sanitaire/, ['Sous-sol / cave', 'Cave']],
+  [/\bbalcon|\bterrasse|\bloggia/, ['Balcon / terrasse']],
+  [/\bjardin|\bexterieur|\bmur de cloture|\bcloture|\ballee\b|\bpiscine/, ['Extérieur']],
+  [/\bparties? communes?|\bcage d escalier/, ['Parties communes']],
+];
+const aplatir = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, ' ');
+
+export function placerDepuisLeMessage(message, motifs = [], voulus = []) {
+  const texte = ` ${aplatir(message)} `;
+  const noms = new Set(voulus.map(e => e.nom));
+  const cibles = [];
+  const ajouts = [];
+  for (const [motif, candidats] of MOTS_DES_ESPACES) {
+    if (!motif.test(texte)) continue;
+    const nom = candidats.find(n => noms.has(n)) || null;
+    let e = nom ? voulus.find(x => x.nom === nom) : null;
+    // Une chambre citée alors que le nombre de pièces n'est pas encore saisi :
+    // on la pose, marquée comme ajoutée — elle retrouvera sa place quand le
+    // nombre de pièces la fera apparaître d'elle-même.
+    if (!e && candidats[0] === 'Chambre 1') {
+      e = { nom: 'Chambre 1', groupe: 'principal', ajoute: true, desordres: [], gravite: '', note: '' };
+      ajouts.push(e);
+    }
+    if (e && !cibles.includes(e)) cibles.push(e);
+  }
+  const places = new Set();
+  for (const e of cibles) {
+    const possibles = motifsDeLEspace(e.nom);
+    const ici = motifs.filter(m => possibles.includes(m));
+    if (!ici.length) continue;
+    e.desordres = [...new Set([...(e.desordres || []), ...ici])];
+    ici.forEach(m => places.add(m));
+  }
+  return { ajouts, restants: motifs.filter(m => !places.has(m)) };
+}
+
 export function ficheProjet(existing = null, presets = {}, apres = null, onClose = null) {
   // ⚠ Seuls les membres de BTP Expertise portent une mission BTP. Le porteur
   // actuel est rajouté s'il n'en est plus : sans ça, corriger une adresse le
@@ -579,10 +632,19 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     ];
     if (!v.espaces) {
       v.espaces = voulus;
+      // ⚠ LES PIÈCES QUE LE CLIENT A NOMMÉES SONT COCHÉES (09/12/2026, Élodie :
+      // « j'ai dit qu'il y avait une fissure sur la façade, la salle à manger
+      // et l'entrée, je veux juste que ces pièces-là soient cliquées avec le
+      // bon désordre, et après nous on aura juste à détailler »). Le message
+      // du formulaire du site est lu une fois, à la première ouverture : un
+      // motif ne se pose que dans une pièce où il existe (`motifsDeLEspace`),
+      // et ce qui ne trouve aucune pièce reste « Non localisé », comme avant.
+      const places = placerDepuisLeMessage(v.description, v.motifs, voulus);
+      places.ajouts.forEach(e => v.espaces.push(e));
       // La reprise des anciennes saisies : voir le commentaire de `espaces`.
-      if (v.motifs.length) {
+      if (places.restants.length) {
         v.espaces.push({ nom: 'Non localisé', groupe: 'annexe', repris: true,
-          desordres: [...v.motifs], gravite: '', note: '' });
+          desordres: [...places.restants], gravite: '', note: '' });
       }
       return v.espaces;
     }

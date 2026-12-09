@@ -19,6 +19,7 @@ import { activityRowHtml, bindActivityRows, activityForm } from './activity.js';
 // ce qui a été saisi, et rien ne l'affichait.
 import { lignesDecouverte } from '../data/btp-decouverte.js';
 import { jeterAffaireBtp } from '../data/btp-corbeille.js';
+import { communeDuBien, candidatsDuSecteur } from '../data/btp-secteur.js';
 
 // ⚠ TROIS RUBRIQUES, ET LA FACTURATION À PART (25/09/2026 : « sépare bien les
 // informations du prospect et du projet et de la mission », « la facturation à
@@ -173,7 +174,23 @@ const STYLE_FICHE_BTP = `<style>
    Elodie : « en haut entre fiche projet et le dossier et facturation »). Ce
    sont les onglets qui portent la marge automatique : poser la meme ici
    enverrait les deux groupes se toucher au milieu. */
-.fpb-outils { display: flex; gap: 6px; flex-wrap: wrap; }
+.fpb-outils { display: flex; gap: 8px; flex-wrap: wrap; }
+/* ⚠ DES BOUTONS PLEINS, À LA COULEUR DU MÉTIER (09/12/2026, Élodie : « je
+   voudrais que ces boutons soient plus punchy, je les trouve un peu fade »).
+   C'étaient des boutons fantômes gris ; ce sont les trois gestes qu'on fait
+   le plus depuis une fiche, ils se voient d'abord. */
+.fpb-outil { display: inline-flex; align-items: center; gap: 7px; padding: 8px 15px; border: 0; border-radius: 11px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 700; color: #fff; text-decoration: none; white-space: nowrap;
+  background: linear-gradient(135deg, var(--m, #0BBBF6), var(--m-encre, #00729F));
+  box-shadow: 0 6px 14px -6px var(--m-encre, #00729F); transition: transform .12s, box-shadow .12s, filter .12s; }
+.fpb-outil i { font-style: normal; font-size: 14px; line-height: 1; }
+.fpb-outil:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 9px 18px -7px var(--m-encre, #00729F); color: #fff; }
+.fpb-outil:active { transform: none; }
+/* Le responsable se choisit sur place : la liste a l'air d'une valeur tant
+   qu'on ne la touche pas, et « À attribuer » garde sa couleur d'alerte. */
+.fpb-val .fpb-resp { width: 100%; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; padding: 0; }
+.fpb-val .fpb-resp.est-libre { width: auto; padding: 3px 10px; border-radius: 999px; background: #FDF1DC; color: #9A5B00; font-size: 13px; font-weight: 700; }
+.fpb-val .fpb-resp:focus { outline: 2px solid var(--m, #0BBBF6); outline-offset: 3px; border-radius: 6px; }
 .fpb-fermer { border: 0; background: transparent; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 8px; }
 .fpb-fermer:hover { background: #EEF2F8; }
 /* ⚠ PAS DE CAPITALES : le CRM pose un h3 en majuscules et en lettres
@@ -880,7 +897,11 @@ export function openDeal(id, onChange) {
               ${contact?.email ? `<li><span>✉</span><a href="mailto:${esc(contact.email)}">${esc(contact.email)}</a></li>` : ''}
               ${contact?.phone ? `<li><span>☎</span><a href="tel:${esc(contact.phone)}">${esc(contact.phone)}</a></li>` : ''}
               ${adresseEntiere('adresse') ? `<li><span>⌖</span>${esc(adresseEntiere('adresse'))}</li>` : ''}
-              <li><span>👤</span>${marqueResponsable(d.owner_id) || 'Sans responsable'} · ouverte le ${esc(fmtDate(d.created_at))}</li>
+              <li><span>👤</span><span>${marqueResponsable(d.owner_id) || 'Sans responsable'}</span></li>
+              <!-- ⚠ LA DATE A SA LIGNE (09/12/2026) : collée à la pastille « À attribuer »,
+                   elle tombait dans une colonne de quelques pixels et s'écrivait
+                   une lettre par ligne. -->
+              <li><span>🗓</span><span>Ouverte le ${esc(fmtDate(d.created_at))}</span></li>
             </ul>
             <div class="fpb-jauge">
               <span class="fpb-jauge-lbl">${engagee ? 'Facturation' : 'Montant'}</span>
@@ -929,12 +950,18 @@ export function openDeal(id, onChange) {
                   l'affaire). Un seul paramètre pour les deux aurait ouvert un
                   écran vide d'un côté. */ ''}
             <div class="fpb-outils">${(missionDe(d) === 'amo' ? [
-    ['Check-list', `#/btp/amo-checklist?mission=${encodeURIComponent(id)}`],
-    ['Rapport', '#/btp/amo-rapport'],
+    ['☑', 'Check-list', `#/btp/amo-checklist?mission=${encodeURIComponent(id)}`],
+    ['📄', 'Rapport', '#/btp/amo-rapport'],
   ] : [
-    ['Check-list', `#/btp/expertise-checklist?affaire=${encodeURIComponent(id)}`],
-    ['Rapport', `#/btp/expertise-rapport?affaire=${encodeURIComponent(id)}`],
-  ]).map(([mot, href]) => `<a class="btn ghost sm" data-outil href="${href}">${esc(mot)}</a>`).join('')}</div>
+    ['☑', 'Check-list', `#/btp/expertise-checklist?affaire=${encodeURIComponent(id)}`],
+    ['📄', 'Rapport', `#/btp/expertise-rapport?affaire=${encodeURIComponent(id)}`],
+  ]).map(([ico, mot, href]) => `<a class="fpb-outil" data-outil href="${href}"><i>${ico}</i>${esc(mot)}</a>`).join('')}${
+    /* ⚠ LA FICHE DE MISSION EST TOUJOURS LÀ (09/12/2026, Élodie : « sur cette
+       fiche je ne retrouve pas le bouton de la fiche de mission »). Elle
+       n'apparaissait, en pied de fiche, qu'une fois la fiche projet
+       enregistrée — c'est elle qui fige la copie qu'on imprime. Une affaire
+       arrivée du site n'en a pas encore : le bouton ouvre alors « Modifier »,
+       et le dit, plutôt que de disparaître. */ ''}<button type="button" class="fpb-outil" id="d-fiche"><i>🖨</i>Fiche de mission</button></div>
             <!-- ⚠ LA FACTURATION RESTE DERRIERE SON ONGLET (25/09/2026) : six
                  lignes de chiffres et le bloc Henrri au milieu du dossier
                  noyaient le projet. L'onglet n'était pas dans la maquette ;
@@ -957,7 +984,12 @@ export function openDeal(id, onChange) {
               + val('Entreprise', org ? esc(org.name) : '')
               + val('Canal', esc(d.channel || ''))
               + val('Apporteur', refOrg ? esc(refOrg.name) : refC ? esc(contactName(refC)) : '')
-              + val('Responsable', marqueResponsable(d.owner_id))
+              + val('Responsable', scope.isDirection
+                  ? `<select class="fpb-resp${d.owner_id ? '' : ' est-libre'}" data-resp aria-label="Responsable de l’affaire">
+                      <option value="">${d.owner_id ? '—' : 'À attribuer…'}</option>
+                      ${d.owner_id ? `<option value="${esc(d.owner_id)}" selected>${esc(userName(d.owner_id))}</option>` : ''}
+                    </select>`
+                  : marqueResponsable(d.owner_id))
               + valsDe(lignesDe('prospect')), 'Aucune coordonnée renseignée.')}
 
             <h3 class="fpb-sec"><b>2</b>Le bien</h3>
@@ -1000,7 +1032,6 @@ export function openDeal(id, onChange) {
           <!-- ⚠ LE PIED EST HORS DES DEUX VOLETS : passer à la facturation ne
                doit pas faire disparaître « Modifier » ni « Gagnée ». -->
           <div class="fpb-pied">
-            ${d.fields?.decouverte ? '<button class="btn ghost sm" id="d-fiche">🖨 Fiche de mission</button>' : ''}
             ${scope.isDirection ? `<button class="btn ghost sm" id="d-attr">👤 ${d.owner_id ? 'Changer de responsable' : 'Attribuer'}</button>` : ''}
             <button class="btn ghost sm" id="d-edit">✎ Modifier</button>
             <button class="btn ghost sm danger" id="d-del">🗑 Mettre à la corbeille</button>
@@ -1366,6 +1397,12 @@ export function openDeal(id, onChange) {
     }
     m.querySelector('#d-reopen')?.addEventListener('click', async () => { await reopen(db.byId('deals', id)); refresh(); });
     m.querySelector('#d-fiche')?.addEventListener('click', async () => {
+      const dd = db.byId('deals', id);
+      if (dd?.activity === 'btp' && !dd.fields?.decouverte) {
+        toast('La fiche de mission se construit depuis la fiche projet : complétez-la et enregistrez, puis imprimez.', 'warn');
+        m.querySelector('#d-edit')?.click();
+        return;
+      }
       try {
         const { imprimerFicheDeal } = await import('./btp-fiche.js');
         // La feuille imprimee reprend les valeurs COURANTES, pas celles du jour
@@ -1374,6 +1411,34 @@ export function openDeal(id, onChange) {
       } catch (err) { toast(err.message, 'err'); }
     });
     m.querySelector('#d-attr')?.addEventListener('click', () => attribuerDeal(db.byId('deals', id), refresh, render));
+    // La liste du responsable : Mickael, puis les chargés d'affaires dont une
+    // zone couvre la commune du bien (voir `btp-secteur.js`). Elle se remplit
+    // une fois la commune trouvée ; le choix s'enregistre aussitôt, comme
+    // « Attribuer », avec sa ligne dans l'historique.
+    const resp = m.querySelector('[data-resp]');
+    if (resp) {
+      communeDuBien(d.fields || {}).then(lieu => {
+        const dd = db.byId('deals', id);
+        const liste = candidatsDuSecteur(lieu);
+        const actuel = dd?.owner_id;
+        const avecActuel = actuel && !liste.some(u => u.id === actuel) && db.byId('profiles', actuel)
+          ? [...liste, db.byId('profiles', actuel)] : liste;
+        resp.innerHTML = `<option value="">${actuel ? '—' : 'À attribuer…'}</option>`
+          + avecActuel.map(u => `<option value="${esc(u.id)}"${u.id === actuel ? ' selected' : ''}>${esc(u.full_name)}${
+            /^mick/i.test(u.full_name || '') && u.role === 'direction' ? ' (tous secteurs)' : ''}</option>`).join('');
+        resp.title = lieu?.nom ? `Chargés d’affaires du secteur de ${lieu.nom}, et Mickael` : 'Tous les chargés d’affaires, et Mickael';
+      });
+      resp.addEventListener('change', async () => {
+        const choisi = resp.value;
+        const dd = db.byId('deals', id);
+        if (!choisi || choisi === dd.owner_id) return;
+        try {
+          await assignerResponsable(dd, choisi);
+          toast(`Attribuée à ${userName(choisi)}`);
+          refresh();
+        } catch (err) { toast(err.message, 'err'); }
+      });
+    }
     // ⚠ UN DOSSIER DE COURTAGE SE MODIFIE PAR SON FORMULAIRE EN ÉTAPES (18/11/2026) :
     // le même que « + Prospect », rempli, qui réécrit le dossier ET son contact.
     // `dealForm` ignorait l'avancement, la durée, les revenus, l'adresse…
