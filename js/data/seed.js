@@ -431,9 +431,11 @@ export const SEED = {
   // une ligne n'existe que quand l'expert a ecrit dedans. Les quatre autres
   // desordres s'affichent quand meme — ils viennent du releve.
   btp_rapport_lignes: [
-    // Une fiche choisie parmi deux, et une preconisation ecrite.
+    // Une fiche choisie parmi deux, une cause probable et une preconisation.
     { id: 'rli1', rapport_id: 'rap1', reponse_id: 'rep1', retenu: true,
       fiche_numero: 5, desordre: null, priorite: null,
+      cause: 'Tassement differentiel probable sous l’angle du mur, '
+           + 'a confirmer par les temoins.',
       preconisation: 'Poser deux temoins platre et revoir dans six semaines. '
                    + 'Si l’ouverture progresse, sondage de fondation a prevoir.', rang: 1 },
     // Un desordre ECARTE du rapport : il reste dans la check-list.

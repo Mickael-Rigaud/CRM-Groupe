@@ -533,6 +533,16 @@ function detailDesordre(d) {
           ? '<span class="rp-prio-source">Posée à la main : recliquez-la pour revenir à celle de la fiche.</span>'
           : ''}
       </div>
+      <!-- ⚠ LA CAUSE SE DIT ICI, A COTE DU CONSTAT QU'ELLE EXPLIQUE. La
+           section 4 reste ce qui vaut pour TOUT le batiment ; une fissure de
+           facade et un plafond qui se bombe n'ont pas la meme cause, et les
+           ecrire ensemble trois sections plus loin obligeait a rappeler de quel
+           desordre on parle. Facultative : vide, elle ne sort pas du tout. -->
+      <label class="rp-bloc">
+        <span>Cause probable <em>facultatif</em></span>
+        <textarea data-cause rows="2"
+          placeholder="Ce qui explique ce désordre-là">${esc(d.cause)}</textarea>
+      </label>
       <label class="rp-bloc">
         <span>Préconisation</span>
         <textarea data-preco rows="3"
@@ -700,6 +710,10 @@ function documentHtml(ctx) {
       <div class="rp-doc-f-c">
         <dl class="rp-doc-f-txt">
           <dt>Constat</dt><dd>${esc(d.constat || d.libelle)}</dd>
+          ${/* ⚠ PAS DE LIGNE VIDE SUR UN DOCUMENT REMIS AU CLIENT : une
+                « Cause probable — » se lit comme un oubli, alors que tous les
+                désordres n'en appellent pas une. */ ''}
+          ${d.cause.trim() ? `<dt>Cause probable</dt><dd>${esc(d.cause)}</dd>` : ''}
           <dt>Préconisation</dt><dd>${prec(d)}</dd>
         </dl>
         ${d.photos.length ? `<div class="rp-doc-f-ph">${d.photos.map((c, i) => `
@@ -1116,6 +1130,8 @@ export const btpRapportPage = {
 
         t('[data-constat]').onchange = (e) =>
           ecrire(d, { desordre: e.target.value.trim() || null }).then(() => dessine());
+        t('[data-cause]').onchange = (e) =>
+          ecrire(d, { cause: e.target.value.trim() || null }).then(() => dessine());
         t('[data-preco]').onchange = (e) =>
           ecrire(d, { preconisation: e.target.value.trim() || null }).then(() => dessine());
         bloc.querySelectorAll('[data-priorite]').forEach(p => p.onclick = () => {

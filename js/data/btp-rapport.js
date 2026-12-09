@@ -240,6 +240,10 @@ export function desordres(releveId, rapport) {
       aChoisir: candidates.length > 1 && !ligne?.fiche_numero,
       priorite: ligne?.priorite || prioriteDeCouleur(code),
       prioriteForcee: !!ligne?.priorite,
+      // La cause probable de CE désordre. ⚠ ELLE NE REMPLACE PAS LA SECTION 4 :
+      // celle-ci porte ce qui vaut pour tout le bâtiment, celle-là ce qui
+      // n'explique qu'une fissure.
+      cause: ligne?.cause || '',
       preconisation: ligne?.preconisation || '',
       photos: d.reponse.photos || [],
       retenu: ligne ? ligne.retenu !== false : true,
@@ -258,6 +262,7 @@ export function desordres(releveId, rapport) {
       ficheNumero: l.fiche_numero || null, fiche: f, code, aChoisir: false,
       priorite: l.priorite || prioriteDeCouleur(code),
       prioriteForcee: !!l.priorite,
+      cause: l.cause || '',
       preconisation: l.preconisation || '',
       photos: [], retenu: l.retenu !== false, libre: true,
     });
