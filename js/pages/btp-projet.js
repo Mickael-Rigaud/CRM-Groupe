@@ -204,7 +204,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     email: contact?.email || d.email || '',
     cl_adresse: contact?.address || '',
     cl_cp: contact?.postal_code || '',
-    cl_ville: contact?.city || '',
+    // La ville du client reprend celle du bien tant que la fiche contact n'a
+    // aucune adresse (09/12/2026, Élodie : « je veux la retrouver en double »).
+    cl_ville: contact?.city || (!contact?.address ? f.ville || '' : ''),
     profil: d.profil || f.contexte || '',
     canal: existing?.channel || presets.channel || 'Recommandation client',
 
