@@ -4587,6 +4587,13 @@ const ONGLETS_DTU = [
   { key: 'top', label: 'Top 10', puce: '#F7931E', test: f => !!f.essential },
   { key: 'acompleter', label: 'Sans contrôle du cabinet', puce: '#C9D6E3', test: f => !String(f.checkpoints || '').trim() },
 ];
+// Le domaine ouvert est une préférence d'écran, comme l'onglet des Missions :
+// localStorage, propre à ce navigateur. Depuis le 09/12/2026 l'écran n'affiche
+// plus qu'un domaine à la fois ; revenir dessus doit rouvrir celui qu'on
+// travaillait, pas le premier de la liste.
+const CLE_DOMAINE_DTU = 'crm_btp_dtu_domaine';
+const lireDomaineDtu = () => { try { return localStorage.getItem(CLE_DOMAINE_DTU) || ''; } catch { return ''; } };
+const garderDomaineDtu = (d) => { try { localStorage.setItem(CLE_DOMAINE_DTU, d); } catch { /* navigation privée */ } };
 const STYLE_DTU = `<style>
 .dt-corps { display: grid; grid-template-columns: 236px minmax(0, 1fr); align-items: start; }
 .dt-nav { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 2px; padding: 14px 10px 16px; border-right: 1px solid #EEF1F5; }
@@ -4631,8 +4638,26 @@ const STYLE_DTU = `<style>
 @media screen and (max-width: 900px) {
   .dt-corps { grid-template-columns: minmax(0, 1fr); }
   .dt-nav { display: none; }
-  .dt-dom-sel { display: block; max-width: 220px; }
   .dt-fiches { padding: 4px 14px 18px; }
+  /* Sur telephone ce selecteur remplace a lui seul la colonne des domaines :
+     c'est la commande principale de l'ecran, pas un filtre d'appoint. Il porte
+     donc le bandeau de l'ecran, et la pastille du domaine ouvert a gauche
+     (--t, posee en ligne) -- la meme couleur que dans la colonne de gauche. */
+  .dt-dom-sel {
+    display: block; flex: 1 1 auto; width: auto; max-width: none;
+    height: 46px; padding: 0 42px 0 36px; border: 0; border-radius: 13px;
+    -webkit-appearance: none; appearance: none;
+    background:
+      url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center / 15px,
+      radial-gradient(circle at 18px 50%, var(--t, #FFFFFF) 0 5px, rgba(255,255,255,0) 5.5px),
+      linear-gradient(115deg, var(--accent-ink, #004B62) 0%, #006B88 55%, #0092B8 100%);
+    color: #fff; font: 800 15.5px/46px inherit; letter-spacing: .005em;
+    box-shadow: 0 7px 18px rgba(0, 75, 98, .26);
+  }
+  /* La liste qui se deroule reste celle du telephone : on ne peut pas la
+     dessiner, mais on peut au moins garantir qu'elle est lisible. */
+  .dt-dom-sel option { color: #26324A; background: #fff; font-weight: 600; }
+  .dt-dom-sel:focus-visible { outline: 3px solid #0BBBF6; outline-offset: 2px; }
 }
 @media (prefers-reduced-motion: reduce) { .dt-dom, .dt-carte { animation: none; } }
 </style>`;
@@ -4642,7 +4667,7 @@ export const btpDtuPage = {
   render(root) {
     if (guard(root)) return {};
     const coquille = poser(root);
-    const state = { q: '', domaine: '', onglet: 'toutes', fiche: null, focus: null };
+    const state = { q: '', domaine: lireDomaineDtu(), onglet: 'toutes', fiche: null, focus: null };
     let premierDessin = true;
 
     const editer = (f, apres) => {
@@ -4868,8 +4893,14 @@ export const btpDtuPage = {
         .filter(f => hit([f.code, f.title, f.domain, f.summary, f.checkpoints, f.notes,
           listeVersTexte(f.key_points), listeVersTexte(f.common_errors)], ts));
       const domOf = (f) => f.domain || 'Sans domaine';
-      if (state.domaine && !domaines.includes(state.domaine)) state.domaine = '';
-      const liste = avantDomaine.filter(f => !state.domaine || domOf(f) === state.domaine);
+      // ⚠ UN DOMAINE EST TOUJOURS OUVERT. Celui qu'on retient peut avoir disparu
+      // (fiche déplacée, domaine renommé) : on retombe alors sur le premier.
+      if (!domaines.includes(state.domaine)) state.domaine = domaines[0] || '';
+      // Chercher, ou demander le Top 10, porte sur TOUTES les fiches : limité au
+      // domaine ouvert, « Top 10 » en rendrait zéro ou une, et un numéro qu'on
+      // ne sait pas classer resterait introuvable.
+      const horsDomaine = !!ts.length || state.onglet !== 'toutes';
+      const liste = horsDomaine ? avantDomaine : avantDomaine.filter(f => domOf(f) === state.domaine);
       const nbDom = (d) => avantDomaine.filter(f => domOf(f) === d).length;
 
       let n = 0;
@@ -4890,9 +4921,9 @@ export const btpDtuPage = {
       };
       const contenu = !liste.length
         ? `<div class="bb-vide">${toutes.length ? 'Aucune fiche ne correspond.' : 'Aucune fiche. Lancez <code>supabase/lot7-btp-dtu.sql</code> pour charger le référentiel, ou créez la première.'}</div>`
-        : state.domaine
+        : !horsDomaine
           ? `${chapitre(state.domaine, true)}<div class="dt-grille">${liste.map(carteDtu).join('')}</div>`
-          : domaines.filter(d => nbDom(d)).map(d => `${chapitre(d)}<div class="dt-grille">${liste.filter(f => domOf(f) === d).map(carteDtu).join('')}</div>`).join('');
+          : domaines.filter(d => nbDom(d) && liste.some(f => domOf(f) === d)).map(d => `${chapitre(d)}<div class="dt-grille">${liste.filter(f => domOf(f) === d).map(carteDtu).join('')}</div>`).join('');
 
       root.innerHTML = cadre('#/btp/dtu', 'DTU', `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_BASE_BTP}${STYLE_DTU}
         <div class="bd ca bb dt${premierDessin ? ' bd-anim' : ''}">
@@ -4917,15 +4948,14 @@ export const btpDtuPage = {
             <div class="card bd-carte bb-carte">
               <div class="bb-barre">
                 ${searchInput('b-q', state, 'Rechercher un numéro, un mot du titre, un point de contrôle…')}
-                <select id="b-dom" class="dt-dom-sel"><option value="">Tous les domaines</option>${domaines.map(d => `<option ${state.domaine === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
+                <select id="b-dom" class="dt-dom-sel" aria-label="Domaine" style="--t:${domaineMeta(state.domaine === 'Sans domaine' ? '' : state.domaine).tint}">${domaines.map(d => `<option ${state.domaine === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>
                 <span class="grow"></span>
                 <span class="bb-cpt">${liste.length} fiche${liste.length > 1 ? 's' : ''}</span>
               </div>
               <div class="dt-corps">
                 <nav class="dt-nav" aria-label="Domaines">
                   <span>Domaines</span>
-                  <button type="button" class="dt-dom${!state.domaine ? ' on' : ''}" data-dom="" style="--t:#0BBBF6;--i:0s"><i>📚</i><em>Tous les domaines</em><b>${avantDomaine.length}</b></button>
-                  ${domaines.map((d, i) => { const meta = domaineMeta(d === 'Sans domaine' ? '' : d); const k = nbDom(d); return `<button type="button" class="dt-dom${state.domaine === d ? ' on' : ''}${k ? '' : ' vide'}" data-dom="${esc(d)}" style="--t:${meta.tint};--i:${0.03 + i * 0.02}s"><i>${meta.icon}</i><em>${esc(d)}</em><b>${k}</b></button>`; }).join('')}
+                  ${domaines.map((d, i) => { const meta = domaineMeta(d === 'Sans domaine' ? '' : d); const k = nbDom(d); return `<button type="button" class="dt-dom${state.domaine === d && !horsDomaine ? ' on' : ''}${k ? '' : ' vide'}" data-dom="${esc(d)}" style="--t:${meta.tint};--i:${0.03 + i * 0.02}s"><i>${meta.icon}</i><em>${esc(d)}</em><b>${k}</b></button>`; }).join('')}
                 </nav>
                 <div class="dt-fiches">${contenu}</div>
               </div>
@@ -4935,8 +4965,16 @@ export const btpDtuPage = {
       premierDessin = false;
 
       bindSearch(root, 'b-q', state, draw); restoreFocus(root, state);
-      root.querySelector('#b-dom').onchange = e => { state.domaine = e.target.value; draw(); };
-      root.querySelectorAll('[data-dom]').forEach(b => b.onclick = () => { state.domaine = b.dataset.dom; draw(); });
+      // ⚠ CHOISIR UN DOMAINE VIDE LA RECHERCHE ET REVIENT A « Toutes les fiches ».
+      // Sans ça, cliquer sur Plomberie pendant une recherche ne changerait rien
+      // à l'écran : les résultats passent outre le domaine, et on cliquerait
+      // dans le vide sans comprendre pourquoi.
+      const choisirDomaine = (d) => {
+        state.domaine = d; state.q = ''; state.onglet = 'toutes';
+        garderDomaineDtu(d); draw();
+      };
+      root.querySelector('#b-dom').onchange = e => choisirDomaine(e.target.value);
+      root.querySelectorAll('[data-dom]').forEach(b => b.onclick = () => choisirDomaine(b.dataset.dom));
       root.querySelectorAll('[data-onglet]').forEach(b => b.onclick = () => { state.onglet = b.dataset.onglet; draw(); });
       root.querySelector('#b-new').onclick = () => editer(null, draw);
       root.querySelector('#b-pdf').onclick = () => exporter(liste);
