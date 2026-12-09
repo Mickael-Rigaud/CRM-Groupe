@@ -32,6 +32,11 @@ import { ALERTE } from './btp-atlas.js';
 // de se ressembler au premier réglage. Aucun cycle : le rapport descend de la
 // check-list, jamais l'inverse.
 import { boutonFiche, ouvrirPlanche } from './btp-checklist.js';
+// ⚠ LE LOGO ET LE PIED DE PAGE DU CABINET NE SE REÉCRIVENT PAS ICI : la
+// fiche de mission les publie déjà (adresse, téléphone, site). Deux copies
+// auraient fini par ne plus donner la même adresse sur deux documents du
+// même cabinet. Aucun cycle : btp-fiche.js n'importe que `esc`.
+import { LOGO, CABINET_PIED } from './btp-fiche.js';
 import { SEAU_RELEVES, bilan, releveDeLAffaire } from '../data/btp-releve.js';
 import {
   PRIORITES, ORDRE_PRIORITES, OBJET_PROPOSE,
@@ -652,83 +657,137 @@ function apresRendu(root) {
 function documentHtml(ctx) {
   const t = ctx.t, rap = ctx.rap;
   const retenus = ctx.d.filter(d => d.retenu);
-  const groupes = parPriorite(ctx.d).filter(g => g.lignes.length);
+
+  // L'ordre de traitement. ⚠ `parPriorite` MET EN TÊTE CE QUI N'A PAS DE
+  // PRIORITÉ : c'est juste sur l'écran de rédaction, où ce groupe est ce qu'il
+  // reste à trancher. Sur le document remis au client, il se lit en dernier.
+  const gr = parPriorite(ctx.d).filter(g => g.lignes.length);
+  const ordre = [...gr.filter(g => g.cle), ...gr.filter(g => !g.cle)];
+
   const lignesTexte = (s) => String(s || '').split('\n').filter(l => l.trim())
     .map(l => `<p>${esc(l)}</p>`).join('');
 
-  const info = (label, valeur) => `
-    <tr><th>${esc(label)}</th><td>${valeur ? esc(valeur) : '<span class="rp-doc-vide">—</span>'}</td></tr>`;
+  const info = (label, valeur, large) => `
+    <div${large ? ' class="rp-doc-large"' : ''}><dt>${esc(label)}</dt>
+      <dd>${valeur ? esc(valeur) : '<span class="rp-doc-vide">—</span>'}</dd></div>`;
+  // Les coordonnées ne sortent QUE si elles existent : une ligne
+  // « Téléphone — » sur un document remis au client se lit comme un oubli,
+  // alors que le rapport n'en a pas besoin pour valoir.
+  const siInfo = (label, valeur, large) => valeur ? info(label, valeur, large) : '';
 
   const titreSec = (n, t2) => `<h2 class="rp-doc-sec"><span>${n}</span>${esc(t2)}</h2>`;
+
+  const pastille = (d) => {
+    const pr = d.priorite ? PRIORITES[d.priorite] : null;
+    return `<span class="rp-doc-code rp-doc-code-${pr ? pr.couleur : 'vide'}">${pr
+      ? esc(pr.mot) : 'À définir'}</span>`;
+  };
+  const prec = (d) => d.preconisation.trim() ? esc(d.preconisation)
+    : '<span class="rp-doc-vide">Préconisation à écrire.</span>';
+
+  // ⚠ UNE FICHE PAR DÉSORDRE, ET SA PHOTO AVEC LUI (mise en page validée le
+  // 09/12/2026). Le constat était dans un tableau, sa préconisation dans une
+  // liste triée autrement et sa photo dans une planche en fin de document :
+  // pour savoir quoi faire du désordre n° 3, il fallait trois allers-retours.
+  const ficheDesordre = (d) => `
+    <section class="rp-doc-f">
+      <div class="rp-doc-f-h">
+        <span class="rp-doc-f-n">${num(d.numero)}</span>
+        <span class="rp-doc-f-t">${esc(d.libelle)}
+          <em>${esc(d.piece)}${d.ficheNumero ? ` · fiche ${num(d.ficheNumero)}` : ''}</em></span>
+        ${pastille(d)}
+      </div>
+      <div class="rp-doc-f-c">
+        <dl class="rp-doc-f-txt">
+          <dt>Constat</dt><dd>${esc(d.constat || d.libelle)}</dd>
+          <dt>Préconisation</dt><dd>${prec(d)}</dd>
+        </dl>
+        ${d.photos.length ? `<div class="rp-doc-f-ph">${d.photos.map((c, i) => `
+          <figure data-photo="${esc(c)}"><div class="rp-vign"></div>
+            <figcaption>n° ${d.numerosPhotos[i]}</figcaption></figure>`).join('')}</div>` : ''}
+      </div>
+    </section>`;
+
+  // Ce qu'il faut retenir : RIEN QUI NE SE COMPTE. Les mots du jugement sont
+  // dans les conclusions, que l'intervenant écrit lui-même.
+  const cliches = retenus.reduce((n, d) => n + d.photos.length, 0);
+  const cases = [
+    ...ORDRE_PRIORITES.map(k => [retenus.filter(d => d.priorite === k).length,
+      `Priorité ${PRIORITES[k].mot.toLowerCase()}`, PRIORITES[k].couleur]),
+    [retenus.filter(d => !d.priorite).length, 'À définir', null],
+    [cliches, cliches > 1 ? 'Clichés' : 'Cliché', null],
+  ].filter(([n]) => n > 0);
 
   return `
   <article class="rp-doc">
     <header class="rp-doc-tete">
-      <div>
-        <p class="rp-doc-sur">Rapport de visite</p>
-        <h1>${esc(t.maitreOuvrage || 'Rapport de visite')}</h1>
-        <p class="rp-doc-lieu">${esc(t.bien || '')}</p>
-      </div>
-      <div class="rp-doc-date">
-        <span>Visite du</span><b>${esc(jour(ctx.rel.date_visite))}</b>
-      </div>
+      <img class="rp-doc-logo" src="${LOGO}" alt="BTP Expertise">
+      <div class="rp-doc-ident"><b>Rapport de visite</b>Visite du ${esc(jour(ctx.rel.date_visite))}</div>
     </header>
+    <div class="rp-doc-filet"></div>
+
+    <div class="rp-doc-titre">
+      <p class="rp-doc-sur">Rapport de visite d'expertise</p>
+      <h1>${esc(t.maitreOuvrage || 'Rapport de visite')}</h1>
+      <p class="rp-doc-lieu">${esc([t.bien, `visite du ${jour(ctx.rel.date_visite)}`, t.intervenant]
+        .filter(x => x && x !== '—').join(' · '))}</p>
+    </div>
+
+    ${retenus.length ? `
+      <div class="rp-doc-retenir">
+        <h3>Ce qu'il faut retenir</h3>
+        <p>${retenus.length > 1
+          ? `${retenus.length} désordres ont été retenus à l'issue de la visite.`
+          : 'Un désordre a été retenu à l\'issue de la visite.'}</p>
+        <div class="rp-doc-cases">
+          ${cases.map(([n, mot, couleur]) => `
+            <div class="rp-doc-case${couleur ? ` rp-doc-case-${couleur}` : ''}">
+              <b>${n}</b><span>${esc(mot)}</span></div>`).join('')}
+        </div>
+      </div>` : ''}
 
     ${titreSec(1, 'Informations générales')}
-    <table class="rp-doc-infos">
-      ${info('Bien / adresse', t.bien)}
+    <dl class="rp-doc-infos">
+      ${info('Bien / adresse', t.bien, true)}
       ${info('Maître d’ouvrage', t.maitreOuvrage)}
-      ${/* Les coordonnées ne sortent QUE si elles existent : une ligne
-            « Téléphone — » sur un document remis au client se lit comme un
-            oubli, alors que le rapport n'en a pas besoin pour valoir. */ ''}
-      ${t.telephone ? info('Téléphone', t.telephone) : ''}
-      ${t.email ? info('E-mail', t.email) : ''}
+      ${info('Intervenant', t.intervenant)}
+      ${siInfo('Téléphone', t.telephone)}
+      ${siInfo('Courriel', t.email)}
       ${t.adresseClient && t.adresseClient !== t.bien
         ? info('Adresse du client', t.adresseClient) : ''}
-      ${info('Intervenant', t.intervenant)}
       ${info('Date de la visite', jour(ctx.rel.date_visite))}
-      ${info('Conditions météo', t.meteo)}
-    </table>
+      ${siInfo('Conditions météo', t.meteo, true)}
+    </dl>
 
     ${titreSec(2, 'Objet et limites de la visite')}
     <div class="rp-doc-texte">${lignesTexte(rap.objet) || '<p class="rp-doc-vide">Objet non renseigné.</p>'}</div>
     ${String(rap.limites || '').trim()
-      ? `<div class="rp-doc-limites"><b>Limites</b>${lignesTexte(rap.limites)}</div>` : ''}
+      ? `<div class="rp-doc-limites"><b>Limites de la visite</b>${lignesTexte(rap.limites)}</div>` : ''}
 
     ${titreSec(3, 'Désordres constatés')}
-    ${retenus.length ? `
-      <table class="rp-doc-t">
-        <thead><tr><th>N°</th><th>Pièce</th><th>Désordre constaté</th>
-          <th>Fiche</th><th>Code</th><th>Photo</th></tr></thead>
-        <tbody>
-          ${retenus.map(d => `<tr>
-            <td class="rp-doc-n">${num(d.numero)}</td>
-            <td>${esc(d.piece)}</td>
-            <td>${esc(d.constat || d.libelle)}</td>
-            <td>${d.ficheNumero ? num(d.ficheNumero) : '—'}</td>
-            <td><span class="rp-doc-code rp-doc-code-${d.code || 'vide'}">${d.code
-              ? esc(ALERTE[d.code]?.mot || d.code) : '—'}</span></td>
-            <td>${d.numerosPhotos.length ? esc(d.numerosPhotos.join(', ')) : '—'}</td>
-          </tr>`).join('')}
-        </tbody>
-      </table>`
-      : '<p class="rp-doc-rien">Aucun désordre retenu à l’issue de la visite.</p>'}
+    ${retenus.length
+      ? retenus.map(ficheDesordre).join('')
+      : '<p class="rp-doc-rien">Aucun désordre retenu à l\'issue de la visite.</p>'}
 
     ${titreSec(4, 'Hypothèses sur les causes')}
     <div class="rp-doc-texte">${lignesTexte(rap.hypotheses)
       || '<p class="rp-doc-vide">Hypothèses non renseignées.</p>'}</div>
 
-    ${titreSec(5, 'Préconisations (par ordre de priorité)')}
-    ${groupes.length ? groupes.map(g => `
-      <div class="rp-doc-prio">
-        <div class="rp-doc-prio-h rp-doc-code-${g.couleur || 'vide'}">${esc(g.mot)}</div>
-        <ol>
-          ${g.lignes.map(d => `<li><b>${num(d.numero)} · ${esc(d.libelle)}</b>
-            ${d.preconisation.trim()
-              ? `<span>${esc(d.preconisation)}</span>`
-              : '<span class="rp-doc-vide">Préconisation à écrire.</span>'}</li>`).join('')}
-        </ol>
-      </div>`).join('') : '<p class="rp-doc-rien">Aucune préconisation.</p>'}
+    ${titreSec(5, 'Dans quel ordre traiter')}
+    ${ordre.length ? `
+      <table class="rp-doc-ordre">
+        <thead><tr><th>N°</th><th>Désordre</th>
+          <th class="rp-doc-pr">Priorité</th><th class="rp-doc-fi">Fiche</th></tr></thead>
+        <tbody>
+          ${ordre.flatMap(g => g.lignes.map(d => `<tr>
+            <td>${num(d.numero)}</td>
+            <td><b>${esc(d.libelle)}</b>${prec(d)}</td>
+            <td class="rp-doc-pr">${pastille(d)}</td>
+            <td class="rp-doc-fi">${d.ficheNumero ? num(d.ficheNumero) : '—'}</td>
+          </tr>`)).join('')}
+        </tbody>
+      </table>`
+      : '<p class="rp-doc-rien">Aucune préconisation.</p>'}
 
     ${titreSec(6, 'Conclusions')}
     <div class="rp-doc-texte">${lignesTexte(rap.conclusions)
@@ -740,17 +799,9 @@ function documentHtml(ctx) {
       <div><span>L'intervenant</span><b>${esc(t.intervenant || '—')}</b></div>
     </div>
 
-    ${retenus.some(d => d.photos.length) ? `
-      <div class="rp-doc-repo">
-        ${titreSec(7, 'Reportage photo')}
-        <div class="rp-doc-photos">
-          ${retenus.flatMap(d => d.photos.map((c, i) => `
-            <figure data-photo="${esc(c)}">
-              <div class="rp-vign"></div>
-              <figcaption><b>n° ${d.numerosPhotos[i]}</b> ${esc(d.libelle)} — ${esc(d.piece)}</figcaption>
-            </figure>`)).join('')}
-        </div>
-      </div>` : ''}
+    <div class="rp-doc-pied"><i></i>
+      <span>${esc(CABINET_PIED.ligne1)}</span>
+      <span>${esc(CABINET_PIED.ligne2)}</span></div>
   </article>`;
 }
 

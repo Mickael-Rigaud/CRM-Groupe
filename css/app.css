@@ -6805,103 +6805,199 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
   border-radius: 6px; box-shadow: var(--shadow);
   font-size: 13px; line-height: 1.55; max-width: 780px; margin: 0 auto;
 }
+/* ⚠ LES TROIS COULEURS SONT CELLES DU LOGO, relevees au pixel sur
+   assets/logos/btp-complet.png : le bleu nuit du cercle (#262c42), le cyan
+   (#00baf5) et l'orange (#ff8a00) des batiments. Elles sont ecrites en dur et
+   non prises dans le theme : le document est blanc, il s'imprime, et il ne
+   suit pas le mode sombre de l'ecran.
+   ⚠ LE CYAN DU TEXTE EST ASSOURDI (#0c93c2) : le cyan du logo sur fond
+   blanc ne tient pas la lecture d'un petit caractere, et encore moins une
+   photocopie. Les aplats, eux, gardent la couleur exacte. */
 .rp-doc-tete {
-  display: flex; align-items: flex-start; justify-content: space-between; gap: 18px;
-  padding-bottom: 14px; border-bottom: 2px solid var(--accent);
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 20px;
 }
+.rp-doc-logo { width: 150px; height: auto; display: block; }
+.rp-doc-ident {
+  flex: none; text-align: right; padding-top: 6px;
+  font-size: 10.5px; color: #5c5f7a; line-height: 1.7;
+}
+.rp-doc-ident b {
+  display: block; margin-bottom: 3px; color: #16172b;
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .13em;
+}
+.rp-doc-filet {
+  height: 4px; border-radius: 3px; margin-top: 14px;
+  background: linear-gradient(90deg, #00baf5 0 62%, #ff8a00 62% 100%);
+}
+.rp-doc-titre { margin-top: 22px; }
 .rp-doc-sur {
-  margin: 0 0 3px; font-size: 10px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .13em; color: var(--accent);
+  margin: 0 0 4px; font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .18em; color: #0c93c2;
 }
-.rp-doc h1 { font-size: 21px; margin: 0; }
+.rp-doc h1 { margin: 0; font-size: 25px; letter-spacing: -.015em; color: #262c42; }
 .rp-doc-lieu { margin: 4px 0 0; color: #5c5f7a; font-size: 12.5px; }
-.rp-doc-date { text-align: right; flex: none; }
-.rp-doc-date span {
-  display: block; font-size: 9.5px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .08em; color: #8c8fa8;
+
+/* ---- ce qu'il faut retenir ------------------------------------------
+   ⚠ RIEN QUI NE SE COMPTE N'ENTRE ICI : les cases sont des nombres, la
+   phrase dit combien. Le jugement est dans les conclusions, et c'est
+   l'intervenant qui l'ecrit. */
+.rp-doc-retenir {
+  margin-top: 20px; padding: 15px 17px; border-radius: 10px;
+  background: #f7f9fb; border: 1px solid #e2e7ec;
 }
-.rp-doc-date b { font-size: 14px; }
+.rp-doc-retenir h3 {
+  margin: 0 0 6px; font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .14em; color: #8c8fa8;
+}
+.rp-doc-retenir p { margin: 0 0 12px; }
+.rp-doc-cases { display: flex; flex-wrap: wrap; gap: 9px; }
+.rp-doc-case {
+  flex: 1 1 0; min-width: 104px; padding: 9px 11px; border-radius: 8px;
+  background: #fff; border: 1px solid #e2e7ec; border-top-width: 3px;
+}
+.rp-doc-case b { display: block; font-size: 21px; font-weight: 700; line-height: 1.1; color: #262c42; }
+.rp-doc-case span {
+  display: block; margin-top: 2px; font-size: 8.5px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .09em; color: #8c8fa8;
+}
+.rp-doc-case-rouge  { border-top-color: #e0a79f; } .rp-doc-case-rouge b  { color: #c8483c; }
+.rp-doc-case-orange { border-top-color: #e8c694; } .rp-doc-case-orange b { color: #a96c10; }
+.rp-doc-case-vert   { border-top-color: #9ccdb8; } .rp-doc-case-vert b   { color: #12805c; }
+
+/* ---- les sections ---------------------------------------------------- */
 .rp-doc-sec {
-  display: flex; align-items: center; gap: 9px; margin: 22px 0 9px;
-  font-size: 13.5px; font-weight: 700; text-transform: none; letter-spacing: -.01em; color: #16172b;
+  display: flex; align-items: center; gap: 10px; margin: 26px 0 11px;
+  font-size: 11px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .15em; color: #262c42;
 }
 .rp-doc-sec span {
   display: inline-flex; align-items: center; justify-content: center;
   width: 22px; height: 22px; border-radius: 6px; flex: none;
-  background: var(--accent); color: #fff; font-size: 11.5px;
+  background: #262c42; color: #fff; font-size: 11.5px; letter-spacing: 0;
 }
-.rp-doc-infos { width: 100%; border-collapse: collapse; }
-.rp-doc-infos th {
-  text-align: left; width: 180px; padding: 6px 10px 6px 0; vertical-align: top;
-  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
-  color: #8c8fa8; border-bottom: 1px solid #ececf3;
+/* Le filet qui prolonge le titre jusqu'au bord : il tient la section
+   ensemble sans ajouter un trait de plus sous chaque paragraphe. */
+.rp-doc-sec::after { content: ""; flex: 1; height: 1px; background: #e2e7ec; }
+
+/* ---- les informations, sur deux colonnes ----------------------------- */
+.rp-doc-infos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; margin: 0; }
+.rp-doc-infos > div {
+  display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid #ececf3;
 }
-.rp-doc-infos td { padding: 6px 0; border-bottom: 1px solid #ececf3; font-weight: 600; }
+.rp-doc-infos dt {
+  flex: none; width: 118px; margin: 0; padding-top: 2px;
+  font-size: 9.5px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .08em; color: #8c8fa8;
+}
+/* Une adresse de courriel ne se coupe pas toute seule : elle passait le
+   bord de la carte en largeur telephone. */
+.rp-doc-infos dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.rp-doc-large { grid-column: 1 / -1; }
+
 .rp-doc-texte p { margin: 0 0 7px; }
 .rp-doc-texte p:last-child { margin-bottom: 0; }
 .rp-doc-limites {
-  margin-top: 11px; padding: 11px 13px; border-radius: 8px;
-  background: #faf0df; border-left: 3px solid #a96c10;
+  margin-top: 11px; padding: 11px 14px; border-radius: 0 8px 8px 0;
+  background: #fff8ef; border: 1px solid #f3dec2; border-left: 3px solid #ff8a00;
 }
 .rp-doc-limites b {
-  display: block; margin-bottom: 4px; font-size: 10.5px; text-transform: uppercase;
-  letter-spacing: .07em; color: #a96c10;
+  display: block; margin-bottom: 4px; font-size: 10.5px; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .1em; color: #a96c10;
 }
 .rp-doc-limites p { margin: 0 0 4px; }
 .rp-doc-vide { color: #a8abc0; font-style: italic; }
 .rp-doc-rien { margin: 0; color: #5c5f7a; }
 
-.rp-doc-t { width: 100%; border-collapse: collapse; font-size: 12px; }
-.rp-doc-t th {
-  background: var(--accent); color: #fff; text-align: left; padding: 7px 8px;
-  font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em;
+/* ---- une fiche par desordre -----------------------------------------
+   ⚠ LA PHOTO EST DANS LA FICHE, plus dans une planche en fin de
+   document : le constat, ce qu'il y a a faire et le cliche se lisent d'un
+   seul tenant. Les numeros de cliche restent ceux du releve, pour qu'un
+   rapport deja remis continue de se citer de la meme facon. */
+.rp-doc-f { margin-bottom: 13px; border: 1px solid #e2e7ec; border-radius: 10px; overflow: hidden; }
+.rp-doc-f-h {
+  display: flex; align-items: center; gap: 11px; padding: 9px 13px;
+  background: #f7f9fb; border-bottom: 1px solid #e2e7ec;
 }
-.rp-doc-t td { padding: 7px 8px; border-bottom: 1px solid #ececf3; vertical-align: top; }
-/* Les largeurs suivent le modele : le constat prend la place, les cinq
-   autres colonnes tiennent le minimum. */
-.rp-doc-t th:nth-child(1), .rp-doc-t td:nth-child(1) { width: 34px; }
-.rp-doc-t th:nth-child(2), .rp-doc-t td:nth-child(2) { width: 130px; }
-.rp-doc-t th:nth-child(4), .rp-doc-t td:nth-child(4) { width: 48px; }
-.rp-doc-t th:nth-child(5), .rp-doc-t td:nth-child(5) { width: 62px; }
-.rp-doc-t th:nth-child(6), .rp-doc-t td:nth-child(6) { width: 54px; }
-.rp-doc-n { font-weight: 700; font-variant-numeric: tabular-nums; }
+.rp-doc-f-n {
+  width: 26px; height: 26px; border-radius: 7px; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #262c42; color: #fff; font-size: 12px; font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rp-doc-f-t { flex: 1; min-width: 0; font-size: 13.5px; font-weight: 700; color: #262c42; }
+.rp-doc-f-t em {
+  display: block; margin-top: 1px; font-style: normal; font-size: 9.5px;
+  font-weight: 700; text-transform: uppercase; letter-spacing: .09em; color: #8c8fa8;
+}
+.rp-doc-f-c { display: flex; gap: 14px; padding: 12px 13px; }
+.rp-doc-f-txt { flex: 1; min-width: 0; margin: 0; }
+.rp-doc-f-txt dt {
+  margin-top: 9px; font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .11em; color: #0c93c2;
+}
+.rp-doc-f-txt dt:first-child { margin-top: 0; }
+.rp-doc-f-txt dd { margin: 2px 0 0; }
+.rp-doc-f-ph { flex: none; width: 166px; display: grid; gap: 7px; align-content: start; }
+/* Deux cliches ou plus : ils se rangent cote a cote. L'un sous l'autre,
+   la fiche triplait de hauteur pour deux lignes de texte - et une fiche
+   trop haute se coupe entre deux feuilles a l'impression. */
+.rp-doc-f-ph:has(figure + figure) { width: 244px; grid-template-columns: 1fr 1fr; }
+.rp-doc-f-ph figure { margin: 0; break-inside: avoid; page-break-inside: avoid; }
+.rp-doc-f-ph figcaption {
+  margin-top: 3px; text-align: center; font-size: 9px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .09em; color: #8c8fa8;
+}
+/* ⚠ LA VIGNETTE DU DOCUMENT NE SUIT PAS LE THEME : `.rp-vign` est habillee
+   pour l'ecran de redaction, avec les variables du mode sombre. Sur une page
+   blanche imprimee, son cadre serait noir. */
+.rp-doc .rp-vign { background: #f2f5f7; border-color: #e2e7ec; border-radius: 7px; }
+
+/* ---- la pastille de priorite ----------------------------------------- */
 .rp-doc-code {
-  display: inline-block; padding: 1px 7px; border-radius: 999px;
-  font-size: 10px; font-weight: 700;
+  display: inline-block; padding: 2px 9px; border-radius: 999px;
+  font-size: 9.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em;
+  white-space: nowrap;
 }
 .rp-doc-code-rouge  { background: #fbe9e6; color: #c8483c; }
 .rp-doc-code-orange { background: #faf0df; color: #a96c10; }
 .rp-doc-code-vert   { background: #e3f3eb; color: #12805c; }
 .rp-doc-code-vide   { background: #eeeff4; color: #8c8fa8; }
 
-.rp-doc-prio { margin-bottom: 11px; }
-.rp-doc-prio-h {
-  display: inline-block; padding: 3px 11px; border-radius: 999px;
-  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+/* ---- dans quel ordre traiter ----------------------------------------- */
+.rp-doc-ordre { width: 100%; border-collapse: collapse; }
+.rp-doc-ordre th {
+  text-align: left; padding: 0 10px 6px 0; border-bottom: 1px solid #c4cdd6;
+  font-size: 9px; font-weight: 800; text-transform: uppercase;
+  letter-spacing: .11em; color: #8c8fa8;
 }
-.rp-doc-prio ol { margin: 7px 0 0; padding-left: 0; list-style: none; }
-/* ⚠ PAS DE PUCE NUMEROTEE : la ligne porte deja le numero du desordre, et
-   deux numerotations dans le meme document font chercher laquelle est citee. */
-.rp-doc-prio li { margin: 5px 0; }
-.rp-doc-prio li b { display: block; font-size: 12.5px; }
-.rp-doc-prio li span { display: block; color: #3a3c56; }
+.rp-doc-ordre td { padding: 9px 10px 9px 0; border-bottom: 1px solid #ececf3; vertical-align: top; }
+.rp-doc-ordre td:first-child { width: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rp-doc-ordre b { display: block; color: #262c42; }
+.rp-doc-ordre .rp-doc-pr { width: 96px; }
+.rp-doc-ordre .rp-doc-fi { width: 52px; }
 
+/* ---- la signature et le pied ----------------------------------------- */
 .rp-doc-signature {
   display: flex; gap: 34px; margin-top: 26px; padding-top: 14px;
   border-top: 1px solid #ececf3;
 }
 .rp-doc-signature > div { flex: 1; }
 .rp-doc-signature span {
-  display: block; font-size: 9.5px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .08em; color: #8c8fa8; margin-bottom: 3px;
+  display: block; margin-bottom: 3px; font-size: 9.5px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .08em; color: #8c8fa8;
 }
 /* La place de la signature manuscrite : un rapport se signe a la main. */
 .rp-doc-signature > div:last-child { min-height: 58px; }
 
-.rp-doc-photos { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
-.rp-doc-photos figure { margin: 0; break-inside: avoid; page-break-inside: avoid; }
-.rp-doc-photos figcaption { font-size: 10.5px; color: #5c5f7a; margin-top: 4px; line-height: 1.4; }
-.rp-doc-photos figcaption b { color: #16172b; }
+.rp-doc-pied {
+  display: flex; align-items: center; gap: 10px; margin-top: 24px; padding-top: 9px;
+  border-top: 1px solid #ececf3; font-size: 9px; color: #8c8fa8;
+}
+.rp-doc-pied i {
+  flex: none; width: 14px; height: 4px; border-radius: 2px; font-style: normal;
+  background: linear-gradient(90deg, #00baf5 0 50%, #ff8a00 50% 100%);
+}
+.rp-doc-pied span:first-of-type { flex: 1; }
 
 /* ---- a l'impression -------------------------------------------------
    ⚠ ON REUTILISE LA MECANIQUE DEJA EN PLACE (`body.impression` +
@@ -6916,15 +7012,23 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
   }
   /* Une section ne se coupe pas entre deux feuilles, et un titre ne reste
      jamais seul en bas de page. */
-  body.impression #print-root .rp-doc-sec { break-after: avoid; page-break-after: avoid; }
-  body.impression #print-root :is(.rp-doc-infos, .rp-doc-limites, .rp-doc-prio, .rp-doc-signature) {
+  /* ⚠ `break-after` NE SUFFIT PAS SUR LE TITRE DE SECTION : il est une
+     boite flex, et la coupe passait EN PLEIN MILIEU - la pastille du
+     numero sortait coupee en deux, moitie en bas d'une feuille, moitie en
+     haut de la suivante. Vu sur le PDF, jamais a l'ecran. */
+  body.impression #print-root .rp-doc-sec {
+    break-after: avoid; page-break-after: avoid;
     break-inside: avoid; page-break-inside: avoid;
   }
-  /* L'en-tete du tableau se repete en haut de chaque feuille : un tableau
-     de desordres qui passe la page deviendrait illisible sans ses titres. */
-  body.impression #print-root .rp-doc-t thead { display: table-header-group; }
-  body.impression #print-root .rp-doc-t tr { break-inside: avoid; page-break-inside: avoid; }
-  body.impression #print-root .rp-doc-repo { break-before: page; page-break-before: always; }
+  body.impression #print-root :is(.rp-doc-infos, .rp-doc-limites, .rp-doc-retenir,
+    .rp-doc-signature, .rp-doc-pied) { break-inside: avoid; page-break-inside: avoid; }
+  /* Une fiche de desordre ne se coupe pas : son cliche se retrouverait sur la
+     feuille suivante, loin du constat qu'il montre. */
+  body.impression #print-root .rp-doc-f { break-inside: avoid; page-break-inside: avoid; }
+  /* L'en-tete du tableau se repete en haut de chaque feuille : une liste de
+     preconisations qui passe la page deviendrait illisible sans ses titres. */
+  body.impression #print-root .rp-doc-ordre thead { display: table-header-group; }
+  body.impression #print-root .rp-doc-ordre tr { break-inside: avoid; page-break-inside: avoid; }
   body.impression #print-root .rp-vign { border-color: #d3d3e2; }
 }
 
@@ -6945,12 +7049,22 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
   .rp-prios button { flex: 1; padding: 9px 4px; }
   .rp-doc { padding: 18px 16px 22px; }
   .rp-doc-tete { flex-direction: column; gap: 8px; }
-  .rp-doc-date { text-align: left; }
-  .rp-doc-infos th { width: 130px; }
-  /* Le tableau des desordres defile plutot que de comprimer le constat
-     a deux mots par ligne. */
-  .rp-doc-t { display: block; overflow-x: auto; white-space: nowrap; }
+  .rp-doc-logo { width: 128px; }
+  .rp-doc-ident { text-align: left; padding-top: 0; }
+  .rp-doc h1 { font-size: 21px; }
+  .rp-doc-infos { grid-template-columns: 1fr; }
+  .rp-doc-infos dt { width: 104px; }
+  /* La fiche passe en colonne : le cliche sous le constat plutot qu'un
+     texte comprime a deux mots par ligne. */
+  /* Le libelle tient sur deux ou trois lignes : la pastille et le numero
+     se calent en haut plutot qu'au milieu du bloc. */
+  .rp-doc-f-h { align-items: flex-start; }
+  .rp-doc-f-c { flex-direction: column; }
+  .rp-doc-f-ph { width: 100%; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+  /* Le tableau de l'ordre de traitement defile plutot que de se comprimer. */
+  .rp-doc-ordre { display: block; overflow-x: auto; }
   .rp-doc-signature { flex-direction: column; gap: 16px; }
+  .rp-doc-pied { flex-wrap: wrap; gap: 4px 10px; }
 }
 
 /* =====================================================================
