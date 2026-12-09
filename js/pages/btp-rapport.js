@@ -129,7 +129,7 @@ function vueListe() {
     const nom = qui || dd?.title || 'ce dossier';
     return `<div class="card"><div class="card-head"><h2>Rapport de visite</h2></div>
       <div class="empty">Aucune visite relevée sur&nbsp;: <b>${esc(nom)}</b><br>
-        <span class="small muted">Un rapport part toujours d'une check-list de visite.
+        <span class="small muted">Un rapport part toujours d'une check-list d’expertise.
         Remplissez-en une sur ce dossier, et le rapport reprendra tout seul ce
         qu'elle a relevé.</span>
         <div class="form-actions" style="justify-content:center">
@@ -141,7 +141,7 @@ function vueListe() {
   if (!liste.length) {
     return `<div class="card"><div class="card-head"><h2>Rapports de visite</h2></div>
       <div class="empty">Aucune visite relevée pour l'instant.<br>
-        <span class="small muted">Un rapport part toujours d'une check-list de visite&nbsp;:
+        <span class="small muted">Un rapport part toujours d'une check-list d’expertise&nbsp;:
         remplissez-en une, elle apparaîtra ici.</span>
         <div class="form-actions" style="justify-content:center">
           <a class="btn primary" href="${versCheck}">Ouvrir la check-list</a>

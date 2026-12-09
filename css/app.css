@@ -7405,12 +7405,12 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
    emporte cinq regles sans qu'aucun controle de rendu ne le voie.
    ===================================================================== */
 
-/* ⚠ TOUTE LA LARGEUR DE LA FENÊTRE, comme les deux écrans de visite
-   (09/12/2026, Élodie : « je veux que ça prenne toute la largeur de
-   l'écran »). Cet écran-ci était resté borné à 1000 px et centré : à côté
-   de la check-list de visite élargie, les deux se lisaient comme deux
-   applications. Le sommaire de gauche remplit le vide. */
-.am-corps { width: 100%; margin: 0 auto; }
+/* ⚠ `.am-corps` ET `.am-tete` ONT DISPARU LE 09/12/2026 : l'écran reprend
+   `.cl-releve` et `.cl-bandeau` de la check-list d'expertise, à l'identique.
+   Élodie : « pour la check list AMO je veux exactement la même que celle de
+   l'expertise ». Deux habillages jumeaux pour deux check-lists du même
+   cabinet, c'est deux occasions de diverger — et c'est arrivé deux fois dans
+   la même journée. */
 .am-intro { max-width: 700px; margin: 0 0 16px; color: var(--muted); font-size: 13px; }
 .am-note { margin: 10px 0 0; color: var(--muted-2); font-size: 12px; }
 
@@ -7420,14 +7420,12 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
 }
 .am-jauge span { display: block; height: 100%; background: var(--accent); border-radius: 999px;
   transition: width .25s; }
-.am-jauge.est-grande { height: 7px; }
 
-.am-part, .am-part-grand {
+.am-part {
   font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent-ink); flex: none;
 }
 .am-part { font-size: 19px; }
-.am-part-grand { font-size: 26px; letter-spacing: -.02em; }
-.am-part em, .am-part-grand em { font-style: normal; font-size: .55em; margin-left: 1px; }
+.am-part em { font-style: normal; font-size: .55em; margin-left: 1px; }
 
 /* ---- la liste des missions ------------------------------------------ */
 .am-liste { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
@@ -7443,46 +7441,26 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
 .am-carte-h b { font-size: 14.5px; display: block; }
 .am-carte-h span:not(.am-part) { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; }
 .am-carte-c { display: flex; flex-wrap: wrap; gap: 5px 14px; font-size: 12.5px; font-weight: 600; }
-.am-carte-c em, .am-tete-c em {
+.am-carte-c em {
   display: block; font-style: normal; font-weight: 600; font-size: 10px;
   text-transform: uppercase; letter-spacing: .07em; color: var(--muted-2);
 }
-.am-carte-c .est-alerte, .am-tete-c .est-alerte { color: var(--red); }
-.am-carte-c .est-terne, .am-tete-c .est-terne { color: var(--muted-2); }
+.am-carte-c .est-alerte { color: var(--red); }
+.am-carte-c .est-terne { color: var(--muted-2); }
 /* ⚠ LE COMPTE DE FRONTIERE SE VOIT MEME INCOMPLET : c'est le seul chiffre
    de la carte qui dit un risque, pas un avancement. */
 .am-carte-c .est-frontiere { color: var(--amber); }
 
-/* ---- le bandeau de la mission --------------------------------------- */
-/* ⚠ `width: 100%` EST INDISPENSABLE, et la borne retirée ne suffisait pas :
-   le parent est une colonne flex, donc avec `margin: 0 auto` et sans largeur
-   l'élément ne s'étire plus — il prend sa largeur MINIMALE de contenu. Mesuré
-   juste après le retrait de la borne : 753 px dans une colonne de 1085, le
-   bandeau plus étroit que le sommaire placé sous lui. Même piège que
-   `.cl-releve` et `.rp-tete`. */
-.am-tete {
-  width: 100%; margin: 0 auto 16px; padding: 15px 18px 14px;
-  border: 1px solid var(--line); border-radius: var(--radius);
-  background: linear-gradient(180deg, var(--accent-soft), var(--card) 78%);
-}
-.am-tete-h { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.am-tete h2 { font-size: 19px; margin-top: 4px; }
-.am-tete-lieu { margin: 3px 0 0; color: var(--muted); font-size: 13px; }
-.am-tete-c { display: flex; flex-wrap: wrap; gap: 5px 16px; font-size: 12.5px; color: var(--muted); }
-.am-tete-c b { color: var(--text); font-size: 14px; }
-.am-retour {
-  border: 0; background: none; padding: 0; cursor: pointer; font: inherit;
-  color: var(--accent-ink); font-weight: 600; font-size: 12.5px;
-}
-.am-retour::before { content: '\2190'; margin-right: 5px; }
-.am-retour:hover { text-decoration: underline; }
+/* ---- le bandeau de la mission : c'est `.cl-bandeau` ------------------
+   Les règles `.am-tete*`, `.am-retour` et `.am-part-grand` sont parties avec
+   lui ; `.am-jauge` reste, la liste des missions s'en sert encore. */
 
 /* ⚠ LA GARDE EST UN AVERTISSEMENT, PAS UNE DECORATION : franchir la
    frontiere fait basculer la mission dans la responsabilite decennale du
    constructeur. Elle ne s'affiche que s'il reste des points a traiter -
    une alerte permanente cesse d'etre lue. */
 .am-garde {
-  margin: 12px 0 0; padding: 10px 13px; border-radius: 9px;
+  margin: 0 0 16px; padding: 10px 13px; border-radius: 9px;
   background: var(--amber-soft); color: var(--amber);
   font-size: 12.5px; line-height: 1.5; border-left: 3px solid var(--amber);
 }
@@ -7614,7 +7592,7 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
    pour l'impression, ou l'echelle ramene la page sous la borne. */
 @media screen and (max-width: 760px) {
   .am-liste { grid-template-columns: 1fr; }
-  .am-tete, .am-sec, .am-jalons { padding-left: 13px; padding-right: 13px; }
+  .am-sec, .am-jalons { padding-left: 13px; padding-right: 13px; }
   .am-p-d { grid-template-columns: 1fr; }
   .am-b-annule { margin-left: 0; width: 100%; }
 }

@@ -175,7 +175,7 @@ const adresseAffaire = (dealId) => {
 
 // ---------------------------------------------------------------- L'écran
 export const btpChecklistPage = {
-  title: () => 'BTP Expertise — Check-list de visite',
+  title: () => 'BTP Expertise — Check-list expertise',
   render(root) {
     if (guard(root)) return {};
     const coquille = poserEspace(root);
@@ -191,7 +191,7 @@ export const btpChecklistPage = {
       // droit de voir. Un écran vide ne dirait pas pourquoi.
       if (etat.ouvert && !r) etat.ouvert = null;
       ecrireAdresse(etat);
-      root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Check-list de visite',
+      root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Check-list expertise',
         r ? vueReleve(r, etat) : vueListe());
       lier(root, etat, dessine);
     };
@@ -345,7 +345,7 @@ function bandeauReleve(r, b, etat) {
       <div class="cl-bandeau-corps">
         <div class="cl-bandeau-t">
           <button type="button" class="cl-retour" data-liste="1">← Toutes les visites</button>
-          <p class="cl-sur">Check-list de visite</p>
+          <p class="cl-sur">Check-list expertise</p>
           <h2>${esc(nomAffaire(r.deal_id))}</h2>
           <p class="cl-bandeau-lieu">${esc(sous)}</p>
         </div>

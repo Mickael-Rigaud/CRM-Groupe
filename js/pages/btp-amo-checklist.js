@@ -80,8 +80,10 @@ const lireAdresse = () => {
   // `somOuvert` ne va PAS dans l'adresse : c'est un geste du téléphone, pas un
   // endroit de la mission. Un lien envoyé à quelqu'un ne doit pas lui ouvrir
   // un repli.
+  // `partVue` : la part DEJA PEINTE par l'anneau. Il repart d'elle et monte,
+  // au lieu de resauter de zero a chaque point coche.
   return { ouvert: p.get('mission') || null, phase: n(p.get('phase')) ?? 1,
-    somOuvert: false };
+    somOuvert: false, partVue: 0 };
 };
 
 // `replaceState`, jamais `pushState` : cocher vingt points empilerait vingt
@@ -145,30 +147,62 @@ function vueListe() {
 
 // ---------------------------------------------------------- une mission
 
+// ⚠ LE MÊME BANDEAU QUE LA CHECK-LIST D'EXPERTISE, pas un cousin (Élodie,
+// 09/12/2026 : « pour la check list AMO je veux exactement la même que celle
+// de l'expertise »). Il reprend ses classes `.cl-bandeau` / `.cl-anneau` /
+// `.cl-cpt` : le dégrardé profond, les deux halos à la dérive, l'anneau qui se
+// remplit sous l'œil et les pastilles de comptage. Une seule feuille de style
+// pour les deux écrans — c'est la seule manière qu'ils ne divergent plus.
+const CIRCONFERENCE = 2 * Math.PI * 45;
+const offsetAnneau = (part) => CIRCONFERENCE * (1 - Math.min(1, Math.max(0, part)));
+
 function bandeau(deal, b, f) {
   const nom = nomDe(deal);
   const lieu = lieuDe(deal, nom);
+  const part = b.attendus ? b.traites / b.attendus : 1;
+  const cpt = (cle, n, mot) => `<span class="cl-cpt" data-cpt="${cle}" data-n="${n}"><i>${n}</i> ${mot}</span>`;
+  const horsFrontiere = Math.max(0, f.total - f.traites);
   return `
-    <div class="am-tete">
-      <div class="am-tete-h">
-        <button type="button" class="am-retour" data-liste>Toutes les missions</button>
-        <span class="am-part-grand">${b.pourcent}<em>%</em></span>
+    <div class="cl-bandeau" data-mission="${esc(deal.id)}">
+      <span class="cl-halo cl-halo-1"></span><span class="cl-halo cl-halo-2"></span>
+      <div class="cl-bandeau-corps">
+        <div class="cl-bandeau-t">
+          <button type="button" class="cl-retour" data-liste="1">← Toutes les missions</button>
+          <p class="cl-sur">Check-list AMO</p>
+          <h2>${esc(nom)}</h2>
+          ${lieu ? `<p class="cl-bandeau-lieu">${esc(lieu)}</p>` : ''}
+        </div>
+        <div class="cl-anneau">
+          <svg width="104" height="104" viewBox="0 0 104 104" aria-hidden="true">
+            <circle class="piste" cx="52" cy="52" r="45"></circle>
+            <circle class="trait" cx="52" cy="52" r="45" data-anneau="${offsetAnneau(part)}" data-part="${part}"
+              style="stroke-dasharray:${CIRCONFERENCE};stroke-dashoffset:${offsetAnneau(etat.partVue ?? 0)}"></circle>
+          </svg>
+          <b>${Math.round(part * 100)} %<span>traité</span></b>
+        </div>
       </div>
-      <h2>${esc(nom)}</h2>
-      ${lieu ? `<p class="am-tete-lieu">${esc(lieu)}</p>` : ''}
-      <div class="am-jauge est-grande"><span style="width:${b.pourcent}%"></span></div>
-      <div class="am-tete-c">
-        <span><b>${b.traites}</b> sur ${b.attendus} traités</span>
-        ${b.alertes ? `<span class="est-alerte"><b>${b.alertes}</b> point${b.alertes > 1 ? 's' : ''} de vigilance</span>` : ''}
-        ${b.horsJeu ? `<span class="est-terne"><b>${b.horsJeu}</b> sans objet</span>` : ''}
+      <div class="cl-cpts">
+        ${cpt('traites', b.traites, 'traités')}
+        ${cpt('alertes', b.alertes, b.alertes > 1 ? 'points de vigilance' : 'point de vigilance')}
+        ${cpt('horsjeu', b.horsJeu, 'sans objet')}
+        ${cpt('frontiere', horsFrontiere, 'frontière à traiter')}
+        ${cpt('reste', b.reste, 'à traiter')}
       </div>
-      ${f.traites < f.total ? `
-        <p class="am-garde">
-          <b>${f.total - f.traites} point${f.total - f.traites > 1 ? 's' : ''} de frontière non traité${f.total - f.traites > 1 ? 's' : ''}.</b>
-          ${esc(FRONTIERE_AMO.regles[0])}
-        </p>` : ''}
     </div>`;
 }
+
+// ⚠ LA GARDE SORT DU BANDEAU, elle ne le suit pas dedans : sur fond profond
+// l'ambre de l'alerte ne se lisait plus, et c'est l'avertissement le plus
+// important de l'écran. Elle se pose juste dessous, sur fond clair.
+const gardeFrontiere = (f) => {
+  const reste = f.total - f.traites;
+  if (reste <= 0) return '';
+  return `
+    <p class="am-garde">
+      <b>${reste} point${reste > 1 ? 's' : ''} de frontière non traité${reste > 1 ? 's' : ''}.</b>
+      ${esc(FRONTIERE_AMO.regles[0])}
+    </p>`;
+};
 
 // ⚠ LE SOMMAIRE DES PHASES — MÊME FORME QUE LA CHECK-LIST DE VISITE
 // (maquette D, validée le 09/12/2026 sur `btp-checklist.js`, reportée ici le
@@ -282,8 +316,9 @@ function vueMission(deal) {
   const courante = phases.find(p => p.num === etat.phase) || phases[0];
 
   return `
-    ${bandeau(deal, b, f)}
-    <div class="am-corps">
+    <div class="cl-releve">
+      ${bandeau(deal, b, f)}
+      ${gardeFrontiere(f)}
       <div class="cl-plan">
       ${sommairePhases(phases, courante)}
       <div class="cl-colonne">
@@ -300,9 +335,60 @@ function vueMission(deal) {
       </section>
 
       ${blocJalons(deal)}
+      ${barreBasse(deal, b, courante, phases)}
       </div>
       </div>
     </div>`;
+}
+
+// ⚠ LA BARRE BASSE EST CELLE DE L'AUTRE CHECK-LIST : elle colle au bas de la
+// fenêtre, dit où l'on en est, mène à la phase suivante et au rapport. C'est
+// le geste qui manquait ici — on finissait une phase et il fallait remonter
+// au sommaire pour passer à la suivante.
+function barreBasse(deal, b, courante, phases) {
+  const suivante = phases.find(p => p.num > courante.num && !p.complete)
+    || phases.find(p => p.num === courante.num + 1);
+  const tout = b.reste === 0;
+  return `
+    <div class="cl-barre">
+      <span class="cl-barre-etat">
+        Phase ${courante.num} · <b>${courante.traites}/${courante.attendus}</b> traités ·
+        <b>${b.reste}</b> point${b.reste > 1 ? 's' : ''} restant${b.reste > 1 ? 's' : ''} sur la mission
+      </span>
+      ${suivante ? `<button type="button" class="btn ghost" data-suivante="${suivante.num}">Phase suivante →</button>` : ''}
+      <a class="btn${tout ? ' green' : ''}" href="#/btp/amo-rapport?mission=${esc(deal.id)}">Rédiger le rapport</a>
+    </div>`;
+}
+
+// ⚠ CE QUI NE PEUT SE FAIRE QU'APRÈS LE RENDU, repris tel quel de la
+// check-list d'expertise : une transition CSS ne s'anime pas sur un élément
+// qui vient de naître. L'anneau part de sa valeur précédente et monte ; les
+// compteurs qui ont bougé battent une fois.
+let compteAvant = null;
+function apresRendu(root) {
+  const anneau = root.querySelector('[data-anneau]');
+  if (anneau) {
+    const cible = anneau.dataset.anneau;
+    requestAnimationFrame(() => { anneau.style.strokeDashoffset = cible; });
+  }
+  const bandeauEl = root.querySelector('[data-mission]');
+  if (bandeauEl) {
+    const neuf = {};
+    root.querySelectorAll('[data-cpt]').forEach(el => { neuf[el.dataset.cpt] = el.dataset.n; });
+    // Le battement ne vaut que pour LA MÊME mission : en ouvrant une autre,
+    // tous les chiffres changent et tout se mettrait à battre.
+    if (compteAvant && compteAvant.id === bandeauEl.dataset.mission) {
+      for (const cle of Object.keys(neuf)) {
+        if (compteAvant.n[cle] === undefined || compteAvant.n[cle] === neuf[cle]) continue;
+        const el = root.querySelector(`[data-cpt="${cle}"]`);
+        el.classList.add('pulse');
+        setTimeout(() => el.classList.remove('pulse'), 260);
+      }
+    }
+    compteAvant = { id: bandeauEl.dataset.mission, n: neuf };
+  }
+  // La part qui vient d'être peinte devient le point de départ de la suivante.
+  if (anneau) etat.partVue = Number(anneau.dataset.part) || 0;
 }
 
 // ------------------------------------------------------------------ l'écran
@@ -349,6 +435,10 @@ export const btpAmoChecklistPage = {
       q('[data-repli]').forEach(b => b.onclick = () => {
         etat.somOuvert = !etat.somOuvert; dessine();
       });
+      q('[data-suivante]').forEach(b => b.onclick = () => {
+        etat.phase = Number(b.dataset.suivante); etat.somOuvert = false; dessine();
+      });
+      apresRendu(root);
 
       q('.am-p').forEach(bloc => {
         const id = Number(bloc.dataset.point);
