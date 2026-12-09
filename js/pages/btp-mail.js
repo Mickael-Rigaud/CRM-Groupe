@@ -55,16 +55,101 @@ const CONNUES = {
   'telephone': CABINET.telephone, 'tel': CABINET.telephone,
   'email': CABINET.email, 'e-mail': CABINET.email, 'mail': CABINET.email,
 };
-export const CROCHETS = /\[([^\]\n]{1,80})\]/g;
-export const cleDe = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 
-// Les crochets d'un texte, dans l'ordre, une seule fois chacun même s'il se répète.
+// ⚠ QUATRE LIENS DU CABINET ETAIENT DEMANDES COMME DES SAISIES. Releve sur les
+// 32 modeles : l'avis Google (B14, E14), la prise de rendez-vous (C3, C4), la
+// gestion du rendez-vous (C2) et la signature du devis (B1, E1) ne changent
+// jamais, et il fallait les retaper a chaque envoi. Ils se reglent une fois,
+// dans `settings`, et se posent ensuite comme le telephone ou le site.
+// Un lien laisse vide retombe sur l'ancien comportement : un champ a remplir.
+export const LIENS_CABINET = [
+  { cle: 'lien de prise de rendez-vous', label: 'Prendre rendez-vous',
+    aide: 'La page ou le prospect choisit son creneau', aussi: ['lien de gestion du rendez-vous'] },
+  { cle: 'lien avis google', label: 'Laisser un avis Google',
+    aide: 'Le lien court de la fiche Google du cabinet' },
+  { cle: 'signer le devis / lien de validation / modalite de reglement', label: 'Signer le devis',
+    aide: 'Le lien de signature, ou la phrase qui explique comment regler' },
+];
+export const CLE_LIENS = 'btp_liens_mail';
+
+let LIENS = {};
+// Pose les liens du cabinet pour tous les remplissages suivants. Appelee par
+// l'ecran au chargement ; sans elle, rien ne change, les crochets restent des
+// champs a remplir.
+export function poserLiens(valeurs = {}) {
+  LIENS = {};
+  for (const l of LIENS_CABINET) {
+    const v = String(valeurs[l.cle] ?? '').trim();
+    if (!v) continue;
+    for (const k of [l.cle, ...(l.aussi || [])]) LIENS[k] = v;
+  }
+}
+
+export const CROCHETS = /\[([^\]\n]{1,80})\]/g;
+// ⚠ L'APOSTROPHE COMPTE. E4 porte [OBJET DE L’EXPERTISE] avec l'apostrophe
+// typographique (U+2019) ; donneesDossier pose « objet de l'expertise » avec
+// l'apostrophe droite. Sans cette normalisation, le CRM connaissait la valeur
+// et ne la posait jamais. Les espaces multiples sont resserres pour la meme
+// raison : « nom /  reference » et « nom / reference » sont le meme crochet.
+export const cleDe = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .replace(/[\u2018\u2019\u02bc]/g, "'").replace(/\s+/g, ' ').toLowerCase().trim();
+
+// ⚠ LES LISTES NUMEROTEES NE SONT PAS DES CHAMPS SEPARES. « point 1 », « point
+// 2 », « point 3 » sont UNE liste dont le nombre d'elements varie : le modele
+// en fige trois, alors qu'il y a parfois un seul point a dire et parfois cinq.
+// On reconnait la famille par son radical, et seulement s'il y a au moins deux
+// numeros : « etape 1 » seul resterait un champ ordinaire.
+const NUMEROTE = /^(.*\S)\s+(\d{1,2})$/;
+export function famillesDe(cles) {
+  const n = new Map();
+  for (const c of cles) {
+    const m = NUMEROTE.exec(c);
+    if (!m) continue;
+    const r = cleDe(m[1]);
+    if (!n.has(r)) n.set(r, []);
+    n.get(r).push(Number(m[2]));
+  }
+  const out = new Map();
+  for (const [radical, numeros] of n) {
+    if (numeros.length < 2) continue;
+    out.set(radical, Math.max(...numeros));
+  }
+  return out;
+}
+
+// Les crochets d'un texte, dans l'ordre, une seule fois chacun même s'il se
+// répète. Une famille numérotée rend UN champ `liste`, pas un champ par numéro.
+// `long: true` marque ce qui demande une phrase plutôt qu'un mot : ces
+// libellés-là tenaient dans une case d'une seule ligne.
+// ⚠ UN CHOIX N'EST PAS UNE PHRASE, et « 30 caracteres » les confondait :
+// [RENDEZ-VOUS / VISITE / REUNION] en fait 30 et recevait une zone de trois
+// lignes pour trois mots a choisir. Releve sur les 32 modeles : 14 crochets
+// portent ce motif « A / B », contre 2 qui demandent vraiment une phrase.
+// On compte donc les mots du plus long segment separe par « / », articles et
+// liaisons ecartes -- « objet de la decision » en porte deux, « description
+// factuelle de la difficulte » trois.
+const LIAISON = new Set(['de', 'du', 'des', 'la', 'le', 'les', 'un', 'une', 'et', 'ou',
+  'a', 'au', 'aux', 'en', 'dans', 'sur', 'par', 'pour', 'votre', 'vos', 'son', 'sa', 'ses']);
+export function demandeUnePhrase(libelle) {
+  const mots = (t) => cleDe(t).split(/[^a-z0-9'-]+/)
+    .filter(m => m.length > 1 && !LIAISON.has(m)).length;
+  return Math.max(...String(libelle).split('/').map(mots)) >= 3;
+}
 export function champsDe(texte, donnees = {}) {
+  const brutes = [];
+  for (const [, dedans] of String(texte).matchAll(CROCHETS)) brutes.push(dedans);
+  const familles = famillesDe(brutes.map(cleDe));
   const vus = new Map();
-  for (const [, dedans] of String(texte).matchAll(CROCHETS)) {
+  for (const dedans of brutes) {
     const cle = cleDe(dedans);
-    if (CONNUES[cle] !== undefined || donnees[cle] !== undefined || vus.has(cle)) continue;
-    vus.set(cle, { cle, label: dedans });
+    const m = NUMEROTE.exec(cle);
+    const radical = m && familles.has(cleDe(m[1])) ? cleDe(m[1]) : null;
+    const k = radical || cle;
+    if (CONNUES[k] !== undefined || LIENS[k] !== undefined || donnees[k] !== undefined || vus.has(k)) continue;
+    const label = radical ? dedans.replace(NUMEROTE, '$1') : dedans;
+    vus.set(k, radical
+      ? { cle: k, label, liste: true, max: familles.get(radical) }
+      : { cle: k, label, long: demandeUnePhrase(dedans) });
   }
   return [...vus.values()];
 }
@@ -74,15 +159,41 @@ export function champsDe(texte, donnees = {}) {
 // le point d'exclamation et le point d'interrogation gardent le leur : en français
 // c'est la règle typographique.
 export function remplir(texte, valeurs = {}) {
-  return String(texte)
-    .replace(CROCHETS, (brut, dedans) => {
-      const cle = cleDe(dedans);
-      const v = valeurs[cle] ?? CONNUES[cle];
-      return v === undefined ? brut : String(v);
+  const familles = famillesDe([...String(texte).matchAll(CROCHETS)].map(m => cleDe(m[1])));
+  // Une valeur de famille est une liste : ses lignes alimentent [point 1],
+  // [point 2]… dans l'ordre. Au-dela, les crochets restants s'effacent.
+  const element = (radical, numero) => {
+    const v = valeurs[radical];
+    const lignes = Array.isArray(v) ? v : String(v ?? '').split('\n');
+    const t = (lignes[numero - 1] ?? '').trim();
+    return t;
+  };
+  const rempli = String(texte).replace(CROCHETS, (brut, dedans) => {
+    const cle = cleDe(dedans);
+    const m = NUMEROTE.exec(cle);
+    const radical = m && familles.has(cleDe(m[1])) ? cleDe(m[1]) : null;
+    if (radical && valeurs[radical] !== undefined) return element(radical, Number(m[2]));
+    const v = valeurs[cle] ?? LIENS[cle] ?? CONNUES[cle];
+    return v === undefined ? brut : String(v);
+  });
+  // ⚠ UN CROCHET VIDE LAISSAIT SA LIGNE. « • [point 3] » devenait « • », qui ne
+  // correspond pas au motif des puces : la ligne sortait en paragraphe, un
+  // gros point tout seul au milieu du mail. Une ligne qui ne porte plus qu'une
+  // puce, un tiret ou rien s'efface entierement.
+  return rempli
+    .split('\n')
+    .filter((l, i, t) => {
+      const nu = l.replace(/[\u2022\-\u2013\s]/g, '');
+      if (nu !== '') return true;
+      // On garde la ligne vide quand elle separe deux paragraphes, pas quand
+      // elle vient d'une puce qu'on a vidée.
+      return /^\s*$/.test(l) && !/^[\u2022\-\u2013]/.test(l.trim()) && t[i - 1] !== undefined;
     })
+    .join('\n')
     .replace(/[ \t]{2,}/g, ' ')
     .replace(/ +([,.])/g, '$1')
-    .replace(/\n[ \t]+/g, '\n');
+    .replace(/\n[ \t]+/g, '\n')
+    .replace(/\n{3,}/g, '\n\n');
 }
 
 // ------------------------------------------------- Ce que le CRM sait du dossier

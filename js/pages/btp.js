@@ -27,6 +27,7 @@ import { orgForm, openOrg } from './organisations.js';
 import { coquilleEspace, poserEspace, kpiEspace, archiverFiche, restaurerFiche, supprimerDefinitivement, estActive } from './espace.js';
 import {
   CROCHETS, champsDe, remplir, donneesDossier, emailDu,
+  LIENS_CABINET, CLE_LIENS, poserLiens,
   mailHtml, URL_LOGO, URL_LOGO_PUBLIC, ouvrirCompose, telechargerEml, copierMiseEnPage,
 } from './btp-mail.js';
 import { champsHonoraires, resultatsHonoraires } from './btp-amo.js';
@@ -5014,7 +5015,7 @@ export const btpDtuPage = {
 const SEQUENCES = [
   { theme: 'Avant le rendez-vous téléphonique', court: 'Avant le RDV', icon: '☎', tint: '#0E9F6E',
     sous: 'De la prise de rendez-vous au premier échange' },
-  { theme: 'Séquence expertise', court: 'Expertise', icon: '🔍', tint: '#0D6E9E',
+  { theme: 'Séquence expertise', court: 'Expertise', icon: '🔍', tint: '#039BE5',
     sous: 'Du devis à la remise du rapport' },
   { theme: 'Séquence AMO', court: 'AMO', icon: '🏗', tint: '#F7931E',
     sous: "De la proposition d'accompagnement au suivi post-mission" },
@@ -5201,6 +5202,45 @@ export const btpMailsPage = {
 
     const auto = (m) => (m.mode || '').toLowerCase() === 'automatique';
 
+    // ---- Les liens du cabinet
+    // Quatre crochets des modeles ne changent jamais : l'avis Google, la prise
+    // et la gestion du rendez-vous, la signature du devis. Ils vivent dans
+    // `settings` sous une seule cle, et le moteur les pose ensuite comme le
+    // telephone. Tant qu'un lien est vide, son crochet reste un champ a
+    // remplir : rien ne se degrade si le reglage n'est pas fait.
+    const LIENS_FORM = LIENS_CABINET.map((l, i) => ({
+      // Pas de `half` : champBtp pose alors la classe `plein` lui-meme.
+      key: `lien${i}`, label: l.label, hint: l.aide, placeholder: 'https://…',
+    }));
+    const lireLiens = () => {
+      try {
+        const v = db.setting(CLE_LIENS);
+        return (typeof v === 'string' ? JSON.parse(v) : v) || {};
+      } catch { return {}; }
+    };
+    const reglerLiens = (apres) => {
+      const actuels = lireLiens();
+      const valeurs = {};
+      LIENS_CABINET.forEach((l, i) => { valeurs[`lien${i}`] = actuels[l.cle] || ''; });
+      const m = openModal('Liens du cabinet', `<form class="form" id="ml-liens">
+        <p class="muted small" style="margin:0 0 14px">Ces adresses reviennent dans les mails sans jamais changer. Renseignees ici, le CRM les pose tout seul&nbsp;; laissees vides, elles restent des champs a remplir a chaque envoi.</p>
+        ${grilleBtp(LIENS_FORM, valeurs)}
+        <div class="form-actions"><button type="button" class="btn ghost" data-close>Annuler</button><button class="btn" type="submit">Enregistrer</button></div></form>`);
+      m.querySelector('#ml-liens').onsubmit = async (e) => {
+        e.preventDefault();
+        const v = lireGrille(e.target, LIENS_FORM);
+        const out = {};
+        LIENS_CABINET.forEach((l, i) => { out[l.cle] = String(v[`lien${i}`] || '').trim(); });
+        try {
+          const payload = JSON.stringify(out);
+          if (db.t('settings').some(x => x.key === CLE_LIENS)) await db.update('settings', CLE_LIENS, { value: payload });
+          else await db.insert('settings', { key: CLE_LIENS, value: payload });
+          poserLiens(out);
+          closeModal(true); toast('Liens enregistres'); apres();
+        } catch (err) { toast(err.message, 'err'); }
+      };
+    };
+
     // ⚠ LA LISTE NE REPETE PAS LE MODE DE LA BASE, elle repond a la question
     // qu'on se pose en la parcourant : est-ce que ca part tout seul, ou est-ce
     // a moi de l'envoyer. « Conditionnel » et « Récurrent » ne repondaient pas
@@ -5235,12 +5275,62 @@ export const btpMailsPage = {
       return s ? `${s}\n\n${remplir(m.body || '', v)}` : remplir(m.body || '', v);
     };
 
+    // ⚠ LA FICHE NE CHARGE AUCUN AUTRE BLOC DE STYLE. Mesure au banc :
+    // `document.querySelectorAll('style').length` y vaut zero, et la fiche
+    // n'est pas dans le `.ml` de la vue liste -- mes regles ecrites en
+    // `.ml .mail-…` ne mordaient nulle part, les zones de texte restaient a
+    // 220 px dans une colonne de grille. On ne pose pas `ml` sur la fiche :
+    // tout STYLE_MAILS_BTP tomberait dessus. Les selecteurs ci-dessous n'en
+    // ont pas besoin, le seul concurrent d'app.css etant
+    // `.mf-grille .mail-champ.plein`, qui ne s'applique pas ici.
+    const STYLE_PERSO_BTP = `<style>
+/* Un libelle sur deux lignes ([RENDEZ-VOUS / VISITE / REUNION]) faisait
+   descendre SA case et la rangee partait en escalier. Les cases se posent
+   au bas de leur rangee, les libelles restent en haut. */
+.mail-envoi-champs .mail-champ { justify-content: flex-end; }
+.mail-envoi-champs .mail-champ > span { margin-bottom: auto; }
+.mail-envoi-champs .ml-plein { grid-column: 1 / -1; }
+.mail-envoi-champs .ml-plein > span { margin-bottom: 0; }
+.mail-envoi-champs .ml-plein textarea { min-height: 0; line-height: 1.55; }
+.mail-champ .ml-aide { font-size: 11.5px; font-style: normal; line-height: 1.4; color: var(--muted); }
+/* Une liste se lit comme une liste : le chiffre devant chaque ligne saisie. */
+.mail-envoi-champs .ml-liste textarea { font-variant-numeric: tabular-nums; }
+</style>`;
+
+    // ⚠ TROIS SORTES DE CHAMPS, PAS UNE. Tout etait une case d'une seule
+    // ligne : « description factuelle de la difficulte » comme « motif ». Et
+    // « point 1 / point 2 / point 3 » faisaient trois cases dont le nombre
+    // etait fige par le modele.
+    //   - `liste` : UNE zone de texte, une ligne par element. Le geste est
+    //     « taper, Entree » ; pas de bouton a cliquer pour ajouter une ligne.
+    //     Les lignes alimentent [point 1], [point 2]… dans l'ordre, et les
+    //     crochets sans ligne disparaissent du mail avec leur puce.
+    //   - `long` : trois lignes, pleine largeur, pour une phrase.
+    //   - le reste : la case d'avant.
+    const champTrou = (c) => {
+      const v = esc(state.saisie[c.cle] || '');
+      const cle = esc(c.cle);
+      if (c.liste) return `
+        <label class="mail-champ trou ml-plein ml-liste"><span>${esc(c.label)}</span>
+          <textarea data-trou="${cle}" rows="${Math.max(2, Math.min(6, c.max || 3))}" placeholder="Un par ligne">${v}</textarea>
+          <i class="ml-aide">Un par ligne&nbsp;; le mail en reprend exactement le nombre.</i>
+        </label>`;
+      if (c.long) return `
+        <label class="mail-champ trou ml-plein"><span>${esc(c.label)}</span>
+          <textarea data-trou="${cle}" rows="2" placeholder="À compléter">${v}</textarea>
+        </label>`;
+      return `
+        <label class="mail-champ trou"><span>${esc(c.label)}</span>
+          <input type="text" data-trou="${cle}" value="${v}" placeholder="à compléter">
+        </label>`;
+    };
+
     // ---- Un modèle, en pleine page
     const vueModele = (m) => {
       const s = sequenceDe(m.theme);
       const dossiers = dossiersBtp();
       const trous = trousDe(m);
-      return `
+      return `${STYLE_PERSO_BTP}
       <div class="fiche-topbar">
         <button type="button" class="btn ghost sm" id="m-back">← ${esc((MOMENTS_MAIL.find(o => o.key === momentDe(m)) || MOMENTS_MAIL[0]).label)}</button>
         <span class="grow"></span>
@@ -5269,10 +5359,7 @@ export const btpMailsPage = {
           <label class="mail-champ"><span>Destinataire</span>
             <input type="email" id="m-dest" value="${esc(state.dest || '')}" placeholder="client@exemple.fr">
           </label>
-          ${trous.map(c => `
-            <label class="mail-champ trou"><span>${esc(c.label)}</span>
-              <input type="text" data-trou="${esc(c.cle)}" value="${esc(state.saisie[c.cle] || '')}" placeholder="à compléter">
-            </label>`).join('')}
+          ${trous.map(champTrou).join('')}
         </div>
         <p class="mail-envoi-note muted small">${dossiers.length
           ? (state.dossier
@@ -5302,6 +5389,9 @@ export const btpMailsPage = {
     };
 
     const draw = () => {
+      // Les liens du cabinet sont relus a chaque affichage : le reglage peut
+      // avoir ete fait depuis un autre poste, ou dans un autre onglet.
+      poserLiens(lireLiens());
       const tous = db.t('mail_templates').filter(m => m.activity === KEY);
       const ordre = (a, b) => (a.position || 0) - (b.position || 0) || String(a.ref || '').localeCompare(String(b.ref || ''));
 
@@ -5438,6 +5528,7 @@ export const btpMailsPage = {
                 <h1>Mails &amp; modèles</h1>
               </div>
               <div class="bd-cmd">
+                <button type="button" class="btn ghost sm" id="b-liens">Liens du cabinet</button>
                 <button type="button" class="ca-nouveau" id="b-new">+ Modèle</button>
               </div>
             </div>
@@ -5468,6 +5559,7 @@ export const btpMailsPage = {
       bindSearch(root, 'b-q', state, draw); restoreFocus(root, state);
       root.querySelectorAll('[data-seq]').forEach(b => b.onclick = () => { state.seq = b.dataset.seq; state.q = ''; draw(); });
       root.querySelector('#b-new').onclick = () => editer(null, draw);
+      root.querySelector('#b-liens').onclick = () => reglerLiens(draw);
       root.querySelectorAll('[data-m]').forEach(l => l.onclick = () => { state.modele = l.dataset.m; draw(); });
     };
 
