@@ -2348,9 +2348,10 @@ function ficheCharge(existante, apres) {
             <span class="cf-lbl" style="margin-top:16px">Objectif de CA annuel retenu (€ HT)</span>
             <div class="cf-obj">
               <label class="cf-obj-champ"><input type="number" id="c-objectif" data-v="objectif_ca" min="0" step="50" value="${esc(v.objectif_ca)}" aria-label="Objectif de CA annuel retenu"><span>€ HT</span></label>
-              <button type="button" class="cf-reprendre" id="cf-reprendre">Reprendre le conseillé</button>
+              <button type="button" class="cf-reprendre" id="cf-reprendre"
+                aria-label="Reprendre l'objectif conseillé"></button>
             </div>
-            <p class="cf-note" id="cf-obj-note" style="margin:8px 0 0">Modifiable : un objectif au-dessus de la capacité est signalé.</p>
+            <p class="cf-note" id="cf-obj-note" style="margin:8px 0 0"></p>
           </div>
         </div></div>
         <div class="cf-hyp" id="cf-hyp"></div>
@@ -2467,12 +2468,31 @@ function ficheCharge(existante, apres) {
     obj.placeholder = String(pr.conseille);
     const o = Number(v.objectif_ca) || 0;
     const note = $('#cf-obj-note');
-    const au = v.objectif_ca !== '' && v.objectif_ca != null && o > pr.total;
-    note.className = au ? 'cf-alerte att' : 'cf-note';
-    note.textContent = au
-      ? `Au-dessus de la capacité annuelle (${euros(pr.total)}) : ${euros(o - pr.total)} de plus que ce qu’il peut produire à plein.`
-      : 'Modifiable : un objectif au-dessus de la capacité est signalé.';
-    $('#cf-reprendre').dataset.val = pr.conseille;
+    const bouton = $('#cf-reprendre');
+    // ⚠ LE BOUTON NE SORT QUE S'IL A QUELQUE CHOSE À FAIRE. Quand l'objectif
+    // retenu vaut déjà le conseillé, l'écran affichait deux fois le même
+    // nombre et un bouton sans effet visible : on ne pouvait pas deviner que
+    // l'un est calculé et l'autre enregistré. Il disparaît donc, et la note
+    // dit à sa place que les deux coïncident.
+    // Les deux chiffres ne sont volontairement PAS liés : le conseillé bouge
+    // dès qu'on touche aux points, et un engagement déjà pris ne doit pas se
+    // réécrire tout seul. Le bouton est le geste qui rattrape, quand on le
+    // veut.
+    const saisi = v.objectif_ca !== '' && v.objectif_ca != null && String(v.objectif_ca).trim() !== '';
+    const ecart = Math.abs(o - pr.conseille);
+    const etat = !saisi ? 'vide'
+      : o > pr.total ? 'trop'
+        : ecart < 1 ? 'pareil' : 'ecart';
+    bouton.hidden = etat === 'pareil';
+    bouton.textContent = `Reprendre : ${euros(pr.conseille)}`;
+    bouton.dataset.val = pr.conseille;
+    note.className = etat === 'trop' ? 'cf-alerte att' : 'cf-note';
+    note.textContent = {
+      vide: `Aucun objectif retenu : la carte du membre et le total du réseau n'auront rien à comparer. Le conseillé est de ${euros(pr.conseille)}.`,
+      trop: `Au-dessus de la capacité annuelle (${euros(pr.total)}) : ${euros(o - pr.total)} de plus que ce qu’il peut produire à plein.`,
+      pareil: `C'est le conseillé à ${h.remplissage} % de la capacité. Il est enregistré sur la fiche : changez les points et il ne suivra pas tout seul.`,
+      ecart: `Le conseillé à ${h.remplissage} % est de ${euros(pr.conseille)}, soit ${euros(ecart)} de ${o < pr.conseille ? 'plus' : 'moins'} que l'objectif retenu.`,
+    }[etat];
     $('#cf-hyp').innerHTML = `
       <span>Expertise : <b>${h.exp_semaines} semaine${h.exp_semaines > 1 ? 's' : ''}</b> de la commande au rapport · <b>${h.exp_points} pts</b> · <b>${euros(h.exp_panier)} HT</b></span>
       <span>AMO : <b>${h.amo_mois} mois</b> · <b>${h.amo_points} pts</b> · <b>${euros(h.amo_honoraires)} HT</b></span>
