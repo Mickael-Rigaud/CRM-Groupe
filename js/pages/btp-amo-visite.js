@@ -160,6 +160,7 @@ function vueMission(deal) {
              une observation, une photo, la suivante.</span></div>`}
       <div class="form-actions" style="justify-content:flex-start;margin-top:14px">
         <a class="btn ghost" href="#/btp/amo-rapport?mission=${esc(deal.id)}">Rapport de suivi</a>
+        <a class="btn ghost" href="#/btp/amo-reception?mission=${esc(deal.id)}">Réception</a>
         <button type="button" class="btn primary" data-nouvelle>Nouvelle visite</button>
       </div>
     </div>`;

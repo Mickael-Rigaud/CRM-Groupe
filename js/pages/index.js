@@ -115,6 +115,9 @@ export const pages = {
   // Le compte rendu de VISITE AMO (lot 16) : plusieurs par mission, la ou le
   // rapport ci-dessus est unique et se reedite. Deux ecrans, deux livrables.
   'btp_amo-visite': ecran('./btp-amo-visite.js', 'btpVisiteAmoPage'),
+  // L'assistance a la reception (lot 17) : le troisieme livrable AMO. Ce
+  // n'est PAS le proces-verbal, et l'ecran comme le document le disent.
+  'btp_amo-reception': ecran('./btp-amo-reception.js', 'btpReceptionAmoPage'),
   btp_atlas: ecran('./btp-atlas.js', 'btpAtlasPage'),
   courtage_home: ecran('./courtage.js', 'courtageHomePage'),
   courtage_base: ecran('./courtage.js', 'courtageBasePage'),

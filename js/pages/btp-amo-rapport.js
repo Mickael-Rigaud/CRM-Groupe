@@ -142,6 +142,7 @@ function vueDemarrer(deal) {
           l'objet, le périmètre et les conclusions.</p>
         <button type="button" class="btn primary" data-demarrer>Ouvrir le rapport</button>
         <a class="btn ghost" href="#/btp/amo-visite?mission=${esc(deal.id)}">Comptes rendus de visite</a>
+        <a class="btn ghost" href="#/btp/amo-reception?mission=${esc(deal.id)}">Assistance à la réception</a>
         <button type="button" class="btn ghost" data-liste>Toutes les missions</button>
       </div>
     </div>`;

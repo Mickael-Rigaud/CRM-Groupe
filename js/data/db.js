@@ -67,6 +67,10 @@ export const TABLES = ['profiles', 'organisations', 'contacts', 'deals', 'activi
   // moment date, elle ne se reedite pas le mois suivant. Les photos, elles,
   // vivent dans le seau `btp-amo-visites` et non dans une table.
   'btp_amo_visites', 'btp_amo_observations',
+  // La reception et ses reserves. ⚠ UNE RESERVE VIT APRES LE DOCUMENT :
+  // elle se leve des semaines plus tard, et c'est ce suivi qui la separe
+  // d'une observation de visite, qui ne bouge plus une fois ecrite.
+  'btp_amo_receptions', 'btp_amo_reserves',
   // espace RGD Renova : le relevé déposé toutes les 30 min par son worker.
   // Cloudflare D1 reste la source ; ces tables en sont le reflet, personne
   // n'y écrit depuis le CRM tant que la migration n'est pas terminée.

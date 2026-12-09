@@ -512,7 +512,8 @@ export const SEED = {
       libelle: 'Appuis de fenetre sans rejingot au premier etage',
       constat: 'Trois appuis sur quatre sont coules sans rejingot ni larmier. L\u2019eau de pluie revient sur la menuiserie au lieu d\u2019etre rejetee.',
       preconisation: 'Reprise des appuis avant la pose des menuiseries. Un rejingot et un larmier sont attendus par le DTU 20.1.',
-      vigilance: true, photos: [] },
+      vigilance: true,
+      photos: [PHOTO_VISITE('appui%20sans%20rejingot', 'd3d8dd'), PHOTO_VISITE('detail%20larmier', 'cdd4da')] },
     { id: 'ao2', visite_id: 'av1', rang: 2, lot: 'Facade sud',
       libelle: 'Enduit : nuancier non arrete',
       constat: 'L\u2019entreprise attend la teinte depuis la reunion du 12. Le planning la demande avant la fin du mois.',
@@ -522,7 +523,7 @@ export const SEED = {
       libelle: 'Garde-corps demonte au niveau 2',
       constat: 'Une travee du garde-corps est retiree cote rue, sans balisage au pied.',
       preconisation: 'Remise en place immediate. Le point est a signaler par ecrit a l\u2019entreprise et porte au registre.',
-      vigilance: true, photos: [] },
+      vigilance: true, photos: [PHOTO_VISITE('garde-corps%20niveau%202', 'd8d4cd')] },
     { id: 'ao4', visite_id: 'av2', rang: 1, lot: 'Facade sud',
       libelle: 'Appuis de fenetre : reprise executee',
       constat: 'Les quatre appuis sont repris avec rejingot et larmier. La pente est conforme.',
@@ -530,6 +531,44 @@ export const SEED = {
     { id: 'ao5', visite_id: 'av2', rang: 2, lot: 'Enduit',
       libelle: 'Teinte posee sans confirmation ecrite',
       constat: null, preconisation: null, vigilance: false, photos: [] },
+  ],
+
+  // La reception de la meme mission AMO, avec des reserves a trois etats :
+  // une levee, une en retard, une encore dans les delais, plus un point a
+  // surveiller. ⚠ CONTENU INVENTE, comme tout ce fichier.
+  btp_amo_receptions: [
+    { id: 'ar-rec1', deal_id: 'd8b', date_reception: day(-12), lot: null,
+      participants: 'M. Alvarez (maitre d\u2019ouvrage), Sud Facades (M. Riva), BTP Expertise',
+      avis: 'avec_reserves',
+      objet: 'Visite de reception ouvrage par ouvrage, en presence de l\u2019entreprise. Les reprises demandees le 05/11 ont ete verifiees sur place.',
+      conclusions: 'L\u2019ouvrage est en etat d\u2019etre recu. Le cabinet conseille de prononcer la reception en inscrivant les trois reserves ci-dessus au proces-verbal.\nLe solde ne devrait etre regle qu\u2019apres leur levee.',
+      delai_levee: day(-2), depart_gpa: day(-12),
+      lieu_signature: 'Nice', date_signature: day(-11), statut: 'brouillon' },
+  ],
+
+  btp_amo_reserves: [
+    { id: 'ar-r1', reception_id: 'ar-rec1', rang: 1, nature: 'reserve',
+      lot: 'Facade', localisation: 'Pignon ouest, au droit de la descente',
+      libelle: 'Enduit epaufre sur 40 cm',
+      description: 'L\u2019enduit est epaufre au droit de la descente d\u2019eau pluviale, sur une quarantaine de centimetres. La reprise doit se faire avant la mise en peinture.',
+      delai: null, levee: true, date_levee: day(-5),
+      photos: [PHOTO_VISITE('enduit%20epaufre', 'd6d2cb')] },
+    { id: 'ar-r2', reception_id: 'ar-rec1', rang: 2, nature: 'reserve',
+      lot: 'Menuiseries', localisation: 'Fenetre de la chambre 2',
+      libelle: 'Joint d\u2019etancheite interrompu',
+      description: 'Le joint est interrompu sur 15 cm en traverse basse. Reprise complete du joint attendue.',
+      delai: day(-6), levee: false, date_levee: null,
+      photos: [PHOTO_VISITE('joint%20interrompu', 'cfd3d8')] },
+    { id: 'ar-r3', reception_id: 'ar-rec1', rang: 3, nature: 'reserve',
+      lot: 'Peinture', localisation: 'Cage d\u2019escalier',
+      libelle: 'Raccords visibles en lumiere rasante',
+      description: 'Deux raccords de peinture restent visibles en lumiere rasante sur le mur est.',
+      delai: day(14), levee: false, date_levee: null, photos: [] },
+    { id: 'ar-r4', reception_id: 'ar-rec1', rang: 4, nature: 'surveiller',
+      lot: 'Facade', localisation: 'Appuis de fenetre, facade sud',
+      libelle: 'Comportement des appuis repris au premier hiver',
+      description: 'Les appuis ont ete repris en cours de chantier. Leur comportement est a verifier apres le premier hiver, pendant l\u2019annee de parfait achevement.',
+      delai: null, levee: false, date_levee: null, photos: [] },
   ],
 
   dtu_sheets: [

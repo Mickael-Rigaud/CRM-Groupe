@@ -7257,6 +7257,74 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
   .ov-outils { margin-left: auto; }
 }
 
+/* ====================================================================== */
+/* L'assistance a la reception (lot 17).                                  */
+/* ⚠ LES RESERVES REPRENNENT `.ov-*` DES OBSERVATIONS DE VISITE : c'est le
+   meme geste sur le terrain, une ligne, un lot, une photo, la suivante. Ce
+   qui s'ajoute ici est ce qui vient APRES — une reserve se leve, et deux
+   etats de plus suffisent a le montrer. */
+
+/* ---- l'avis du cabinet ---- */
+.av-choix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.av-opt {
+  display: grid; gap: 4px; text-align: left; cursor: pointer;
+  padding: 12px 14px; border-radius: 12px;
+  background: var(--card-2); border: 1px solid var(--line); color: var(--text);
+  transition: border-color .14s, background .14s, transform .14s;
+}
+.av-opt:hover { transform: translateY(-1px); }
+.av-opt b { font-size: 13px; font-weight: 700; }
+.av-opt span { font-size: 11.5px; line-height: 1.45; color: var(--muted); }
+/* ⚠ L'OPTION RETENUE SE MARQUE PAR SON LISERE ET SON FOND, pas seulement par
+   une bordure de couleur : trois cadres de trois couleurs, c'est la couleur
+   qu'on lit, et on ne voit plus lequel est coche. */
+.av-opt.on { border-width: 1px; box-shadow: inset 3px 0 0 currentColor; }
+.av-opt.est-vert.on { border-color: var(--green); color: var(--green);
+  background: color-mix(in srgb, var(--green) 9%, var(--card-2)); }
+.av-opt.est-orange.on { border-color: var(--orange); color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 10%, var(--card-2)); }
+.av-opt.est-rouge.on { border-color: var(--red); color: var(--red);
+  background: color-mix(in srgb, var(--red) 9%, var(--card-2)); }
+.av-opt.on b { color: inherit; }
+.av-opt.on span { color: var(--muted); }
+
+/* Le rappel de la frontiere. Il est sur l'ecran ET sur le document : un
+   rapport de cabinet qui aurait l'air de prononcer la reception ferait
+   franchir la limite avec la maitrise d'oeuvre. */
+.av-garde {
+  margin: 12px 0 0; padding: 11px 14px; border-radius: 11px;
+  border-left: 3px solid var(--orange);
+  background: color-mix(in srgb, var(--orange) 7%, transparent);
+}
+.av-garde b { display: block; font-size: 12.5px; font-weight: 700; }
+.av-garde p { margin: 4px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
+
+/* ---- ce qu'une reserve a de plus qu'une observation ---- */
+/* Un point a surveiller n'est pas numerote : il n'entre pas au proces-verbal,
+   et un numero au milieu des reserves se lirait comme une reserve de plus. */
+.ov-n.est-puce { background: var(--muted-soft); color: var(--muted-2); }
+.ov.est-levee { border-left: 3px solid var(--green); opacity: .9; }
+.ov.est-retard { border-left: 3px solid var(--red); }
+.ov-levee { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ov-levee .ov-bascule { flex: 0 1 auto; }
+.ov-levee .ov-bascule input { accent-color: var(--green); }
+.ov.est-levee .ov-bascule span { color: var(--green); font-weight: 600; }
+.ov-ech { font-size: 11.5px; color: var(--muted); }
+.ov-ech.est-retard { color: var(--red); font-weight: 600; }
+.ov-note {
+  margin: 0; font-size: 11.5px; line-height: 1.5; color: var(--muted);
+  padding: 8px 11px; border-radius: 9px; background: var(--card);
+  border: 1px solid var(--line);
+}
+/* Le compteur « levees » de la liste passe au vert quand tout est leve. */
+.vi-c .est-faite { color: var(--green); }
+
+@media screen and (max-width: 760px) {
+  /* Les trois avis l'un sous l'autre : cote a cote sur 390 px, le libelle
+     tombait a un mot par ligne. */
+  .av-choix { grid-template-columns: minmax(0, 1fr); }
+}
+
 @media screen and (max-width: 760px) {
   /* La jauge et le contenu de la phase sortent : sur un telephone, le
      libelle et le compteur sont ce qu'on vient lire. */
