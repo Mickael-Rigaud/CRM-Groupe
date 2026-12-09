@@ -983,6 +983,13 @@ export const STYLE_ACCUEIL_BTP = `<style>
   .bd-corps { margin: -50px 16px 0; }
   .bd-etapes { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 12px; }
   .bd-gars { grid-template-columns: 34px minmax(0, 1fr) auto auto; gap: 10px; }
+  /* ⚠ LES EN-TETES DE CARTE PASSENT A LA LIGNE (09/12/2026). Titre, bouton et
+     lien tiennent cote a cote a 1 000 px, pas a 343 : sur l'ecran Charges
+     d'affaires le titre « Bareme Expertise » se cassait en deux lignes, le
+     bouton « Modifier les tarifs » devenait un ovale de trois lignes et
+     « Voir les missions » sortait de la carte (mesure a 390 px : il reclamait
+     321 px pour 297 de place). */
+  .bd-tete { flex-wrap: wrap; row-gap: 8px; }
   .bd-cpt-ca { display: none; }
 }
 </style>`;
@@ -3562,6 +3569,11 @@ export const STYLE_CHARGES_BTP = `<style>
   .ca .bd-bandeau { padding: 16px 16px 46px; } .ca .bd-entete h1 { font-size: 22px; }
   .ca .bd-tuile { grid-template-columns: minmax(0, 1fr); grid-template-areas: "l" "v" "s"; padding: 8px 11px; row-gap: 2px; } .ca .bd-tuile b { font-size: 20px; }
   .ca .bd-entete { margin-bottom: 12px; } .ca .bd-date { display: none; }
+  /* ⚠ LE SOUS-TITRE D'UNE TUILE PASSE A LA LIGNE (09/12/2026). L'ellipse plus
+     haut est faite pour les quatre tuiles cote a cote ; empilees sur
+     telephone, « missions engagees cette annee » s'arretait a « cette ... »
+     (143 px de place pour 172 demandes). */
+  .ca .bd-tuile-sous { white-space: normal; overflow: visible; }
   .ca .bd-corps { margin-top: -30px; }
 }
 </style>`;
@@ -4130,6 +4142,10 @@ const STYLE_BASE_BTP = `<style>
   .bb-barre { padding: 12px 14px; }
   .bb-liste { padding: 2px 6px 8px; }
   .bb-ligne { padding: 10px 8px; }
+  /* ⚠ LA LIGNE DE CONTACT PASSE A LA LIGNE (09/12/2026). le sous-titre d une ligne porte
+     une ellipse pour la vue en colonnes ; sur telephone elle reclamait 422 px
+     pour 262 et l'e-mail disparaissait derriere les points de suspension. */
+  .bb-txt span { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
 }
 </style>`;
 
