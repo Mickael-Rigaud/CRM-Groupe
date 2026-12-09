@@ -2487,9 +2487,69 @@ function ficheCharge(existante, apres) {
       : "Sans compte relié, sa charge restera à zéro : les missions portent l'identifiant d'un utilisateur du CRM.";
   };
 
+  // ⚠ LES ESPACES SONT POSÉS PENDANT LA FRAPPE, et le curseur doit rester où il
+  // est : reformater la valeur le renvoie à la fin, donc corriger un chiffre au
+  // milieu d'un SIRET ferait repartir la frappe du bout. On compte les chiffres
+  // qui précèdent le curseur, on reformate, puis on le replace après ce même
+  // nombre de chiffres.
+  // Le SIRET suit sa forme légale 3-3-3-5 (les neuf chiffres du SIREN, puis le
+  // NIC de cinq) et non un groupe de trois répété, qui couperait le NIC en
+  // « 000 21 ». Le téléphone va par paires.
+  const GROUPES_FICHE = { siret: [3, 3, 3, 5], telephone: [2, 2, 2, 2, 2] };
+  const espacer = (brut, cases) => {
+    const d = String(brut || '').replace(/\D/g, '');
+    const bouts = [];
+    let i = 0, n = 0;
+    while (i < d.length) {
+      // Au-delà des cases prévues on reprend la dernière : un numéro plus long
+      // que prévu garde ses paires au lieu de s'agglutiner d'un coup.
+      const t = cases[Math.min(n++, cases.length - 1)];
+      bouts.push(d.slice(i, i + t));
+      i += t;
+    }
+    return bouts.join(' ');
+  };
+  // Un numéro écrit à l'international (« +33 6 12… ») n'est pas touché : ses
+  // groupes ne sont pas ceux d'un numéro français, et les redécouper par deux
+  // le rendrait faux à lire.
+  const poserEspaces = (el) => {
+    const cases = GROUPES_FICHE[el.dataset.v];
+    if (!cases || el.value.includes('+')) return;
+    const vise = document.activeElement === el;
+    const avant = el.value.slice(0, vise ? (el.selectionStart ?? el.value.length) : el.value.length)
+      .replace(/\D/g, '').length;
+    const neuf = espacer(el.value, cases);
+    if (neuf === el.value) return;
+    el.value = neuf;
+    if (!vise) return;
+    let p = 0, vus = 0;
+    while (p < neuf.length && vus < avant) { if (/\d/.test(neuf[p])) vus++; p++; }
+    // Un curseur laissé juste avant un espace se retrouverait derrière lui au
+    // chiffre suivant : on le pousse de l'autre côté.
+    while (p < neuf.length && neuf[p] === ' ') p++;
+    try { el.setSelectionRange(p, p); } catch { /* champ sans curseur */ }
+  };
+  // ⚠ EFFACER UN ESPACE DOIT EFFACER LE CHIFFRE D'AVANT. Sinon la touche de
+  // retour paraît morte : elle retire l'espace, le reformatage le remet, et
+  // rien ne bouge à l'écran. On recule le curseur d'un cran avant que la
+  // touche agisse.
+  m.querySelectorAll('[data-v="siret"], [data-v="telephone"]').forEach(el => {
+    el.addEventListener('keydown', (e) => {
+      if (e.key !== 'Backspace' || el.selectionStart !== el.selectionEnd) return;
+      const p = el.selectionStart;
+      if (p > 0 && el.value[p - 1] === ' ') el.setSelectionRange(p - 1, p - 1);
+    });
+    // Une fiche enregistrée avant ce jour porte ses chiffres collés : on les
+    // espace à l'ouverture, et l'état de saisie suit pour que l'enregistrement
+    // garde la forme lue à l'écran.
+    poserEspaces(el);
+    v[el.dataset.v] = el.value;
+  });
+
   // Chaque saisie met à jour l'aperçu, sans redessiner le formulaire : redessiner
   // ferait perdre le curseur au milieu d'un mot.
   m.querySelectorAll('[data-v]').forEach(el => el.addEventListener('input', () => {
+    poserEspaces(el);
     v[el.dataset.v] = el.value;
     if (el.dataset.v === 'assurance_echeance') assurance();
     if (el.dataset.v === 'objectif_ca') capacite();
