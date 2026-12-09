@@ -82,6 +82,53 @@ const STYLE_FORMATION_BTP = `<style>
 .fm .bd-corps { margin-top: -42px; }
 .fm-carte { padding: 18px 20px 20px; }
 .fm-depot { cursor: pointer; }
+/* La ligne de retour d'une visite : seule au-dessus du bandeau, elle se
+   trouve la ou l'oeil la cherche. */
+.fm .vgp-fil { display: flex; gap: 9px; flex-wrap: wrap; align-items: center; margin-bottom: 2px; }
+.fm .vgp-retour {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid var(--line); background: var(--card); color: var(--text);
+  font: inherit; font-size: 12.5px; font-weight: 700;
+  padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  transition: border-color .15s, color .15s, background .15s;
+}
+.fm .vgp-retour:hover { border-color: var(--accent); color: var(--accent-ink); background: var(--card-2); }
+.fm .vgp-retour:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fm .vgp-retour.est-revenir {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); color: var(--accent-ink);
+}
+/* \u26a0 LES VISITES SONT RANGEES PAR NIVEAU D'ALERTE (09/12/2026). Trois
+   colonnes au lieu d'une grille de vingt cartes jumelles : rouge d'abord,
+   parce que c'est ce qu'on cherche en premier. Les styles de l'ancienne
+   grille (.vg-grille, .vg-carte...) restent dans css/app.css, qu'une autre
+   session reecrit -- on n'y touche pas, on ne les emploie plus. */
+.fm .vgl-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(292px, 1fr)); gap: 16px; align-items: start; }
+.fm .vgl-groupe { background: var(--card); border: 1px solid var(--line); border-radius: 15px; overflow: hidden; }
+.fm .vgl-tete { display: flex; align-items: center; gap: 9px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.fm .vgl-tete b { font-family: var(--font-display); font-size: 14px; font-weight: 700; }
+.fm .vgl-tete i { margin-left: auto; font-style: normal; font-size: 12px; font-weight: 700; color: var(--muted); white-space: nowrap; }
+/* Un lisere de la couleur du groupe en haut : il dit le niveau sans qu'on
+   ait a lire, et il tient la colonne ensemble quand elle fait dix lignes. */
+.fm .vgl-groupe.est-rouge  { border-top: 3px solid var(--red); }
+.fm .vgl-groupe.est-orange { border-top: 3px solid var(--amber); }
+.fm .vgl-groupe.est-vert   { border-top: 3px solid var(--green); }
+.fm .vgl-groupe.est-nul    { border-top: 3px solid var(--line); }
+.fm .vgl-l {
+  display: flex; gap: 11px; align-items: center; width: 100%;
+  padding: 11px 16px; border: 0; border-bottom: 1px solid var(--line);
+  background: transparent; color: var(--text); font: inherit; text-align: left;
+  cursor: pointer; transition: background .14s;
+}
+.fm .vgl-l:last-child { border-bottom: 0; }
+.fm .vgl-l:hover { background: var(--card-2); }
+.fm .vgl-l:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fm .vgl-t { min-width: 0; flex: 1 1 auto; }
+.fm .vgl-t b { display: block; font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.fm .vgl-t small { display: block; font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+/* La chevron n'apparait qu'au survol : vingt chevrons permanents font une
+   colonne de ponctuation. */
+.fm .vgl-fl { flex: none; color: var(--muted); font-size: 17px; opacity: 0; transition: opacity .14s; }
+.fm .vgl-l:hover .vgl-fl { opacity: 1; }
 /* \u26a0 UNE VISITE SE PARCOURT UNE ETAPE A LA FOIS (09/12/2026). Les six
    etapes en deux colonnes mettaient le diagnostic a
    droite, lisible avant la demande a gauche : la disposition donnait la
@@ -90,36 +137,6 @@ const STYLE_FORMATION_BTP = `<style>
    restent dans css/app.css, qu'une autre session reecrit : on n'y touche pas,
    on ajoute seulement ce que le parcours demande, en .vgp-.
    Ces regles portent DEUX classes (.fm .vgp-) : elles passent devant. */
-.fm .vgp-barre {
-  display: flex; gap: 6px; flex-wrap: wrap; align-items: stretch;
-  padding: 7px; border-radius: 14px; background: var(--card-2); border: 1px solid var(--line);
-}
-.fm .vgp-pas {
-  flex: 1 1 0; min-width: 96px; display: flex; align-items: center; gap: 8px;
-  padding: 8px 11px; border-radius: 10px; border: 1px solid transparent;
-  background: transparent; color: var(--muted); font: inherit; font-size: 12px;
-  font-weight: 700; cursor: pointer; text-align: left;
-  transition: background .15s, color .15s, border-color .15s;
-}
-.fm .vgp-pas-n {
-  flex: none; width: 21px; height: 21px; border-radius: 50%;
-  display: grid; place-items: center; font-size: 11.5px; font-weight: 800;
-  background: color-mix(in srgb, var(--muted) 22%, transparent); color: var(--text);
-}
-.fm .vgp-pas-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.fm .vgp-pas.fait { color: var(--text); }
-.fm .vgp-pas.fait .vgp-pas-n { background: var(--accent-soft); color: var(--accent-ink); }
-.fm .vgp-pas.fait:hover { background: var(--card); border-color: var(--line); }
-.fm .vgp-pas.on {
-  background: var(--card); border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
-  color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.07);
-}
-.fm .vgp-pas.on .vgp-pas-n { background: var(--accent); color: var(--on-accent); }
-/* Une etape qu'on n'a pas encore atteinte reste lisible mais inerte : la
-   griser au point de disparaitre effacerait le chemin, qui est l'interet. */
-.fm .vgp-pas.loin { opacity: .55; cursor: default; }
-.fm .vgp-pas:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-
 /* La photo tient la colonne de droite pendant tout le parcours ; sans photo,
    l'etape prend toute la largeur. */
 .fm .vgp-corps { display: block; }
@@ -127,38 +144,17 @@ const STYLE_FORMATION_BTP = `<style>
   display: grid; grid-template-columns: minmax(0,1fr) minmax(240px, 38%);
   gap: 22px; align-items: start;
 }
-/* \u26a0 LE PADDING DU BAS DE .vg-etape SERVAIT A ESPACER LA FRISE : seule a
-   l'ecran, l'etape le garderait comme un blanc inexplique sous son contenu. */
-.fm .vgp-scene { padding-bottom: 0; animation: vgp-venir .22s ease-out; }
-@keyframes vgp-venir { from { opacity: 0; transform: translateY(5px); } }
-@media (prefers-reduced-motion: reduce) { .fm .vgp-scene { animation: none; } }
+/* \u26a0 LA PHOTO RESTE A L'ECRAN PENDANT QU'ON DESCEND. La frise fait six
+   etapes : sans cela, le chantier dont on parle sort de l'ecran des la
+   deuxieme. Un overflow:hidden sur un parent tuerait ce collage sans rien
+   dire -- verifie au banc. */
+.fm .vgp-collee { position: sticky; top: 14px; }
 
-.fm .vgp-nav {
-  display: flex; align-items: center; gap: 12px;
-  padding-top: 14px; border-top: 1px solid var(--line);
-}
-.fm .vgp-ou {
-  flex: 1 1 auto; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted);
-}
-.fm .vgp-b {
-  border: 1px solid var(--line); background: var(--card); color: var(--text);
-  font: inherit; font-size: 13px; font-weight: 700; padding: 9px 17px;
-  border-radius: 999px; cursor: pointer; transition: border-color .15s, background .15s;
-}
-.fm .vgp-b:hover:not(:disabled) { border-color: var(--accent); color: var(--accent-ink); }
-.fm .vgp-b.est-suite { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
-.fm .vgp-b.est-suite:hover { filter: brightness(1.06); color: var(--on-accent); }
-.fm .vgp-b:disabled { opacity: .4; cursor: default; }
-
-/* Sur un telephone les six libelles ne tiennent pas en ligne : la barre garde
-   les six numeros, et c'est la ligne du bas qui nomme l'etape courante. */
+/* Sur un telephone la photo passe sous la frise et cesse de coller : collee
+   en haut d'un ecran etroit, elle mangerait la moitie de la hauteur. */
 @media screen and (max-width: 700px) {
-  .fm .vgp-pas { flex: 1 1 auto; min-width: 0; justify-content: center; padding: 7px 6px; }
-  .fm .vgp-pas-t { display: none; }
   .fm .vgp-corps.a-photo { grid-template-columns: minmax(0,1fr); }
-  .fm .vgp-nav { flex-wrap: wrap; }
-  .fm .vgp-ou { order: -1; flex: 1 0 100%; text-align: left; }
-  .fm .vgp-b { flex: 1 1 0; }
+  .fm .vgp-collee { position: static; }
 }
 /* Le bouton qui defait le dernier pas se distingue de celui qui ramene au
    sommaire : l'un revient d'ou l'on vient, l'autre remonte d'un cran. */
@@ -487,11 +483,7 @@ export const btpAtlasPage = {
       // Le signal de la fiche ouverte est-il deplie ? Un seul a la fois : il
       // n'y a qu'une fiche ouverte, et une fiche ne porte qu'un signal
       // (verifie en base : aucune n'est citee par deux signaux).
-      signalOuvert: false,
-      // Ou l'on en est dans la visite ouverte, et jusqu'ou l'on est alle.
-      // `etapeMax` ne sert qu'a rouvrir une etape deja parcourue : sans elle,
-      // la barre laisserait sauter au diagnostic sans avoir rien cherche.
-      etape: 1, etapeMax: 1 };
+      signalOuvert: false };
 
     // ⚠ UNE FICHE S'OUVRE PAR L'ADRESSE : `#/btp/atlas?fiche=14`. C'est ce qui
     // permet à la check-list de visite de renvoyer VRAIMENT sur la planche au
@@ -522,9 +514,6 @@ export const btpAtlasPage = {
     const nVisite = Number(demande.get('visite'));
     if (nVisite && visites().some(v => v.numero === nVisite)) {
       etat.vue = 'visites'; etat.ouverte = nVisite;
-      const e = Number(demande.get('etape'));
-      etat.etape = e >= 1 && e <= ETAPES_VISITE.length ? e : 1;
-      etat.etapeMax = etat.etape;
     }
 
     // D'ou l'on vient, pour le bouton de retour. L'entree d'historique garde
@@ -958,33 +947,45 @@ function vueVisites(etat) {
           ${barreRecherche(etat)}
           <p class="muted small at-somm-aide">
             ${etat.couleur || etat.q ? `${liste.length} visite${liste.length > 1 ? 's' : ''} sur ${toutes.length}`
-              : 'Six \u00e9tapes \u00e0 chaque fois : la demande, ce qu\u2019on observe, le jumeau \u00e0 \u00e9carter, les v\u00e9rifications, la d\u00e9cision, ce qu\u2019on \u00e9crit.'}
+              : 'Rang\u00e9es par ce qu\u2019elles commandent. Chacune suit les m\u00eames six \u00e9tapes : la demande, ce qu\u2019on observe, le jumeau \u00e0 \u00e9carter, les v\u00e9rifications, la d\u00e9cision, ce qu\u2019on \u00e9crit.'}
           </p>
           ${etat.couleur || etat.q ? '<button type="button" class="at-raz" data-raz="1">Tout revoir</button>' : ''}
         </div>
       </div>
       ${liste.length ? `
-        <div class="vg-grille">
-          ${liste.map((v, i) => `
-            <button type="button" class="vg-carte est-${esc(v.code_couleur || 'nul')}"
-                    data-visite="${v.numero}" style="--rang:${i}">
-              <!-- Le num\u00e9ro en filigrane : il donne \u00e0 la carte un point
-                   d'accroche et rappelle qu'on parcourt une s\u00e9rie. Il est
-                   d\u00e9coratif, le jeton lisible reste au-dessus. -->
-              <span class="vg-fond" aria-hidden="true">${num(v.numero)}</span>
-              <span class="vg-carte-tete">
-                ${jeton(v)}
-                <span class="vg-lieu">${esc(v.ville || '')}</span>
-              </span>
-              <b class="vg-carte-t">${esc(v.titre)}</b>
-              <span class="vg-carte-c">${esc(v.contexte || '')}</span>
-              <!-- Les deux fiches en pied : c'est la promesse du cas, et ce
-                   qui le relie \u00e0 l'atlas. -->
-              <span class="vg-carte-vs">
-                <span>fiche ${num(v.fiche_soupcon)}</span> contre
-                <span>fiche ${num(v.fiche_jumeau)}</span>
-              </span>
-            </button>`).join('')}
+        <!-- \u26a0 RANGEES PAR NIVEAU D'ALERTE, pas par numero (09/12/2026). La
+             grille de vingt cartes identiques laissait chercher ; ici la
+             premiere question -- « lesquelles sont graves ? » -- est repondue
+             avant le premier clic. Le numero reste le jeton de chaque ligne :
+             c'est une cle, pas un rang, et on s'en sert pour se renvoyer d'un
+             ecran a l'autre.
+             Le quatrieme groupe n'existe que si une visite n'a pas de niveau :
+             sans lui elle ne serait nulle part. -->
+        <div class="vgl-colonnes">
+          ${['rouge', 'orange', 'vert', 'nul'].map(c => {
+            const dedans = liste.filter(v => (v.code_couleur || 'nul') === c);
+            if (!dedans.length) return '';
+            const a = ALERTE[c];
+            return `
+            <section class="vgl-groupe est-${esc(c)}">
+              <div class="vgl-tete">
+                <span class="at-past at-past-${esc(c)}"></span>
+                <b>${a ? esc(a.mot) + ' \u00b7 ' + esc(a.faire) : 'Sans niveau'}</b>
+                <i>${dedans.length} visite${dedans.length > 1 ? 's' : ''}</i>
+              </div>
+              ${dedans.map(v => `
+                <button type="button" class="vgl-l" data-visite="${v.numero}">
+                  ${jeton(v)}
+                  <span class="vgl-t">
+                    <b>${esc(v.titre)}</b>
+                    <small>${esc(v.ville || '')}${v.fiche_soupcon
+                      ? ' \u00b7 fiche ' + num(v.fiche_soupcon) + ' contre ' + num(v.fiche_jumeau)
+                      : ''}</small>
+                  </span>
+                  <span class="vgl-fl" aria-hidden="true">\u203a</span>
+                </button>`).join('')}
+            </section>`;
+          }).join('')}
         </div>`
       : `<div class="empty">Aucune visite ne correspond.</div>`}
     </div>`;
@@ -1003,10 +1004,8 @@ function vueVisites(etat) {
 function adresseDe(etat) {
   const p = new URLSearchParams();
   if (etat.vue === 'visites') {
-    if (etat.ouverte) {
-      p.set('visite', String(etat.ouverte));
-      if ((etat.etape || 1) > 1) p.set('etape', String(etat.etape));
-    } else p.set('vue', 'visites');
+    if (etat.ouverte) p.set('visite', String(etat.ouverte));
+    else p.set('vue', 'visites');
   } else if (etat.ouverte) p.set('planche', String(etat.ouverte));
   // La selection suit : revenir en arriere doit retrouver la recherche et le
   // filtre tels qu'ils etaient, sinon « l'ecran d'avant » n'est pas le meme.
@@ -1046,14 +1045,9 @@ function unCas(v, liste, etat) {
   const avant = i > 0 ? liste[i - 1] : null;
   const apres = i >= 0 && i < liste.length - 1 ? liste[i + 1] : null;
   const a = ALERTE[v.code_couleur];
-  const pas = Math.min(ETAPES_VISITE.length, Math.max(1, etat.etape || 1));
-  // La borne atteinte : on ne peut sauter qu'a une etape deja parcourue.
-  // Sauter librement rendrait la barre inutile -- autant tout afficher.
-  const vu = Math.max(pas, etat.etapeMax || 1);
-  const ici = ETAPES_VISITE[pas - 1];
 
   const puces = (l) => `<ul class="vg-puces">${(l || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
-  // ⚠ UN RENVOI VERS UNE FICHE NON IMPORTEE NE DOIT PAS ETRE UN LIEN MORT :
+  // \u26a0 UN RENVOI VERS UNE FICHE NON IMPORTEE NE DOIT PAS ETRE UN LIEN MORT :
   // on l'affiche en clair plutot que de promettre une planche absente.
   const versFiche = (n, titre, role) => {
     const existe = fiches().some(f => f.numero === n);
@@ -1064,45 +1058,33 @@ function unCas(v, liste, etat) {
         : `<span class="vg-fiche-lien est-absente">Fiche ${num(n)} \u2014 ${esc(titre || '')} <em>(non import\u00e9e)</em></span>`}
     </div>`;
   };
-
-  // Le corps de l'etape courante, et d'elle seule.
-  const scene = () => {
-    if (pas === 1) return `
-      <blockquote class="vg-citation">${esc(v.demande || '')}</blockquote>
-      <p class="vg-note">Les mots du client : ils contiennent souvent d\u00e9j\u00e0 l\u2019indice d\u00e9cisif.</p>`;
-    if (pas === 2) return puces(v.observations);
-    if (pas === 3) return `
-      <div class="vg-jumeaux">
-        ${versFiche(v.fiche_soupcon, v.soupcon_titre, 'soupcon')}
-        <span class="vg-vs">contre</span>
-        ${versFiche(v.fiche_jumeau, v.jumeau_titre, 'jumeau')}
+  const etape = (n, corps, classe = '') => `
+    <section class="vg-etape ${classe}">
+      <div class="vg-etape-tete">
+        <span class="vg-etape-n">${n}</span>
+        <h4>${esc(ETAPES_VISITE[n - 1].titre)}</h4>
       </div>
-      ${v.detail ? `<p class="vg-detail"><em>Le d\u00e9tail qui les s\u00e9pare</em>${esc(v.detail)}</p>` : ''}`;
-    if (pas === 4) return puces(v.verifications);
-    if (pas === 5) return `
-      ${a ? `<span class="at-niveau at-niveau-${v.code_couleur}">${esc(a.mot)} \u00b7 ${esc(a.phrase)}</span>` : ''}
-      <p>${esc(v.diagnostic || '')}</p>
-      ${v.intervention ? `<p class="vg-inter"><em>Intervention conseill\u00e9e</em>${esc(v.intervention)}</p>` : ''}`;
-    // \u26a0 L'ERREUR ET LA LECON SONT DANS LA DERNIERE ETAPE, pas en pied de
-    // page : elles concluent le cas, et une visite qu'on parcourt pas a pas
-    // n'a plus de pied de page ou les poser.
-    return `
-      <blockquote class="vg-rapport">${esc(v.extrait_rapport || '')}</blockquote>
-      <button type="button" class="at-raz vg-copier" data-copier="${v.numero}">Copier ce paragraphe</button>
-      <div class="vg-double">
-        ${v.erreur ? `<div class="vg-erreur"><em>L\u2019erreur \u00e0 ne pas faire</em>${esc(v.erreur)}</div>` : ''}
-        ${v.lecon ? `<div class="vg-lecon"><em>La le\u00e7on</em>${esc(v.lecon)}</div>` : ''}
-      </div>`;
-  };
+      <div class="vg-etape-corps">${corps}</div>
+    </section>`;
 
   return `
     <div class="vg-cas">
+      <!-- \u26a0 LE RETOUR EST DEVANT, A GAUCHE, ET SEUL SUR SA LIGNE. Il etait
+           le dernier element du bandeau colore, apres les fleches : il s'y
+           lisait comme une mention et on ne le trouvait pas. -->
+      <div class="vgp-fil">
+        <button type="button" class="vgp-retour" data-sommaire="1">
+          \u2190 Toutes les visites guid\u00e9es</button>
+        ${etat.venuDe ? `<button type="button" class="vgp-retour est-revenir" data-revenir="1"
+          >\u2190 Retour ${esc(etat.venuDe.quoi)}</button>` : ''}
+      </div>
       <div class="at-bandeau${a ? ' est-' + v.code_couleur : ''}">
         ${jeton(v)}
         <div class="at-bandeau-t">
           <b>${esc(v.titre)}</b>
           <span>${esc(v.ville || '')}${v.contexte ? ' \u00b7 ' + esc(v.contexte) : ''}</span>
         </div>
+        ${a ? `<span class="at-niveau at-niveau-${v.code_couleur}">${esc(a.mot)} \u00b7 ${esc(a.phrase)}</span>` : ''}
         <span class="grow"></span>
         <div class="at-nav">
           <button type="button" class="at-fleche" data-voisine-visite="${avant ? avant.numero : ''}"
@@ -1110,49 +1092,46 @@ function unCas(v, liste, etat) {
           <button type="button" class="at-fleche" data-voisine-visite="${apres ? apres.numero : ''}"
             ${apres ? `title="${esc(num(apres.numero) + ' \u00b7 ' + apres.titre)}"` : 'disabled'}>\u203a</button>
         </div>
-        ${etat.venuDe ? `<button type="button" class="at-retour est-revenir" data-revenir="1"
-            >\u2190 Retour ${esc(etat.venuDe.quoi)}</button>` : ''}
-          <button type="button" class="at-retour" data-sommaire="1">\u2190 Les ${visites().length} visites</button>
       </div>
 
-      <!-- \u26a0 LA BARRE DIT LE CHEMIN ENTIER sans en donner le contenu : on
-           voit les six temps du raisonnement et ou l'on en est, sans lire le
-           diagnostic avant d'avoir cherche. Les etapes deja parcourues
-           redeviennent cliquables ; celles d'apres ne le sont pas. -->
-      <div class="vgp-barre" role="group" aria-label="Les six \u00e9tapes de la visite">
-        ${ETAPES_VISITE.map(e => `
-          <button type="button" class="vgp-pas${e.n === pas ? ' on' : e.n <= vu ? ' fait' : ' loin'}"
-                  data-pas="${e.n}" ${e.n > vu ? 'disabled' : ''}
-                  aria-current="${e.n === pas}" title="${esc(e.titre)}">
-            <span class="vgp-pas-n">${e.n}</span>
-            <span class="vgp-pas-t">${esc(e.court)}</span>
-          </button>`).join('')}
-      </div>
-
+      <!-- \u26a0 LES SIX ETAPES SONT UNE FRISE, EN UNE SEULE COLONNE. Six cartes
+           identiques empilees se liraient comme six rubriques independantes ;
+           un trait qui les relie dit qu'elles se SUIVENT, et c'est tout ce que
+           la methode enseigne. Deux colonnes mettaient le diagnostic a droite,
+           donc lisible avant la demande a gauche : l'ordre de lecture doit
+           etre l'ordre des etapes. -->
       <div class="vgp-corps${v.image ? ' a-photo' : ''}">
-        <!-- Une seule etape a l'ecran. La cle sur la section force le
-             navigateur a rejouer l'apparition quand on change d'etape. -->
-        <section class="vg-etape vgp-scene${pas === 5 ? ' est-' + (v.code_couleur || 'nul') : ''}"
-                 data-scene="${pas}">
-          <div class="vg-etape-tete">
-            <span class="vg-etape-n">${pas}</span>
-            <h4>${esc(ici.titre)}</h4>
-          </div>
-          <div class="vg-etape-corps">${scene()}</div>
-        </section>
-        <!-- \u26a0 LA PHOTO RESTE A COTE PENDANT TOUT LE PARCOURS : c'est le
-             chantier qu'on regarde pendant qu'on raisonne, pas une etape. -->
-        ${v.image ? '<div class="vg-photo" id="vg-photo"></div>' : ''}
-      </div>
-
-      <div class="vgp-nav">
-        <button type="button" class="vgp-b" data-recule="1" ${pas === 1 ? 'disabled' : ''}>\u2039 Pr\u00e9c\u00e9dent</button>
-        <span class="vgp-ou">\u00c9tape ${pas} sur ${ETAPES_VISITE.length} \u00b7 ${esc(ici.titre)}</span>
-        ${pas < ETAPES_VISITE.length
-          ? `<button type="button" class="vgp-b est-suite" data-avance="1">Suivant \u203a</button>`
-          : apres
-            ? `<button type="button" class="vgp-b est-suite" data-voisine-visite="${apres.numero}">Visite suivante \u203a</button>`
-            : `<button type="button" class="vgp-b est-suite" data-sommaire="1">Revenir aux visites</button>`}
+        <div class="vg-frise">
+          ${etape(1, `
+            <blockquote class="vg-citation">${esc(v.demande || '')}</blockquote>
+            <p class="vg-note">Les mots du client : ils contiennent souvent d\u00e9j\u00e0 l\u2019indice d\u00e9cisif.</p>`)}
+          ${etape(2, puces(v.observations))}
+          ${etape(3, `
+            <div class="vg-jumeaux">
+              ${versFiche(v.fiche_soupcon, v.soupcon_titre, 'soupcon')}
+              <span class="vg-vs">contre</span>
+              ${versFiche(v.fiche_jumeau, v.jumeau_titre, 'jumeau')}
+            </div>
+            ${v.detail ? `<p class="vg-detail"><em>Le d\u00e9tail qui les s\u00e9pare</em>${esc(v.detail)}</p>` : ''}`)}
+          ${etape(4, puces(v.verifications))}
+          ${etape(5, `
+            ${a ? `<span class="at-niveau at-niveau-${v.code_couleur}">${esc(a.mot)} \u00b7 ${esc(a.phrase)}</span>` : ''}
+            <p>${esc(v.diagnostic || '')}</p>
+            ${v.intervention ? `<p class="vg-inter"><em>Intervention conseill\u00e9e</em>${esc(v.intervention)}</p>` : ''}`,
+            'est-' + (v.code_couleur || 'nul'))}
+          ${etape(6, `
+            <blockquote class="vg-rapport">${esc(v.extrait_rapport || '')}</blockquote>
+            <button type="button" class="at-raz vg-copier" data-copier="${v.numero}">Copier ce paragraphe</button>
+            <div class="vg-double">
+              ${v.erreur ? `<div class="vg-erreur"><em>L\u2019erreur \u00e0 ne pas faire</em>${esc(v.erreur)}</div>` : ''}
+              ${v.lecon ? `<div class="vg-lecon"><em>La le\u00e7on</em>${esc(v.lecon)}</div>` : ''}
+            </div>`)}
+        </div>
+        <!-- \u26a0 LA PHOTO EST HORS DE LA FRISE : ce n'est pas une etape du
+             raisonnement, et le trait qui relie les etapes la longeait sur
+             toute sa hauteur comme si elle en etait une. Elle reste a l'ecran
+             pendant qu'on descend. -->
+        ${v.image ? '<div class="vg-photo vgp-collee" id="vg-photo"></div>' : ''}
       </div>
     </div>`;
 }
@@ -1211,9 +1190,7 @@ function lier(root, etat, dessine, aller) {
     const n = Number(b.dataset.voisine);
     if (n) aller(() => { etat.ouverte = n; });
   });
-  // \u26a0 OUVRIR UNE VISITE LA REPREND AU DEBUT. Garder l'etape de la visite
-  // precedente ouvrirait la suivante sur son diagnostic.
-  const ouvrirVisite = (n) => aller(() => { etat.ouverte = n; etat.etape = 1; etat.etapeMax = 1; });
+  const ouvrirVisite = (n) => aller(() => { etat.ouverte = n; });
   root.querySelectorAll('[data-visite]').forEach(b => b.onclick = () => {
     ouvrirVisite(Number(b.dataset.visite));
   });
@@ -1221,18 +1198,6 @@ function lier(root, etat, dessine, aller) {
     const n = Number(b.dataset.voisineVisite);
     if (n) ouvrirVisite(n);
   });
-  // Avancer, reculer, ou revenir a une etape deja parcourue. Le maximum
-  // atteint ne redescend jamais : reculer puis revenir ne reverrouille rien.
-  const allerA = (n) => {
-    etat.etape = Math.min(ETAPES_VISITE.length, Math.max(1, n));
-    etat.etapeMax = Math.max(etat.etapeMax || 1, etat.etape);
-    dessine();
-  };
-  root.querySelectorAll('[data-pas]').forEach(b => b.onclick = () => allerA(Number(b.dataset.pas)));
-  const avance = root.querySelector('[data-avance]');
-  if (avance) avance.onclick = () => allerA((etat.etape || 1) + 1);
-  const recule = root.querySelector('[data-recule]');
-  if (recule) recule.onclick = () => allerA((etat.etape || 1) - 1);
   // ⚠ LE PARAGRAPHE DU RAPPORT SE COPIE : c'est son usage, il est écrit pour
   // être collé dans un rapport et adapté. Le sélectionner à la souris dans
   // une citation de dix lignes rate un mot une fois sur deux.
