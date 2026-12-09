@@ -7382,7 +7382,12 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
    emporte cinq regles sans qu'aucun controle de rendu ne le voie.
    ===================================================================== */
 
-.am-corps { max-width: 1000px; margin: 0 auto; }
+/* ⚠ TOUTE LA LARGEUR DE LA FENÊTRE, comme les deux écrans de visite
+   (09/12/2026, Élodie : « je veux que ça prenne toute la largeur de
+   l'écran »). Cet écran-ci était resté borné à 1000 px et centré : à côté
+   de la check-list de visite élargie, les deux se lisaient comme deux
+   applications. Le sommaire de gauche remplit le vide. */
+.am-corps { width: 100%; margin: 0 auto; }
 .am-intro { max-width: 700px; margin: 0 0 16px; color: var(--muted); font-size: 13px; }
 .am-note { margin: 10px 0 0; color: var(--muted-2); font-size: 12px; }
 
@@ -7426,8 +7431,14 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
 .am-carte-c .est-frontiere { color: var(--amber); }
 
 /* ---- le bandeau de la mission --------------------------------------- */
+/* ⚠ `width: 100%` EST INDISPENSABLE, et la borne retirée ne suffisait pas :
+   le parent est une colonne flex, donc avec `margin: 0 auto` et sans largeur
+   l'élément ne s'étire plus — il prend sa largeur MINIMALE de contenu. Mesuré
+   juste après le retrait de la borne : 753 px dans une colonne de 1085, le
+   bandeau plus étroit que le sommaire placé sous lui. Même piège que
+   `.cl-releve` et `.rp-tete`. */
 .am-tete {
-  max-width: 1000px; margin: 0 auto 16px; padding: 15px 18px 14px;
+  width: 100%; margin: 0 auto 16px; padding: 15px 18px 14px;
   border: 1px solid var(--line); border-radius: var(--radius);
   background: linear-gradient(180deg, var(--accent-soft), var(--card) 78%);
 }
@@ -7454,30 +7465,16 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
 }
 .am-garde b { display: block; margin-bottom: 2px; }
 
-/* ---- la barre des six phases ---------------------------------------- */
-.am-barre { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
-.am-phase {
-  display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font: inherit;
-  border: 1px solid var(--line); background: var(--card); border-radius: 10px;
-  padding: 7px 12px 7px 7px; font-size: 12.5px; color: var(--muted);
-  transition: border-color .12s, color .12s, background .12s;
-}
-.am-phase:hover { border-color: var(--line-strong); color: var(--text); }
-.am-phase.on {
-  border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); font-weight: 600;
-}
-.am-phase-n {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; border-radius: 7px; flex: none;
-  background: var(--muted-soft); color: var(--muted-2); font-weight: 700; font-size: 11.5px;
-}
-.am-phase.on .am-phase-n { background: var(--accent); color: var(--on-accent); }
-.am-phase.est-complete .am-phase-n { background: var(--green); color: #fff; }
-.am-phase.est-complete { border-color: color-mix(in srgb, var(--green) 30%, transparent); }
-/* Une phase qui porte une vigilance le dit meme quand elle est complete :
-   « tout est traite » et « tout va bien » ne sont pas la meme chose. */
-.am-phase.est-alerte .am-phase-c { color: var(--red); font-weight: 700; }
-.am-phase-c { font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--muted-2); }
+/* ---- la barre des six phases : RETIRÉE le 09/12/2026 -----------------
+   Elle est devenue le sommaire de gauche, et ce sommaire est celui de la
+   check-list de visite — `.cl-som` / `.cl-zone`, pas un jumeau en `.am-`.
+   Deux feuilles jumelles divergent : celle-ci n'avait pas suivi la maquette D
+   du matin même, et les deux écrans ne se ressemblaient plus.
+
+   Ce que portait l'ancienne barre et que le sommaire garde : une phase qui
+   porte une vigilance le dit MÊME COMPLÈTE (badge vert ✓ et pastille rouge
+   ensemble) — « tout est traité » et « tout va bien » ne sont pas la même
+   chose. */
 
 /* ---- la phase ouverte ------------------------------------------------ */
 .am-sec {
@@ -7595,8 +7592,6 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
 @media screen and (max-width: 760px) {
   .am-liste { grid-template-columns: 1fr; }
   .am-tete, .am-sec, .am-jalons { padding-left: 13px; padding-right: 13px; }
-  .am-phase-t { display: none; }
-  .am-phase { padding: 7px 10px 7px 7px; }
   .am-p-d { grid-template-columns: 1fr; }
   .am-b-annule { margin-left: 0; width: 100%; }
 }

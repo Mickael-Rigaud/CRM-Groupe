@@ -77,7 +77,11 @@ const euros = (n) => (Number(n) || 0).toLocaleString('fr-FR', { maximumFractionD
 const lireAdresse = () => {
   const p = new URLSearchParams(location.hash.split('?')[1] || '');
   const n = (v) => { const x = Number(v); return Number.isFinite(x) && x > 0 ? x : null; };
-  return { ouvert: p.get('mission') || null, phase: n(p.get('phase')) ?? 1 };
+  // `somOuvert` ne va PAS dans l'adresse : c'est un geste du téléphone, pas un
+  // endroit de la mission. Un lien envoyé à quelqu'un ne doit pas lui ouvrir
+  // un repli.
+  return { ouvert: p.get('mission') || null, phase: n(p.get('phase')) ?? 1,
+    somOuvert: false };
 };
 
 // `replaceState`, jamais `pushState` : cocher vingt points empilerait vingt
@@ -166,6 +170,44 @@ function bandeau(deal, b, f) {
     </div>`;
 }
 
+// ⚠ LE SOMMAIRE DES PHASES — MÊME FORME QUE LA CHECK-LIST DE VISITE
+// (maquette D, validée le 09/12/2026 sur `btp-checklist.js`, reportée ici le
+// 09/12/2026 : « je pensais qu'elle avait été modifiée en même temps »).
+// Il réemploie les classes `.cl-som` / `.cl-zone` de cet écran-là, EXPRÈS :
+// deux feuilles de style jumelles finissent toujours par diverger, et c'est
+// exactement ce qui vient d'arriver. La barre horizontale qu'il remplace
+// cachait le titre des phases sur téléphone (`.am-phase-t { display: none }`)
+// — il ne restait qu'un numéro et un ratio.
+function sommairePhases(phases, courante) {
+  const ligne = (p) => `
+    <button type="button" class="cl-zone${p.num === courante.num ? ' on' : ''}${
+      p.complete ? ' est-finie' : ''}${p.alertes ? ' a-des-anomalies' : ''}"
+            data-phase="${p.num}" aria-pressed="${p.num === courante.num}"
+            title="${p.traites}/${p.attendus} traités${p.alertes
+              ? ` · ${p.alertes} point${p.alertes > 1 ? 's' : ''} de vigilance` : ''}">
+      <span class="cl-zone-n">${p.complete ? '✓' : p.num}</span>
+      <span class="cl-zone-dit">
+        <span class="cl-zone-t">${esc(p.label)}</span>
+        <span class="cl-zone-jauge"><i style="width:${
+          p.attendus ? Math.round(p.traites / p.attendus * 100) : 0}%"></i></span>
+      </span>
+      <span class="cl-zone-avance">${p.traites}/${p.attendus}</span>
+    </button>`;
+  return `
+    <div class="cl-som${etat.somOuvert ? '' : ' est-ferme'}">
+      <p class="cl-som-t">${phases.length} phase${phases.length > 1 ? 's' : ''}</p>
+      <button type="button" class="cl-zone cl-repli" data-repli="1"
+              aria-expanded="${etat.somOuvert ? 'true' : 'false'}">
+        <span class="cl-zone-n">${courante.num}</span>
+        <span class="cl-zone-dit">
+          <span class="cl-zone-t">${esc(courante.label)}</span>
+        </span>
+        <span class="cl-som-voir">${etat.somOuvert ? 'replier ▴' : 'tout voir ▾'}</span>
+      </button>
+      <div class="cl-som-liste">${phases.map(ligne).join('')}</div>
+    </div>`;
+}
+
 // Les jalons de facturation : ce qui devait être fait avant d'appeler l'argent.
 function blocJalons(deal) {
   const jalons = jalonsAmo(deal);
@@ -242,16 +284,9 @@ function vueMission(deal) {
   return `
     ${bandeau(deal, b, f)}
     <div class="am-corps">
-      <div class="am-barre">
-        ${phases.map(p => `
-          <button type="button" class="am-phase ${p.num === courante.num ? 'on' : ''}
-                  ${p.complete ? 'est-complete' : ''} ${p.alertes ? 'est-alerte' : ''}"
-                  data-phase="${p.num}">
-            <span class="am-phase-n">${p.num}</span>
-            <span class="am-phase-t">${esc(p.label)}</span>
-            <span class="am-phase-c">${p.traites}/${p.attendus}</span>
-          </button>`).join('')}
-      </div>
+      <div class="cl-plan">
+      ${sommairePhases(phases, courante)}
+      <div class="cl-colonne">
 
       <section class="am-sec">
         <div class="am-sec-h">
@@ -265,6 +300,8 @@ function vueMission(deal) {
       </section>
 
       ${blocJalons(deal)}
+      </div>
+      </div>
     </div>`;
 }
 
@@ -305,7 +342,12 @@ export const btpAmoChecklistPage = {
 
       q('[data-liste]').forEach(b => b.onclick = () => { etat.ouvert = null; dessine(); });
       q('[data-phase]').forEach(b => b.onclick = () => {
-        etat.phase = Number(b.dataset.phase); dessine();
+        // Choisir une phase referme le repli du téléphone : sinon il faudrait
+        // deux gestes pour un.
+        etat.phase = Number(b.dataset.phase); etat.somOuvert = false; dessine();
+      });
+      q('[data-repli]').forEach(b => b.onclick = () => {
+        etat.somOuvert = !etat.somOuvert; dessine();
       });
 
       q('.am-p').forEach(bloc => {
