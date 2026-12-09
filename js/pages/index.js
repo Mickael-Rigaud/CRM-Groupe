@@ -112,6 +112,9 @@ export const pages = {
   'btp_expertise-rapport': ecran('./btp-rapport.js', 'btpRapportPage'),
   'btp_amo-checklist': ecran('./btp-amo-checklist.js', 'btpAmoChecklistPage'),
   'btp_amo-rapport': ecran('./btp-amo-rapport.js', 'btpRapportAmoPage'),
+  // Le compte rendu de VISITE AMO (lot 16) : plusieurs par mission, la ou le
+  // rapport ci-dessus est unique et se reedite. Deux ecrans, deux livrables.
+  'btp_amo-visite': ecran('./btp-amo-visite.js', 'btpVisiteAmoPage'),
   btp_atlas: ecran('./btp-atlas.js', 'btpAtlasPage'),
   courtage_home: ecran('./courtage.js', 'courtageHomePage'),
   courtage_base: ecran('./courtage.js', 'courtageBasePage'),

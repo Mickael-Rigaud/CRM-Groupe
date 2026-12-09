@@ -488,6 +488,50 @@ export const SEED = {
       lieu_signature: 'Nice', date_signature: day(-20), statut: 'brouillon' },
   ],
 
+  // Deux visites de chantier sur la meme mission AMO, pour que l'ecran se voie
+  // avec sa liste et pas seulement avec une ligne. ⚠ CONTENU INVENTE, comme
+  // tout ce fichier : aucune observation reelle de client n'entre dans un
+  // depot public.
+  btp_amo_visites: [
+    { id: 'av1', deal_id: 'd8b', date_visite: day(-34),
+      objet: 'Point de chantier n\u00b0 3 \u2014 reprise des appuis de fenetre signalee au point precedent, et avancement du lot facade.',
+      participants: 'M. Alvarez (maitre d\u2019ouvrage), Sud Facades (M. Riva, conducteur de travaux), BTP Expertise',
+      conclusions: 'L\u2019avancement du lot facade est conforme au calendrier. Deux reprises sont demandees avant la prochaine situation.',
+      suite: 'L\u2019entreprise transmet son plan de calepinage sous huitaine. Le maitre d\u2019ouvrage tranche sur la teinte de l\u2019enduit.',
+      prochaine_visite: day(-6), lieu_signature: 'Nice', date_signature: day(-33),
+      statut: 'finalise' },
+    { id: 'av2', deal_id: 'd8b', date_visite: day(-6),
+      objet: 'Point de chantier n\u00b0 4 \u2014 verification des reprises demandees le mois dernier.',
+      participants: 'Sud Facades (M. Riva), BTP Expertise',
+      conclusions: null, suite: null, prochaine_visite: null,
+      lieu_signature: null, date_signature: null, statut: 'brouillon' },
+  ],
+
+  btp_amo_observations: [
+    { id: 'ao1', visite_id: 'av1', rang: 1, lot: 'Facade sud',
+      libelle: 'Appuis de fenetre sans rejingot au premier etage',
+      constat: 'Trois appuis sur quatre sont coules sans rejingot ni larmier. L\u2019eau de pluie revient sur la menuiserie au lieu d\u2019etre rejetee.',
+      preconisation: 'Reprise des appuis avant la pose des menuiseries. Un rejingot et un larmier sont attendus par le DTU 20.1.',
+      vigilance: true, photos: [] },
+    { id: 'ao2', visite_id: 'av1', rang: 2, lot: 'Facade sud',
+      libelle: 'Enduit : nuancier non arrete',
+      constat: 'L\u2019entreprise attend la teinte depuis la reunion du 12. Le planning la demande avant la fin du mois.',
+      preconisation: 'Le maitre d\u2019ouvrage arrete la teinte sur le nuancier remis, et l\u2019entreprise la confirme par ecrit.',
+      vigilance: false, photos: [] },
+    { id: 'ao3', visite_id: 'av1', rang: 3, lot: 'Echafaudage',
+      libelle: 'Garde-corps demonte au niveau 2',
+      constat: 'Une travee du garde-corps est retiree cote rue, sans balisage au pied.',
+      preconisation: 'Remise en place immediate. Le point est a signaler par ecrit a l\u2019entreprise et porte au registre.',
+      vigilance: true, photos: [] },
+    { id: 'ao4', visite_id: 'av2', rang: 1, lot: 'Facade sud',
+      libelle: 'Appuis de fenetre : reprise executee',
+      constat: 'Les quatre appuis sont repris avec rejingot et larmier. La pente est conforme.',
+      preconisation: null, vigilance: false, photos: [] },
+    { id: 'ao5', visite_id: 'av2', rang: 2, lot: 'Enduit',
+      libelle: 'Teinte posee sans confirmation ecrite',
+      constat: null, preconisation: null, vigilance: false, photos: [] },
+  ],
+
   dtu_sheets: [
     // Une fiche reecrite par la veille et une simplement verifiee : sans les
     // deux, le bandeau n'etait essayable que sur la production.

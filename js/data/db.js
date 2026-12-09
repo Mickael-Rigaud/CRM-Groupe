@@ -62,6 +62,11 @@ export const TABLES = ['profiles', 'organisations', 'contacts', 'deals', 'activi
   // dans `btp_amo_suivi`, dates et signes. Un seul rapport par mission — il se
   // reedite a chaque jalon, il ne se duplique pas.
   'btp_amo_rapports',
+  // Les visites d'une mission AMO et leurs observations. ⚠ PLUSIEURS PAR
+  // MISSION, contrairement au rapport juste au-dessus : une visite est un
+  // moment date, elle ne se reedite pas le mois suivant. Les photos, elles,
+  // vivent dans le seau `btp-amo-visites` et non dans une table.
+  'btp_amo_visites', 'btp_amo_observations',
   // espace RGD Renova : le relevé déposé toutes les 30 min par son worker.
   // Cloudflare D1 reste la source ; ces tables en sont le reflet, personne
   // n'y écrit depuis le CRM tant que la migration n'est pas terminée.

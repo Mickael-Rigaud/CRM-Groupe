@@ -7142,7 +7142,120 @@ button.rp-cpt:hover { background: rgba(255,255,255,.26); transform: translateY(-
 .rp-reste-ph li { margin: 3px 0; font-size: 12.5px; }
 
 /* Le compteur de vigilances du bandeau : le seul qui change de couleur. */
-.rp-cpt.est-alerte b { color: var(--red); }
+/* ⚠ PAS `color: var(--red)` SUR LE CHIFFRE : le bandeau est bleu nuit, et un
+   rouge plein y disparaissait presque (vu sur la capture du 09/12/2026, pas
+   deduit). C'est la PASTILLE qui se teinte, le chiffre reste blanc. */
+.rp-cpt.est-alerte {
+  background: color-mix(in srgb, var(--red) 46%, transparent);
+  border-color: color-mix(in srgb, var(--red) 62%, transparent);
+  color: rgba(255,255,255,.92);
+}
+.rp-cpt.est-alerte b { color: #fff; }
+
+/* ====================================================================== */
+/* Le compte rendu de VISITE AMO (lot 16).                                */
+/* ⚠ RIEN ICI NE TOUCHE AU DOCUMENT : il reprend `.rp-doc-*` et son variant
+   `.est-amo` tels quels, et les trois familles qui suivent ne servent qu'aux
+   ecrans de saisie. Un document du cabinet qui se mettrait a diverger du
+   rapport de suivi se lirait comme un autre cabinet. */
+
+/* ---- la liste des visites d'une mission ---- */
+.vi-liste { display: grid; gap: 8px; }
+.vi-l {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) auto auto;
+  align-items: center; gap: 12px;
+  padding: 11px 14px; border-radius: 12px; cursor: pointer;
+  background: var(--card-2); border: 1px solid var(--line);
+  transition: border-color .14s, transform .14s;
+}
+.vi-l:hover, .vi-l:focus-visible { border-color: var(--orange); transform: translateY(-1px); }
+.vi-d b { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vi-t { min-width: 0; }
+/* ⚠ UNE SEULE LIGNE POUR L'OBJET : il peut faire deux phrases, et une ligne
+   de visite qui double de hauteur casse l'alignement de toute la liste. */
+.vi-t b {
+  display: block; font-size: 13.5px; font-weight: 650;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.vi-t span {
+  display: block; font-size: 11.5px; color: var(--muted);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.vi-c { display: flex; gap: 14px; }
+.vi-c span { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vi-c span em {
+  display: block; font-style: normal; font-size: 10px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: .04em; color: var(--muted-2);
+}
+.vi-c .est-alerte { color: var(--red); }
+.vi-e {
+  padding: 3px 9px; border-radius: 999px; font-size: 10.5px; font-weight: 700;
+  background: var(--muted-soft); color: var(--muted-2);
+}
+.vi-e.est-fini { background: color-mix(in srgb, var(--green) 14%, transparent); color: var(--green); }
+
+/* ---- une observation en cours de saisie ---- */
+.ov-liste { display: grid; gap: 12px; }
+.ov {
+  border-radius: 13px; overflow: hidden;
+  background: var(--card-2); border: 1px solid var(--line);
+}
+/* Le liseré gauche dit d'un coup d'œil lesquelles remonteront dans le
+   tableau de fin : la case a cocher, elle, est a l'interieur. */
+.ov.est-vigilance { border-left: 3px solid var(--red); }
+.ov-h {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 11px; border-bottom: 1px solid var(--line);
+}
+.ov-n {
+  flex: 0 0 auto; width: 26px; height: 26px; border-radius: 8px;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800;
+  background: color-mix(in srgb, var(--orange) 16%, transparent); color: var(--orange);
+  font-variant-numeric: tabular-nums;
+}
+.ov-lib {
+  flex: 1 1 auto; min-width: 0; font-size: 13.5px; font-weight: 600;
+  padding: 7px 10px; border-radius: 9px;
+  background: var(--card); border: 1px solid var(--line); color: var(--text);
+}
+.ov-lib:focus { outline: none; border-color: var(--orange); }
+.ov-outils { flex: 0 0 auto; display: flex; gap: 4px; }
+.ov-b {
+  width: 28px; height: 28px; border-radius: 8px; cursor: pointer;
+  background: var(--card); border: 1px solid var(--line); color: var(--muted);
+  font-size: 13px; line-height: 1;
+}
+.ov-b:hover:not(:disabled) { border-color: var(--orange); color: var(--text); }
+.ov-b:disabled { opacity: .35; cursor: default; }
+.ov-b.est-suppr:hover { border-color: var(--red); color: var(--red); }
+.ov-c { padding: 12px; display: grid; gap: 12px; }
+.ov-txt { display: grid; gap: 10px; }
+.ov-vig { align-self: end; }
+.ov-bascule {
+  display: flex; align-items: center; gap: 8px; cursor: pointer;
+  padding: 8px 10px; border-radius: 9px;
+  background: var(--card); border: 1px solid var(--line);
+}
+.ov-bascule input { width: 16px; height: 16px; accent-color: var(--red); }
+.ov-bascule span { font-size: 12px; color: var(--muted); }
+.ov.est-vigilance .ov-bascule span { color: var(--red); font-weight: 600; }
+/* Les vignettes reprennent `.cl-vignette` de la check-list : meme geste,
+   meme taille au doigt, et une seule famille a maintenir. */
+.ov-ph { display: flex; flex-wrap: wrap; gap: 8px; }
+
+@media screen and (max-width: 760px) {
+  /* Sur un telephone, la ligne de visite s'empile : la date et le libelle
+     restent, les compteurs passent dessous. */
+  .vi-l { grid-template-columns: 70px minmax(0, 1fr); row-gap: 8px; }
+  .vi-c { grid-column: 1 / -1; }
+  .vi-e { grid-column: 1 / -1; justify-self: start; }
+  /* ⚠ LE LIBELLE PASSE SUR SA PROPRE LIGNE : a cote des trois boutons il ne
+     montrait plus que « Appuis de fenetr », et c'est le champ qu'on relit le
+     plus souvent en reprenant une observation. */
+  .ov-h { flex-wrap: wrap; }
+  .ov-lib { order: 3; flex: 1 0 100%; }
+  .ov-outils { margin-left: auto; }
+}
 
 @media screen and (max-width: 760px) {
   /* La jauge et le contenu de la phase sortent : sur un telephone, le

@@ -141,6 +141,7 @@ function vueDemarrer(deal) {
           Le rapport les reprendra tels quels&nbsp;: il ne reste à écrire que
           l'objet, le périmètre et les conclusions.</p>
         <button type="button" class="btn primary" data-demarrer>Ouvrir le rapport</button>
+        <a class="btn ghost" href="#/btp/amo-visite?mission=${esc(deal.id)}">Comptes rendus de visite</a>
         <button type="button" class="btn ghost" data-liste>Toutes les missions</button>
       </div>
     </div>`;
@@ -477,6 +478,7 @@ function barreBasse(ctx) {
         ? 'Rapport <b>finalisé</b>' : 'Brouillon <b>enregistré</b>'}${rap.date_signature
         ? ` · daté du ${esc(jour(rap.date_signature))}` : ''}</span>
       <a class="btn ghost" href="#/btp/amo-checklist?mission=${esc(ctx.deal.id)}">Ouvrir la check-list</a>
+      <a class="btn ghost" href="#/btp/amo-visite?mission=${esc(ctx.deal.id)}">Visites</a>
       <button type="button" class="btn" data-apercu>Aperçu du document</button>
     </div>`;
 }

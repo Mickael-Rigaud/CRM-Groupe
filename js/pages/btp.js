@@ -594,10 +594,10 @@ const MISSIONS = {
 // page sur leur onglet, donc aucun lien déjà parti ne meurt.
 export const HASH_MISSIONS = '#/btp/missions';
 // Ce que le menu doit allumer : la page, les deux anciennes adresses et les
-// quatre outils, qui n'ont plus d'entrée à eux.
+// cinq outils, qui n'ont plus d'entrée à eux.
 const HASHS_MISSIONS = [HASH_MISSIONS, '#/btp/expertise', '#/btp/amo',
   '#/btp/expertise-checklist', '#/btp/expertise-rapport',
-  '#/btp/amo-checklist', '#/btp/amo-rapport'];
+  '#/btp/amo-checklist', '#/btp/amo-rapport', '#/btp/amo-visite'];
 
 // ⚠ `OUTILS` A ÉTÉ SUPPRIMÉ LE 08/12/2026, et c'est voulu : la table des deux
 // outils d'un métier n'avait plus qu'un lecteur, l'en-tête du pipeline, et les
