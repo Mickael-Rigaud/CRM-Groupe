@@ -132,7 +132,14 @@ const entreeOnglet = (o, actif) => {
 // par chargé d'affaires). Les trois autres passent `undefined` et ne bougent pas.
 // Il vit dans l'EN-TÊTE, à côté de la date : un réglage qui change ce que montre
 // l'écran entier n'a pas sa place dans le corps d'un seul écran.
-export function coquilleEspace({ cle, marque, baseline = '', onglets, actif, titre, corps, commandes = '' }) {
+// ⚠ `teteProfonde` N'EST PAS UN GOÛT, C'EST UNE FAMILLE D'ÉCRANS. Les
+// check-lists et les rapports du cabinet portent un bandeau bleu profond
+// derrière leur titre (Élodie, 09/12/2026) : ce sont les écrans où l'on
+// FABRIQUE un document, et le bandeau les sépare des écrans où l'on consulte.
+// Il se demande par le cadre de l'espace (`cadreDocBtp`), pas écran par écran
+// — treize appels à `cadre()` qui doivent tous dire la même chose finissent
+// par ne plus la dire.
+export function coquilleEspace({ cle, marque, baseline = '', onglets, actif, titre, corps, commandes = '', teteProfonde = false }) {
   // Un écran qui désigne un onglet inexistant n'échoue pas : il s'affiche avec
   // un menu où RIEN n'est marqué, et personne ne sait plus où il se trouve.
   // C'est arrivé le 21/09/2026 — la vue d'ensemble RGD déclarait
@@ -177,7 +184,7 @@ export function coquilleEspace({ cle, marque, baseline = '', onglets, actif, tit
       </nav>
     </aside>
     <div class="esp-main">
-      <header class="esp-head">
+      <header class="esp-head${teteProfonde ? ' est-profonde' : ''}">
         <h1>${esc(titre)}</h1>
         ${commandes}
         <div class="datepill"><span>Aujourd&rsquo;hui</span>${DATE_DU_JOUR()}</div>

@@ -213,12 +213,22 @@ const sansDirectionBtp = (liste) => liste
 // direction et ne porte rien d'un chargé d'affaires, donc pas de vue par personne.
 const SANS_VUE_BTP = ['#/btp/communication', '#/btp/analyse'];
 
-export const cadreBtp = (actif, titre, corps) => coquilleEspace({
+export const cadreBtp = (actif, titre, corps, reglages = {}) => coquilleEspace({
   actif, titre, corps: (SANS_VUE_BTP.includes(actif) ? '' : bandeauVueBtp()) + corps,
   commandes: SANS_VUE_BTP.includes(actif) ? undefined : selecteurVueBtp(),
   cle: KEY, marque: act().label, baseline: 'Expertise et conseil bâtiment',
   onglets: scope.isDirection ? ONGLETS : sansDirectionBtp(ONGLETS),
+  ...reglages,
 });
+
+// ⚠ LE CADRE DES ÉCRANS OÙ L'ON FABRIQUE UN DOCUMENT : les deux check-lists
+// et les quatre rapports du cabinet. Leur titre s'inscrit sur un bandeau bleu
+// profond, celui du menu (Élodie, 09/12/2026). Il se demande en changeant
+// UNE ligne — l'import — et pas en ajoutant un argument aux treize appels à
+// `cadre()` que ces six écrans se partagent : un réglage à cocher treize fois
+// finit toujours par manquer quelque part.
+export const cadreDocBtp = (actif, titre, corps) =>
+  cadreBtp(actif, titre, corps, { teteProfonde: true });
 
 // ⚠ L'ÉCOUTEUR EST POSÉ UNE SEULE FOIS, SUR LE DOCUMENT, et pas sur le champ :
 // l'en-tête est réécrit à chaque `draw()` d'un écran, donc un gestionnaire

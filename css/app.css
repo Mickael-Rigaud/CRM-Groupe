@@ -1656,6 +1656,29 @@ button.esp-side-titre { background: none; border: 0; font-family: inherit; color
 .esp-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .esp-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 20px 28px; background: var(--card); border-bottom: 1px solid var(--line); }
 .esp-head h1 { font-family: var(--font-display); font-size: 25px; font-weight: 700; margin: 0; letter-spacing: -.02em; }
+/* ---- le bandeau profond des écrans de document (09/12/2026) -----------
+   Élodie : « pour les deux check-list et rapport je veux un mini bandeau bleu
+   foncé en fond du titre de l'écran ». C'est le bleu du menu latéral
+   (`--accent-ink`, #004B62 dans l'espace du cabinet) : la bande prolonge le
+   menu au lieu de poser une deuxième couleur à côté de lui, et c'est déjà
+   celui des en-têtes de document (`--rp-a`).
+
+   ⚠ `--on-accent` NE CONVIENT PAS POUR LE TEXTE ICI : dans cet espace il
+   vaut #00455B, un bleu sombre — il est pensé pour un fond `--accent` clair
+   (#00BBF6). Sur le bandeau profond il faut du blanc franc.
+
+   ⚠ CE QUI VIT DANS L'EN-TÊTE SUIT : le sélecteur de vue et la pastille du
+   jour y sont posés sur fond clair. Laissés tels quels, deux cartouches
+   blancs flottaient sur la bande. */
+.esp-head.est-profonde { background: var(--accent-ink); border-bottom-color: rgba(255,255,255,.14); }
+.esp-head.est-profonde h1 { color: #fff; }
+.esp-head.est-profonde .esp-vue > span { color: rgba(255,255,255,.7); }
+.esp-head.est-profonde .esp-vue select {
+  background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.24); }
+.esp-head.est-profonde .esp-vue.est-filtree select {
+  background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.45); }
+.esp-head.est-profonde .datepill {
+  background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.2); color: #fff; }
 .esp-body { flex: 1; padding: 22px 28px 50px; display: flex; flex-direction: column; gap: 18px; }
 /* Une seule pastille de date à l'écran : celle de la structure */
 body:has(.esp-app) .subnav .datepill { display: none; }

@@ -25,7 +25,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { esc, toast, confirm as confirmer, openModal, closeModal } from '../ui.js';
 import { poserEspace } from './espace.js';
-import { cadreBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
+import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
 import { ALERTE } from './btp-atlas.js';
 // ⚠ EMPRUNTÉES À LA CHECK-LIST, PAS RECOPIÉES : une planche de l'atlas doit
 // s'ouvrir de la même façon dans les deux écrans, et deux copies auraient cessé
