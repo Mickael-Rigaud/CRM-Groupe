@@ -191,6 +191,11 @@ const STYLE_FICHE_BTP = `<style>
 .est-amo .fpb-outil:hover { box-shadow: 0 9px 18px -7px #F27A00; }
 .fpb-outil:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 9px 18px -7px var(--m-encre, #00729F); color: #fff; }
 .fpb-outil:active { transform: none; }
+/* « Modifier » en haut, d'une autre couleur que les outils (09/12/2026,
+   Élodie) : un vert franc, qui se distingue du bleu de l'expertise comme de
+   l'orange de l'AMO. Placé après la règle AMO pour la battre. */
+.fpb-outils .fpb-modifier, .est-amo .fpb-outils .fpb-modifier { background: linear-gradient(135deg, #2FC88A, #0E8F5C); box-shadow: 0 6px 14px -6px #0E8F5C; }
+.fpb-outils .fpb-modifier:hover, .est-amo .fpb-outils .fpb-modifier:hover { box-shadow: 0 9px 18px -7px #0E8F5C; }
 /* Le responsable se choisit sur place : la liste a l'air d'une valeur tant
    qu'on ne la touche pas, et « À attribuer » garde sa couleur d'alerte. */
 .fpb-val .fpb-resp { width: 100%; border: 0; background: transparent; font: inherit; font-weight: 600; color: var(--text); cursor: pointer; padding: 0; }
@@ -968,7 +973,7 @@ export function openDeal(id, onChange) {
        n'apparaissait, en pied de fiche, qu'une fois la fiche projet
        enregistrée — c'est elle qui fige la copie qu'on imprime. Une affaire
        arrivée du site n'en a pas encore : le bouton ouvre alors « Modifier »,
-       et le dit, plutôt que de disparaître. */ ''}<button type="button" class="fpb-outil" id="d-fiche">Fiche de mission</button></div>
+       et le dit, plutôt que de disparaître. */ ''}<button type="button" class="fpb-outil" id="d-fiche">Fiche de mission</button><button type="button" class="fpb-outil fpb-modifier" id="d-edit">Modifier</button></div>
             <!-- ⚠ LA FACTURATION RESTE DERRIERE SON ONGLET (25/09/2026) : six
                  lignes de chiffres et le bloc Henrri au milieu du dossier
                  noyaient le projet. L'onglet n'était pas dans la maquette ;
@@ -1067,7 +1072,7 @@ export function openDeal(id, onChange) {
           <div class="fpb-pied">
             ${/* Plus de « Changer de responsable » ici (09/12/2026) : le champ
                  Responsable de la rubrique 1 fait la même chose, sur place. */ ''}
-            <button class="btn ghost sm" id="d-edit">✎ Modifier</button>
+            ${/* « Modifier » est monté en haut, à côté des outils (09/12/2026). */ ''}
             <button class="btn ghost sm danger" id="d-del">🗑 Mettre à la corbeille</button>
             <span class="fpb-espace"></span>
             <span class="fpb-issues">${d.status === 'open'
