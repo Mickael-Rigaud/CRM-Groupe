@@ -353,6 +353,20 @@ function lierAgenda(root, apres) {
       }
     } catch { releveSemaines.delete(lundi); }
   });
+  // ⚠ ON VISE LE HAUT DE L'ECRAN, ET LE NAVIGATEUR BORNE. La carte est la
+  // DERNIERE du tableau de bord : la page ne peut pas la monter plus haut que
+  // sa propre fin, et ce scrollTo s'arrete donc avant la cible, sans rien dire.
+  // C'est la reserve posee sous .bd-corps qui lui donne la course : avec elle
+  // la carte arrive entiere au-dessus de la pastille des rappels et de la
+  // bulle de messagerie, qui flottent a 637-674 px et 686-740 px du haut de la
+  // fenetre ; sans elle, elle restait a 568 px et la fleche de la semaine
+  // suivante tombait sous la pastille, intouchable. Si la reserve disparait,
+  // ce bouton redevient un demi-geste. Mesures a 375 px le 09/12/2026.
+  root.querySelector('#bd-vers-agenda')?.addEventListener('click', () => {
+    const carte = root.querySelector('.agm');
+    if (!carte) return;
+    window.scrollTo({ top: carte.getBoundingClientRect().top + window.scrollY - 12, behavior: 'smooth' });
+  });
   root.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { retenirVue(b.dataset.vue); apres(); });
   root.querySelector('#cal-save')?.addEventListener('click', async () => {
     const v = root.querySelector('#cal-id').value.trim();
@@ -454,12 +468,36 @@ const heure = (s) => new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', 
 const metierDuCalendrier = (cal) => cal && cal === db.setting('btp_calendar_amo') ? 'amo'
   : cal && cal === db.setting('btp_calendar_expertise') ? 'expertise' : null;
 
-function agendaTelephone() {
+// ⚠ UNE SEULE LECTURE DE LA SEMAINE. La carte les dessine, la pastille du
+// bandeau les compte. Deux filtres recopies auraient fini par ne plus dire le
+// meme nombre, et c'est le genre d'ecart qui ne se voit pas a l'oeil : la
+// pastille annoncerait trois rendez-vous au-dessus d'une carte qui en montre
+// deux. Tout ce qui a besoin de la semaine passe par ici.
+function rdvSemaineBtp() {
   const lundi = lundiAgenda();
   const jours = Array.from({ length: 7 }, (_, i) => { const d = new Date(lundi); d.setDate(lundi.getDate() + i); return d; });
-  const du = isoDay(jours[0]), au = isoDay(jours[6]), auj = isoDay();
+  const du = isoDay(jours[0]), au = isoDay(jours[6]);
   const evs = db.t('agenda_events').filter(e => e.activity === 'btp' && jourDe(e) >= du && jourDe(e) <= au)
     .sort((a, b) => (a.all_day === b.all_day ? 0 : a.all_day ? -1 : 1) || String(a.starts_at).localeCompare(String(b.starts_at)));
+  return { jours, du, au, evs };
+}
+
+// Le raccourci vers l'agenda, AU TELEPHONE SEULEMENT. La carte reste la
+// derniere du tableau de bord (choix du 09/12/2026) : elle commence a 2 059 px
+// du haut, soit six ecrans de pouce. Sur ordinateur elle se voit sans defiler,
+// le bouton n'y aurait aucun sens.
+const raccourciAgenda = () => {
+  if (!surTelephone()) return '';
+  const n = rdvSemaineBtp().evs.length;
+  const dit = n ? `${n} rendez-vous cette semaine` : 'aucun rendez-vous cette semaine';
+  return `<button type="button" class="bd-vers-agenda" id="bd-vers-agenda"
+    aria-label="Aller a l'agenda, ${esc(dit)}" title="${esc(dit)}">
+    <span aria-hidden="true">📅</span> Agenda${n ? `<b>${n}</b>` : ''}</button>`;
+};
+
+function agendaTelephone() {
+  const { jours, evs } = rdvSemaineBtp();
+  const auj = isoDay();
   const fmt = (d, o) => d.toLocaleDateString('fr-FR', o);
   const titreSemaine = decalageSemaine === 0 ? 'Cette semaine' : decalageSemaine === 1 ? 'Semaine prochaine' : decalageSemaine === -1 ? 'Semaine dernière'
     : `Semaine du ${fmt(jours[0], { day: 'numeric', month: 'long' })}`;
@@ -519,6 +557,17 @@ function agendaTelephone() {
   .agm-t em, .agm-t small { font-style: normal; font-size: 12px; color: var(--muted); }
   .agm-t small { color: var(--m-encre); font-weight: 700; }
   .agm-rien, .agm-vide { font-size: 13px; color: var(--muted); padding: 10px 0; margin: 0; }
+  /* ⚠ app.css donne un flex-basis de 100 % au titre d'un en-tete d'agenda
+     sous 820 px. Il le faut sur l'ecran Agenda complet, dont l'en-tete porte
+     le segment des vues et trois boutons ; ici il n'y a que l'icone, le titre
+     et le bouton de creation, et la regle cassait l'en-tete en TROIS lignes :
+     115 px pour un titre, mesures a 375 px le 09/12/2026. On ne corrige pas
+     app.css, c'est le chantier d'une autre session, et la regle y est juste
+     pour l'autre ecran. (Aucun accent grave ici : il refermerait le gabarit.) */
+  .agm .agenda-head { flex-wrap: nowrap; align-items: center; gap: 8px; }
+  .agm .agenda-head h2 { flex-basis: auto; font-size: 17px; }
+  .agm .agenda-head .grow { flex: 1 1 0; }
+  .agm .agenda-head .btn { flex: 0 0 auto; white-space: nowrap; }
   </style>`;
 }
 
@@ -909,7 +958,7 @@ export const btpHomePage = {
                 <h1>Tableau de bord</h1>
                 ${vueRegardee ? `<p class="bd-vue-note">Vous regardez l’espace comme ${esc(vueRegardee)} : chiffres et missions sont les siens, vos droits ne changent pas.</p>` : ''}
               </div>
-              <div class="bd-cmd">${selecteurVueBtp()}<span class="bd-date">${esc(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
+              <div class="bd-cmd">${selecteurVueBtp()}${raccourciAgenda()}<span class="bd-date">${esc(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
             </div>
             <div class="bd-tuiles">
               ${tuile({ label: 'Nouvelles demandes', valeur: nouveaux.length, sous: 'nouveau et RDV tel', puce: '#7FE0FF', href: '#/pipeline/btp' })}
@@ -1035,6 +1084,14 @@ export const STYLE_ACCUEIL_BTP = `<style>
 .bd-cmd .esp-vue select option { color: #16172B; }
 .bd-cmd .esp-vue.est-filtree { background: #F7931E; border-color: #F7931E; }
 .bd-date { padding: 8px 14px; border-radius: 999px; background: #F7931E; color: #2B1600; font-size: 13px; font-weight: 700; }
+/* Le raccourci vers l'agenda : la meme pastille claire que le selecteur de
+   vue, pour qu'il se lise comme une commande du bandeau et non comme un
+   chiffre de plus. Il n'est dessine qu'au telephone. */
+.bd-vers-agenda { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 999px;
+  border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.14); color: #fff;
+  font-size: 13px; font-weight: 650; cursor: pointer; }
+.bd-vers-agenda b { min-width: 20px; height: 20px; display: inline-grid; place-items: center; border-radius: 999px;
+  background: #fff; color: #004B62; font-size: 11.5px; font-weight: 800; }
 .bd-tuiles { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .bd-tuile { display: flex; flex-direction: column; gap: 2px; padding: 16px 18px; border-radius: 18px; text-decoration: none; color: #fff;
   background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.26); transition: transform .25s, background .25s; }
@@ -1045,6 +1102,15 @@ export const STYLE_ACCUEIL_BTP = `<style>
 .bd-tuile-sous { font-size: 12.5px; color: rgba(255,255,255,.86); }
 .bd-tuile-note { margin-top: 4px; font-size: 12px; font-weight: 600; color: #FFE2BF; }
 .bd-corps { position: relative; margin: -56px 28px 0; display: flex; flex-direction: column; gap: 18px; }
+/* ⚠ DE L'AIR SOUS LA DERNIERE CARTE, AU TELEPHONE. La pastille des rappels
+   et la bulle de messagerie flottent a 637-674 px et 686-740 px du haut de la
+   fenetre, juste au-dessus de la barre du bas. Sans cette reserve la page
+   s'arretait pile sous la carte Agenda : impossible de la remonter, elle
+   restait a 568 px et la fleche de la semaine suivante tombait sous la
+   pastille, donc intouchable (mesure a 375 px le 09/12/2026).
+   La borne est 760 px, celle de surTelephone() : c'est elle qui decide que la
+   carte Agenda existe, et les deux doivent basculer ensemble. */
+@media screen and (max-width: 760px) { .bd-corps { padding-bottom: 180px; } }
 .bd-duo { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .bd-duo-charge { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
 .bd-duo-seul { grid-template-columns: minmax(0, 1fr); }
