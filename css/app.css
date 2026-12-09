@@ -5568,11 +5568,16 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
    ⚠ LE DÉTAIL « · 2 anomalies » EST PASSÉ EN INFOBULLE : la ligne porte le
    titre, la jauge et le ratio. La pastille rouge après le titre dit déjà
    qu'il y a des anomalies, et le compte exact est dans le bandeau. */
-.cl-plan { display: grid; grid-template-columns: 262px minmax(0, 1fr);
+.cl-plan { display: grid; grid-template-columns: 320px minmax(0, 1fr);
   gap: 18px; align-items: start; margin-top: 16px; }
 .cl-colonne { min-width: 0; }
 .cl-som { position: sticky; top: 12px; padding: 7px; border-radius: 16px;
   background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+/* ⚠ LA LISTE S'APPELLE `cl-som-liste`, PAS `cl-liste` (09/12/2026).
+   `.cl-liste` existe deja sur CE MEME ecran : c'est la grille des cartes de
+   visites, en colonnes de 280 px minimum. Reutiliser le nom donnait au
+   sommaire une grille de 280 px dans une carte de 246 : chaque ligne
+   debordait de trente-quatre pixels et le ratio sortait du cadre. */
 .cl-som-t { margin: 6px 9px 7px; font-size: 10.5px; font-weight: 800; letter-spacing: .1em;
   text-transform: uppercase; color: var(--muted-2); }
 /* ⚠ LA LIGNE DE REPLI N'EXISTE QUE SUR TÉLÉPHONE (plus bas), et elle doit
@@ -5798,7 +5803,7 @@ textarea.ev-nu { resize: vertical; min-height: 40px; }
   .cl-plan { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .cl-som { position: static; }
   .cl-som > .cl-repli { display: flex; }
-  .cl-som.est-ferme .cl-liste { display: none; }
+  .cl-som.est-ferme .cl-som-liste { display: none; }
   .cl-date-champ { margin-left: 0; }
   .cl-point-haut { align-items: stretch; }
   .cl-choix { width: 100%; }

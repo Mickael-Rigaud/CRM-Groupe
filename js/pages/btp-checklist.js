@@ -388,7 +388,7 @@ function sommaireZones(zs, parPoint, etat, zone) {
         </span>
         <span class="cl-som-voir">${etat.somOuvert ? 'replier ▴' : 'tout voir ▾'}</span>
       </button>
-      <div class="cl-liste">${zs.map(z => chipZone(z, parPoint, etat)).join('')}</div>
+      <div class="cl-som-liste">${zs.map(z => chipZone(z, parPoint, etat)).join('')}</div>
     </div>`;
 }
 
