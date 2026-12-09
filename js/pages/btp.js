@@ -324,6 +324,25 @@ function lierGlisser(root, apres) {
 
 // Les commandes de l'agenda : choix de la vue, raccordement et détachement.
 function lierAgenda(root, apres) {
+  // Semaine précédente / suivante du dessin téléphone. Une semaine hors de la
+  // fenêtre du relevé large (7 jours en arrière, 30 en avant) est relevée à la
+  // demande, comme le fait l'agenda de RGD ; on redessine dès que la table change.
+  root.querySelectorAll('[data-semaine]').forEach(b => b.onclick = async () => {
+    const n = Number(b.dataset.semaine);
+    decalageSemaine = n === 0 ? 0 : decalageSemaine + n;
+    apres();
+    const lundi = isoDay(lundiAgenda());
+    if (Date.now() - (releveSemaines.get(lundi) || 0) < 5 * 60000) return;
+    releveSemaines.set(lundi, Date.now());
+    const dimanche = new Date(lundiAgenda()); dimanche.setDate(dimanche.getDate() + 6);
+    try {
+      await db.rpc('declencher_releve_agenda_fenetre', { du: lundi, au: isoDay(dimanche) });
+      for (const attente of [2500, 4000]) {
+        await new Promise(r => setTimeout(r, attente));
+        if (await db.recharger('agenda_events')) { apres(); break; }
+      }
+    } catch { releveSemaines.delete(lundi); }
+  });
   root.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { retenirVue(b.dataset.vue); apres(); });
   root.querySelector('#cal-save')?.addEventListener('click', async () => {
     const v = root.querySelector('#cal-id').value.trim();
@@ -362,7 +381,9 @@ function lierAgenda(root, apres) {
     // un événement qu'il vient d'accepter.
     pied: 'Créé dans <b>Google Agenda</b> : le cadre se recharge ensuite. '
       + 'S’il n’y est pas encore, il y sera au rafraîchissement suivant.',
-    apres: () => rechargerCadre(root),
+    // Sur téléphone il n'y a pas de cadre : on relit la table une fois que le
+    // relevé a recopié le nouveau rendez-vous (2 à 3 secondes mesurées).
+    apres: () => { rechargerCadre(root); if (surTelephone()) setTimeout(async () => { if (await db.recharger('agenda_events')) apres(); }, 3500); },
   }));
 }
 
@@ -399,6 +420,98 @@ const retenirVue = (v) => { try { localStorage.setItem(CLE_VUE, v); } catch { /*
 
 const idsAgenda = () => idsDe('btp');
 
+// ---- Sur téléphone, la semaine dessinée par le CRM (09/12/2026)
+// ⚠ LE CADRE DE GOOGLE NE MARCHE PAS SUR TÉLÉPHONE, et on n'y peut rien de ce
+// côté. Affiché dans une page qui n'est pas la sienne, Google Agenda a besoin de
+// ses cookies « tiers » ; Safari sur iPhone et Chrome sur Android les refusent.
+// Il affiche alors « Autorisez Google Agenda à accéder aux cookies nécessaires »,
+// et son bouton « Autoriser » ne fait rien (signalé par Élodie le 09/12).
+// Or les rendez-vous des deux agendas du cabinet sont DÉJÀ dans le CRM : le
+// relevé serveur les recopie dans `agenda_events` (activité 'btp'), et la
+// policy de lecture les ouvre à quiconque travaille sur BTP. Sous 760 px, on
+// dessine donc la semaine nous-mêmes ; au-delà, le cadre de Google reste.
+const surTelephone = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px)').matches;
+let decalageSemaine = 0;
+const releveSemaines = new Map();
+const lundiAgenda = () => {
+  const d = new Date(); d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + decalageSemaine * 7);
+  return d;
+};
+const jourDe = (e) => e.day || isoDay(new Date(e.starts_at));
+const heure = (s) => new Date(s).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+// Le métier d'un rendez-vous se lit à son calendrier : un agenda par métier.
+const metierDuCalendrier = (cal) => cal && cal === db.setting('btp_calendar_amo') ? 'amo'
+  : cal && cal === db.setting('btp_calendar_expertise') ? 'expertise' : null;
+
+function agendaTelephone() {
+  const lundi = lundiAgenda();
+  const jours = Array.from({ length: 7 }, (_, i) => { const d = new Date(lundi); d.setDate(lundi.getDate() + i); return d; });
+  const du = isoDay(jours[0]), au = isoDay(jours[6]), auj = isoDay();
+  const evs = db.t('agenda_events').filter(e => e.activity === 'btp' && jourDe(e) >= du && jourDe(e) <= au)
+    .sort((a, b) => (a.all_day === b.all_day ? 0 : a.all_day ? -1 : 1) || String(a.starts_at).localeCompare(String(b.starts_at)));
+  const fmt = (d, o) => d.toLocaleDateString('fr-FR', o);
+  const titreSemaine = decalageSemaine === 0 ? 'Cette semaine' : decalageSemaine === 1 ? 'Semaine prochaine' : decalageSemaine === -1 ? 'Semaine dernière'
+    : `Semaine du ${fmt(jours[0], { day: 'numeric', month: 'long' })}`;
+  const blocs = jours.map(d => {
+    const k = isoDay(d), du_jour = evs.filter(e => jourDe(e) === k);
+    if (!du_jour.length && k !== auj) return '';
+    return `<div class="agm-jour${k === auj ? ' auj' : ''}">
+      <div class="agm-date"><b>${fmt(d, { day: 'numeric' })}</b><span>${fmt(d, { weekday: 'short' })}</span></div>
+      <div class="agm-evs">${du_jour.map(e => {
+        const m = metierDuCalendrier(e.calendar_id);
+        const lien = e.link ? `href="${esc(e.link)}" target="_blank" rel="noopener"` : '';
+        return `<a class="agm-ev" ${lien} style="${m ? teinteMission(m) : '--m:#0BBBF6;--m-clair:#E3F4FC;--m-encre:#00729F'}">
+          <span class="agm-h">${e.all_day ? 'Journée' : `${heure(e.starts_at)}${e.ends_at ? `<i>${heure(e.ends_at)}</i>` : ''}`}</span>
+          <span class="agm-t"><b>${esc(e.title || '(sans titre)')}</b>${e.location ? `<em>${esc(e.location)}</em>` : ''}${m ? `<small>${esc(couleurMission(m).label)}</small>` : ''}</span>
+        </a>`;
+      }).join('') || '<span class="agm-rien">Aucun rendez-vous aujourd’hui</span>'}</div>
+    </div>`;
+  }).join('');
+  return `<div class="card agenda-card agm">
+    <div class="agenda-head">
+      <span class="agenda-ico">📅</span>
+      <h2>Agenda</h2>
+      <span class="grow"></span>
+      <button type="button" class="btn sm" id="cal-nouveau">+ Rendez-vous</button>
+    </div>
+    <div class="agm-nav">
+      <button type="button" class="agm-fl" data-semaine="-1" aria-label="Semaine précédente">‹</button>
+      <div><b>${esc(titreSemaine)}</b><span>${esc(fmt(jours[0], { day: 'numeric', month: 'short' }))} – ${esc(fmt(jours[6], { day: 'numeric', month: 'short' }))}</span></div>
+      <button type="button" class="agm-fl" data-semaine="1" aria-label="Semaine suivante">›</button>
+    </div>
+    ${decalageSemaine ? '<button type="button" class="agm-auj" data-semaine="0">Revenir à cette semaine</button>' : ''}
+    <div class="agm-liste">${blocs || '<p class="agm-vide">Aucun rendez-vous cette semaine.</p>'}</div>
+    <p class="muted small">Les rendez-vous des agendas Google du cabinet, relevés par le CRM. Un rendez-vous s’ouvre dans Google Agenda d’un toucher.
+      <a href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir Google Agenda ↗</a></p>
+  </div>
+  <style>
+  .agm-nav { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+  .agm-nav > div { flex: 1; text-align: center; }
+  .agm-nav b { display: block; font-size: 15px; color: var(--text); }
+  .agm-nav span { font-size: 12px; color: var(--muted); }
+  .agm-fl { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--card); font-size: 22px; line-height: 1; color: var(--accent-ink, #004B62); cursor: pointer; }
+  .agm-auj { display: block; margin: 0 auto 10px; padding: 6px 14px; border-radius: 99px; border: 0; background: var(--accent-soft); color: var(--accent-ink, #004B62); font-weight: 700; font-size: 12.5px; cursor: pointer; }
+  .agm-liste { display: flex; flex-direction: column; gap: 10px; }
+  .agm-jour { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 10px; align-items: start; }
+  .agm-date { display: flex; flex-direction: column; align-items: center; padding: 6px 0; border-radius: 12px; background: var(--card); border: 1px solid var(--line); }
+  .agm-date b { font-family: var(--font-display); font-size: 18px; line-height: 1; color: var(--text); }
+  .agm-date span { font-size: 10.5px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+  .agm-jour.auj .agm-date { background: var(--accent); border-color: var(--accent); }
+  .agm-jour.auj .agm-date b, .agm-jour.auj .agm-date span { color: #fff; }
+  .agm-evs { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .agm-ev { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 10px; padding: 9px 11px; border-radius: 12px; text-decoration: none; color: inherit;
+    background: var(--m-clair); box-shadow: inset 3px 0 0 var(--m); }
+  .agm-h { font-size: 12.5px; font-weight: 800; color: var(--m-encre); display: flex; flex-direction: column; }
+  .agm-h i { font-style: normal; font-weight: 600; opacity: .75; }
+  .agm-t { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+  .agm-t b { font-size: 14px; color: var(--text); overflow-wrap: anywhere; }
+  .agm-t em, .agm-t small { font-style: normal; font-size: 12px; color: var(--muted); }
+  .agm-t small { color: var(--m-encre); font-weight: 700; }
+  .agm-rien, .agm-vide { font-size: 13px; color: var(--muted); padding: 10px 0; margin: 0; }
+  </style>`;
+}
+
 function agenda() {
   const ids = idsAgenda();
   if (!ids.length) {
@@ -417,6 +530,7 @@ function agenda() {
     </div>`;
   }
 
+  if (surTelephone()) return agendaTelephone();
   const vue = vueChoisie();
   return `<div class="card agenda-card">
     <div class="agenda-head">
