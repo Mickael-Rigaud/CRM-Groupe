@@ -3803,8 +3803,26 @@ const STYLE_MISSIONS_BTP = `<style>
 @media screen and (max-width: 980px) { .mi-duo { grid-template-columns: 1fr; } }
 @media screen and (max-width: 760px) {
   .mi-ref { grid-template-columns: 1fr; }
-  .mi-ref-nav { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid #EEF1F5; padding: 8px 10px; }
-  .mi-ref-nav button { white-space: nowrap; padding: 9px 12px; }
+  /* ⚠ LE SOMMAIRE RESTE UNE LISTE, MEME SUR TELEPHONE (09/12/2026). En rangee
+     qui defile, ses six titres demandaient 1 326 px pour 343 px de place : on
+     lisait « Positionnement du pole Expertise » et la moitie du « 02 », sans
+     rien qui dise que quatre autres fiches suivaient. Mesure a 390 px. */
+  .mi-ref-nav { border-right: 0; border-bottom: 1px solid #EEF1F5; padding: 8px 10px; }
+  .mi-ref-nav button { padding: 9px 12px; font-size: 13.5px; }
+
+  /* ⚠ LE PIPELINE SE LIT DE HAUT EN BAS SUR TELEPHONE (09/12/2026). Les huit
+     etapes en colonnes demandent 1 428 px : a 390 px on en voyait une et
+     demie, la deuxieme coupee, et un mur de 220 px de vide. Elles se posent
+     donc les unes sous les autres, et UNE ETAPE VIDE TIENT SUR UNE LIGNE —
+     son nom et son zero — pour que les etapes qui portent quelque chose se
+     voient tout de suite. Rien n'est masque : tout est la, plus court. */
+  .mi .esp-kanban { grid-auto-flow: row; grid-auto-columns: minmax(0, 1fr);
+    gap: 8px; overflow-x: visible; }
+  .mi .esp-col:not(.plein) { flex-direction: row; align-items: center;
+    gap: 10px; padding: 9px 12px; }
+  .mi .esp-col:not(.plein) .esp-col-head { flex: 1; }
+  .mi .esp-col:not(.plein) .esp-col-sum,
+  .mi .esp-col:not(.plein) .esp-col-body { display: none; }
   .mi-ligne { grid-template-columns: 36px minmax(0, 1fr); gap: 4px 12px; }
   .mi-av { width: 36px; height: 36px; grid-row: span 2; }
   .mi-mt { grid-column: 2; text-align: left; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 16px; }

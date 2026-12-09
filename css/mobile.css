@@ -68,7 +68,13 @@
   #content select, #content input[type="search"] { max-width: 100%; }
 
   .card-head, .pa-head { flex-wrap: wrap; }
-  .card-head > .grow, .pa-head > .grow { flex-basis: 100%; height: 0; }
+  .card-head > .grow, .pa-head > .grow { flex-basis: 100%; }
+  /* ⚠ `height: 0` NE VAUT QUE POUR LE POUSSOIR VIDE. Le champ de recherche
+     porte AUSSI `.grow` : sur l'ecran Missions il se retrouvait haut de 6 px,
+     son texte coupe en deux, impossible a viser au doigt (mesure a 390 px :
+     299x6). Meme piege que `.toolbar > span.grow:empty` plus bas — un `<input>`
+     est toujours `:empty`, d'ou le `span`. */
+  .card-head > span.grow:empty, .pa-head > span.grow:empty { height: 0; }
 
   /* ⚠ LE BANDEAU « NOUVELLE VERSION » SE POSAIT SUR LA BARRE DU BAS (28/10/2026).
      `bottom: 16px` le mettait pile sur « Accueil » et « To do » : il passe
