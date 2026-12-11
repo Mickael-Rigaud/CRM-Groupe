@@ -1720,6 +1720,18 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       ? { ecart: false, motifManquant: false, validationDirection: false }
       : controleTaux(sug, taux, v.motif);
     const niv = niveauAmo();
+    // ⚠ LE NIVEAU SE DÉDUIT DU SCORE, ET IL FAUT QUE ÇA SE VOIE (Élodie,
+    // 11/12/2026 : « ce tableau de complexité je voudrais que ça déduise le
+    // niveau de la mission »). La déduction existait déjà — `niveauAmo()`
+    // retombe sur `niveauSuggere(score)`, vérifié à l'écran : score 5 cochait
+    // bien « AMO étendue ». Mais elle ne se lisait QUE 320 px plus bas, dans une
+    // rangée de trois cartes égales qui dit « choisis », pas « voilà ce que ta
+    // cotation donne ». Le panneau porte donc le niveau à côté du score et du
+    // taux, au même titre qu'eux ; les trois cartes restent le moyen d'en
+    // retenir un autre.
+    const nivSug = aucuneCote ? null : niveauSuggere(score);
+    // Un niveau CHOISI ne doit pas s'annoncer « déduit » : on compare au suggéré.
+    const nivForce = !!(nivSug && niv && niv.key !== nivSug.key);
     return `
     <div class="fp-carte fp-mx" style="--vif:var(--m);--vif-encre:var(--m-encre)">
     <div class="mf-bloc-titre">J. Complexité et honoraires</div>
@@ -1743,7 +1755,16 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         ${aucuneCote
           ? '<p class="mx-res-taux vide">Répondez aux questions pour obtenir le taux.</p>'
           : `<p class="mx-res-taux">Taux suggéré : <b>${sug} %</b></p>`}
-        ${!aucuneCote && !complet ? `<p class="mx-manque">Encore ${CRITERES_V5.length - faites} question${CRITERES_V5.length - faites > 1 ? 's' : ''} : taux provisoire.</p>` : ''}
+        ${!aucuneCote && !complet ? `<p class="mx-manque">Encore ${CRITERES_V5.length - faites} question${CRITERES_V5.length - faites > 1 ? 's' : ''} : taux et niveau provisoires.</p>` : ''}
+        <div class="mx-niv">
+          <p class="mx-res-lbl">Niveau de mission</p>
+          ${aucuneCote
+            ? '<p class="mx-niv-vide">Répondez aux questions pour obtenir le niveau.</p>'
+            : `<p class="mx-niv-nom">${esc(niv ? niv.label : nivSug.label)}</p>
+               <p class="mx-niv-src">${nivForce
+                 ? `Choisi. La cotation suggère « ${esc(nivSug.label)} ».`
+                 : 'Déduit du score. Pour en retenir un autre, voir plus bas.'}</p>`}
+        </div>
         <div class="mx-calc">
           <p class="mx-res-lbl">Honoraires</p>
           ${champsHonoraires({ travaux: v.budget_ht, taux, idTravaux: 'fp-travaux2', idTaux: 'fp-taux' })}
@@ -1759,6 +1780,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
 
     <div class="fp-carte">
     <div class="mf-bloc-titre">Niveau de mission</div>
+    <p class="mx-intro">${aucuneCote
+      ? 'Le niveau se déduit du score de complexité ci-dessus, dès la première réponse.'
+      : `Déduit du score : <b>${score}</b> sur ${CRITERES_V5.length * 2} donne « ${esc(nivSug.label)} ». Cliquez pour en retenir un autre.`}</p>
     <div class="mf-niveaux" style="${teinte()}">
       ${NIVEAUX_AMO.map(n => `
         <button type="button" class="mf-niveau ${niv && n.key === niv.key ? 'on' : ''}" data-niveau="${n.key}">

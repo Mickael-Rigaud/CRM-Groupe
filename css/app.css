@@ -12784,6 +12784,13 @@ button.u-tab { border: 0; background: transparent; }
 .mx-votes em { display: block; height: 100%; border-radius: 99px; background: rgba(255,255,255,.55); transition: width .3s; }
 .mx-votes > .on em { background: var(--vif, var(--m, var(--accent))); }
 .mx-votes b { text-align: right; }
+/* Le niveau de mission dans le panneau sombre : même rang que le score et le
+   taux, séparé d'eux par le même filet que le calculateur. */
+.mx-niv { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.15); }
+.mx-niv-nom { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.2;
+  color: var(--vif, var(--m, var(--accent))); }
+.mx-niv-src { margin: 3px 0 0; font-size: 12px; opacity: .75; }
+.mx-niv-vide { margin: 0; font-size: 13px; opacity: .7; }
 .mx-calc { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.15); }
 .mx-calc .mail-champ span { color: rgba(255,255,255,.75); }
 .mx-calc input { background: #fff; }
