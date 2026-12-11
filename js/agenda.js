@@ -55,6 +55,29 @@ export const VUES = [['WEEK', 'Semaine'], ['MONTH', 'Mois'], ['AGENDA', 'Plannin
 // le réglage décide donc de la couleur de chaque agenda.
 const TEINTES = ['#3F51B5', '#AD1457', '#EF6C00', '#0B8043', '#8E24AA', '#039BE5'];
 
+// ⚠ UN AGENDA PEUT AVOIR SA COULEUR A LUI, decidee par son METIER et non par
+// son rang. Le cabinet BTP tient un agenda par metier ; dans Google Agenda,
+// celui de l'AMO est orange, alors que le cadre le peignait en magenta — la
+// teinte venait du rang de l'identifiant dans le reglage, et l'AMO s'y trouve en
+// deuxieme (demande recue en session le 11/12/2026 : « les rendez-vous AMO sont
+// en orange, je voudrais qu'il le soit sur l'agenda du CRM »).
+//
+// Les deux metiers sont traites pareil : sinon le cadre dirait une couleur et la
+// semaine dessinee sur telephone (voir `btp.js`) en dirait une autre, pour les
+// memes rendez-vous. Ce sont les teintes de la palette de Google, les seules que
+// le cadre rende fidelement : « Mandarine » #EF6C00 pour l'AMO, dont la couleur
+// metier du CRM est le #F7931E voisin, et « Paon » #039BE5 pour l'expertise, qui
+// est exactement sa couleur metier (voir MISSIONS_BTP).
+const TEINTES_METIER_BTP = [['btp_calendar_amo', '#EF6C00'], ['btp_calendar_expertise', '#039BE5']];
+const teinteDuMetier = () => {
+  const m = new Map();
+  TEINTES_METIER_BTP.forEach(([cle, teinte]) => {
+    const id = String(db.setting(cle) || '').trim();
+    if (id) m.set(id, teinte);
+  });
+  return m;
+};
+
 // Google reprend notre couleur de fond pour que le cadre se fonde dans la page.
 export function urlAgenda(ids, mode, { jour = null } = {}) {
   const lire = (v, repli) => (getComputedStyle(document.documentElement).getPropertyValue(v).trim() || repli);
@@ -68,9 +91,10 @@ export function urlAgenda(ids, mode, { jour = null } = {}) {
   if (jour) p.set('dates', `${jour}/${jour}`);
   // src puis color, agenda par agenda : l'ordre compte, Google rattache chaque
   // couleur au src qui la précède.
+  const parMetier = teinteDuMetier();
   ids.forEach((id, i) => {
     p.append('src', id);
-    p.append('color', TEINTES[i % TEINTES.length]);
+    p.append('color', parMetier.get(id) || TEINTES[i % TEINTES.length]);
   });
   return 'https://calendar.google.com/calendar/embed?' + p;
 }
