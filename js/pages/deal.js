@@ -191,6 +191,19 @@ const STYLE_FICHE_BTP = `<style>
 .est-amo .fpb-outil:hover { box-shadow: 0 9px 18px -7px #F27A00; }
 .fpb-outil:hover { transform: translateY(-1px); filter: brightness(1.06); box-shadow: 0 9px 18px -7px var(--m-encre, #00729F); color: #fff; }
 .fpb-outil:active { transform: none; }
+/* ⚠ GRISÉ SANS DISPARAÎTRE : le bouton reste à sa place, donc on sait qu'il
+   existe, mais il ne se donne plus l'air d'un geste disponible — ni l'ombre
+   portée, ni le soulèvement au survol, et le curseur le dit. */
+.fpb-outil[disabled] {
+  background: var(--card-2); color: var(--muted-2); box-shadow: none;
+  cursor: not-allowed; opacity: 1;
+}
+.fpb-outil[disabled]:hover {
+  transform: none; filter: none; box-shadow: none; color: var(--muted-2);
+}
+.est-amo .fpb-outil[disabled], .est-amo .fpb-outil[disabled]:hover {
+  background: var(--card-2); box-shadow: none;
+}
 /* « Modifier » en haut, d'une autre couleur que les outils (09/12/2026,
    Élodie) : un vert franc, qui se distingue du bleu de l'expertise comme de
    l'orange de l'AMO. Placé après la règle AMO pour la battre. */
@@ -888,6 +901,9 @@ export function openDeal(id, onChange) {
       const mission = lignesDe('mission');
       const docs = docsOf('deals', id);
       const livrables = livrablesDuProjet(id);
+      // ⚠ C'EST LA FICHE ENREGISTRÉE QUI FIGE LA COPIE IMPRIMÉE : sans elle il
+      // n'y a rien à sortir, et le bouton reste gris.
+      const aImprimer = !!d.fields?.decouverte;
       const livrablesPossibles = livrablesDuMetier(d);
       const compte = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
@@ -973,7 +989,15 @@ export function openDeal(id, onChange) {
        n'apparaissait, en pied de fiche, qu'une fois la fiche projet
        enregistrée — c'est elle qui fige la copie qu'on imprime. Une affaire
        arrivée du site n'en a pas encore : le bouton ouvre alors « Modifier »,
-       et le dit, plutôt que de disparaître. */ ''}<button type="button" class="fpb-outil" id="d-fiche">Fiche de mission</button><button type="button" class="fpb-outil fpb-modifier" id="d-edit">Modifier</button></div>
+       et le dit, plutôt que de disparaître. ⚠ ELLE EST GRISEE, PLUS UN RACCOURCI VERS " MODIFIER " (11/12/2026,
+       Élodie : " les boutons fiche de missions et modifier sont les memes ? ").
+       Tant que la fiche projet n’avait pas ete enregistree, ce bouton
+       affichait un message puis CLIQUAIT " Modifier " a la place de
+       l’utilisateur : deux boutons voisins qui ouvraient le meme ecran. Le
+       repli avait un sens quand " Modifier " etait en pied de page ; il est
+       monte juste a cote le 09/12. Grise, le bouton dit POURQUOI il n’est pas
+       cliquable au lieu d’emmener ailleurs. */ ''}<button type="button" class="fpb-outil" id="d-fiche"${aImprimer ? '' : ' disabled'}
+              title="${aImprimer ? 'Imprimer la fiche de mission' : 'Rien à imprimer : complétez la fiche projet avec « Modifier », puis enregistrez.'}">Fiche de mission</button><button type="button" class="fpb-outil fpb-modifier" id="d-edit">Modifier</button></div>
             <!-- ⚠ LA FACTURATION RESTE DERRIERE SON ONGLET (25/09/2026) : six
                  lignes de chiffres et le bloc Henrri au milieu du dossier
                  noyaient le projet. L'onglet n'était pas dans la maquette ;
@@ -1437,9 +1461,13 @@ export function openDeal(id, onChange) {
     m.querySelector('#d-reopen')?.addEventListener('click', async () => { await reopen(db.byId('deals', id)); refresh(); });
     m.querySelector('#d-fiche')?.addEventListener('click', async () => {
       const dd = db.byId('deals', id);
+      // ⚠ LE GARDE RESTE, IL N'OUVRE PLUS RIEN (11/12/2026). Le bouton du
+      // bandeau est désormais grisé dans ce cas, donc on n'arrive ici que par
+      // le pied de la fiche courtage — ou par une affaire dont la fiche a été
+      // vidée depuis l'affichage. Un message, et on en reste là : emmener
+      // l'utilisateur ailleurs sans qu'il l'ait demandé était le défaut.
       if (dd?.activity === 'btp' && !dd.fields?.decouverte) {
-        toast('La fiche de mission se construit depuis la fiche projet : complétez-la et enregistrez, puis imprimez.', 'warn');
-        m.querySelector('#d-edit')?.click();
+        toast('La fiche de mission se construit depuis la fiche projet : complétez-la avec « Modifier » et enregistrez, puis imprimez.', 'warn');
         return;
       }
       try {
