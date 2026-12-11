@@ -56,6 +56,7 @@ const lireAdresse = () => {
   return {
     mission: p.get('mission') || null,
     ouvert: p.get('visite') || null,
+    neuf: p.get('neuf') === '1',
     railOuvert: false,
   };
 };
@@ -75,6 +76,28 @@ const nomDe = (deal) => {
   const i = informationsAmo(deal);
   return i.maitreOuvrage || deal.title || 'Sans nom';
 };
+
+// ⚠ UNE TABLE ABSENTE NE DOIT PAS PARLER EN SQL : « relation
+// "public.btp_amo_visites" does not exist » ne dit rien à qui ouvre l'écran.
+// La table s'installe par une migration, et tant qu'elle n'est pas passée le
+// reste du CRM fonctionne : seule la création d'une visite échoue. UN SEUL
+// LIBELLÉ POUR LES DEUX CHEMINS — le bouton et l'arrivée par le livrable :
+// même cause, même phrase.
+const messageVisiteAmo = (err) => {
+  const brut = String((err && err.message) || '');
+  return /does not exist|schema cache/i.test(brut)
+    ? "Les visites AMO ne sont pas encore installées sur cet espace. Prévenez Mickael : la mise à jour de la base n'est pas passée."
+    : (brut || "Le compte rendu n'a pas pu être ouvert.");
+};
+
+// Le temps de l'aller-retour. Sans elle la page reste blanche, et un écran
+// vide se lit comme une panne.
+const vueOuvertureVisite = (deal) => `
+  <div class="card">
+    <div class="card-head"><h2>Compte rendu de visite</h2></div>
+    <div class="empty" style="padding:26px 4px">Ouverture d'un compte rendu pour
+      <b>${esc(nomDe(deal))}</b>…</div>
+  </div>`;
 
 // ------------------------------------------------------ la liste des missions
 
@@ -649,6 +672,29 @@ export const btpVisiteAmoPage = {
     function dessine() {
       ecrireAdresse(etat);
 
+      // ⚠ ARRIVÉE PAR LE MENU DES LIVRABLES : on ouvre un compte rendu neuf
+      // au lieu de la liste vide. Le marqueur ne vient QUE de ce menu — par le
+      // menu de gauche, la liste s'affiche comme avant.
+      //
+      // ⚠ LE DRAPEAU TOMBE AVANT L'ATTENTE, jamais après : `dessine` repasse
+      // pendant l'aller-retour vers la base, et un garde posé au retour
+      // créerait un second compte rendu. `ecrireAdresse`, juste au-dessus, a
+      // déjà retiré le marqueur de l'adresse : un rechargement n'en crée pas
+      // un de plus.
+      if (etat.neuf) {
+        etat.neuf = false;
+        const cible = etat.mission ? db.byId('deals', etat.mission) : null;
+        if (cible) {
+          creerVisiteAmo(cible.id)
+            .then((v) => { etat.ouvert = v.id; })
+            .catch((err) => toast(messageVisiteAmo(err), 'err'))
+            .finally(() => dessine());
+          root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Comptes rendus de visite',
+            vueOuvertureVisite(cible));
+          return;
+        }
+      }
+
       if (etat.ouvert) {
         const v = visiteAmo(etat.ouvert);
         if (!v) {
@@ -715,14 +761,7 @@ export const btpVisiteAmoPage = {
           etat.ouvert = v.id; toast('Visite ouverte'); dessine();
         } catch (e) {
           b.disabled = false;
-          // ⚠ « relation "public.btp_amo_visites" does not exist » NE DIT RIEN
-          // À QUI OUVRE L'ÉCRAN. La table s'installe par une migration, et tant
-          // qu'elle n'est pas passée le reste du CRM fonctionne : seul CE
-          // bouton échoue. Il doit nommer la cause, pas répéter la base.
-          const brut = String(e.message || '');
-          toast(/does not exist|schema cache/i.test(brut)
-            ? "Les visites AMO ne sont pas encore installées sur cet espace. Prévenez Mickael : la mise à jour de la base n'est pas passée."
-            : brut, 'err');
+          toast(messageVisiteAmo(e), 'err');
         }
       });
     }

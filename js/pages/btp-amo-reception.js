@@ -65,7 +65,12 @@ const marqueur = (n) => (n ? num(n) : '•');
 
 const lireAdresse = () => {
   const p = new URLSearchParams(location.hash.split('?')[1] || '');
-  return { mission: p.get('mission') || null, ouvert: p.get('reception') || null, railOuvert: false };
+  return {
+    mission: p.get('mission') || null,
+    ouvert: p.get('reception') || null,
+    neuf: p.get('neuf') === '1',
+    railOuvert: false,
+  };
 };
 
 function ecrireAdresse(etat) {
@@ -80,6 +85,27 @@ function ecrireAdresse(etat) {
 const etat = { ...lireAdresse() };
 
 const nomDe = (deal) => informationsAmo(deal).maitreOuvrage || deal.title || 'Sans nom';
+
+// ⚠ UNE TABLE ABSENTE NE DOIT PAS PARLER EN SQL : « relation does not
+// exist » ne dit rien à qui ouvre l'écran. La table s'installe par une
+// migration, et tant qu'elle n'est pas passée le reste du CRM fonctionne :
+// seule la création d'une réception échoue. UN SEUL LIBELLÉ POUR LES DEUX
+// CHEMINS — le bouton et l'arrivée par le livrable : même cause, même phrase.
+const messageReceptionAmo = (err) => {
+  const brut = String((err && err.message) || '');
+  return /does not exist|schema cache/i.test(brut)
+    ? "L'assistance à la réception n'est pas encore installée sur cet espace. Prévenez Mickael : la mise à jour de la base n'est pas passée."
+    : (brut || "La réception n'a pas pu être ouverte.");
+};
+
+// Le temps de l'aller-retour. Sans elle la page reste blanche, et un écran
+// vide se lit comme une panne.
+const vueOuvertureReception = (deal) => `
+  <div class="card">
+    <div class="card-head"><h2>Assistance à la réception</h2></div>
+    <div class="empty" style="padding:26px 4px">Ouverture d'une réception pour
+      <b>${esc(nomDe(deal))}</b>…</div>
+  </div>`;
 
 const titreReception = (r) => [
   r.lot ? `Réception du lot ${r.lot}` : 'Réception des travaux',
@@ -728,6 +754,29 @@ export const btpReceptionAmoPage = {
     function dessine() {
       ecrireAdresse(etat);
 
+      // ⚠ ARRIVÉE PAR LE MENU DES LIVRABLES : on ouvre une réception neuve au
+      // lieu de la liste vide. Le marqueur ne vient QUE de ce menu — par le
+      // menu de gauche, la liste s'affiche comme avant.
+      //
+      // ⚠ LE DRAPEAU TOMBE AVANT L'ATTENTE, jamais après : `dessine` repasse
+      // pendant l'aller-retour vers la base, et un garde posé au retour
+      // créerait une seconde réception. `ecrireAdresse`, juste au-dessus, a
+      // déjà retiré le marqueur de l'adresse : un rechargement n'en crée pas
+      // une de plus.
+      if (etat.neuf) {
+        etat.neuf = false;
+        const cible = etat.mission ? db.byId('deals', etat.mission) : null;
+        if (cible) {
+          creerReceptionAmo(cible.id)
+            .then((r) => { etat.ouvert = r.id; })
+            .catch((err) => toast(messageReceptionAmo(err), 'err'))
+            .finally(() => dessine());
+          root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Assistance à la réception',
+            vueOuvertureReception(cible));
+          return;
+        }
+      }
+
       if (etat.ouvert) {
         const r = receptionAmo(etat.ouvert);
         if (!r) {
@@ -794,13 +843,7 @@ export const btpReceptionAmoPage = {
           etat.ouvert = r.id; toast('Réception ouverte'); dessine();
         } catch (e) {
           b.disabled = false;
-          // ⚠ « relation does not exist » NE DIT RIEN À QUI OUVRE L'ÉCRAN : la
-          // table s'installe par une migration, et tant qu'elle n'est pas
-          // passée, seul CE bouton échoue.
-          const brut = String(e.message || '');
-          toast(/does not exist|schema cache/i.test(brut)
-            ? "L'assistance à la réception n'est pas encore installée sur cet espace. Prévenez Mickael : la mise à jour de la base n'est pas passée."
-            : brut, 'err');
+          toast(messageReceptionAmo(e), 'err');
         }
       });
     }
