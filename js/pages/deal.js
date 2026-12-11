@@ -978,11 +978,11 @@ export function openDeal(id, onChange) {
                   l'affaire). Un seul paramètre pour les deux aurait ouvert un
                   écran vide d'un côté. */ ''}
             <div class="fpb-outils">${(missionDe(d) === 'amo' ? [
-    ['Check-list', `#/btp/amo-checklist?mission=${encodeURIComponent(id)}`],
-    ['Rapport', `#/btp/amo-rapport?mission=${encodeURIComponent(id)}`],
+    ['Check-list', `#/btp/amo-checklist?mission=${encodeURIComponent(id)}&retour=${encodeURIComponent(id)}`],
+    ['Rapport', `#/btp/amo-rapport?mission=${encodeURIComponent(id)}&retour=${encodeURIComponent(id)}`],
   ] : [
-    ['Check-list', `#/btp/expertise-checklist?affaire=${encodeURIComponent(id)}`],
-    ['Rapport', `#/btp/expertise-rapport?affaire=${encodeURIComponent(id)}`],
+    ['Check-list', `#/btp/expertise-checklist?affaire=${encodeURIComponent(id)}&retour=${encodeURIComponent(id)}`],
+    ['Rapport', `#/btp/expertise-rapport?affaire=${encodeURIComponent(id)}&retour=${encodeURIComponent(id)}`],
   ]).map(([mot, href]) => `<a class="fpb-outil" data-outil href="${href}">${esc(mot)}</a>`).join('')}${
     /* ⚠ LA FICHE DE MISSION EST TOUJOURS LÀ (09/12/2026, Élodie : « sur cette
        fiche je ne retrouve pas le bouton de la fiche de mission »). Elle
@@ -1068,7 +1068,11 @@ export function openDeal(id, onChange) {
             <h3 class="fpb-sec"><b>6</b>Les livrables<em>${esc(compte(livrables.length, 'document'))}</em></h3>
             <div class="fpb-bloc fpb-livrables">
               ${livrables.length ? `<ul class="fpl-liste">${livrables.map(l => `
-                <li><a class="fpl" href="${l.hash}" data-outil>
+                ${/* ⚠ `retour=` SUR CHAQUE LIEN (11/12/2026) : le document saura
+                      rouvrir la fiche d'où l'on vient. La fiche est une fenêtre,
+                      elle n'a pas d'adresse — sans ce paramètre, Précédent
+                      ramène l'écran de départ mais pas la fiche. */ ''}
+                <li><a class="fpl" href="${l.hash}&retour=${encodeURIComponent(id)}" data-outil>
                   <i aria-hidden="true">${l.icone}</i>
                   <span class="fpl-t"><b>${esc(l.titre)}</b>${l.detail ? `<em>${esc(l.detail)}</em>` : ''}</span>
                   <span class="fpl-d">${l.date ? esc(fmtDate(l.date)) : 'sans date'}</span>
@@ -1078,7 +1082,7 @@ export function openDeal(id, onChange) {
                    ${/* ⚠ `data-outil` SUR CES LIENS AUSSI : sans lui la modale reste
                          ouverte et l'écran s'affiche DERRIÈRE elle, défilement bloqué.
                          Même piège que les trois boutons du bandeau. */ ''}
-                   ${livrablesPossibles.map(l => `<a class="fpl-vide" data-outil href="${l.hash(id)}">${esc(l.titre)}</a>`).join('')}</p>`}
+                   ${livrablesPossibles.map(l => `<a class="fpl-vide" data-outil href="${l.hash(id)}&retour=${encodeURIComponent(id)}">${esc(l.titre)}</a>`).join('')}</p>`}
             </div>
 
             <h3 class="fpb-sec"><b>7</b>Pièces jointes<em>${esc(compte(docs.length, 'document'))}</em></h3>

@@ -25,7 +25,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { esc, toast, confirm as confirmer, openModal, closeModal } from '../ui.js';
 import { poserEspace } from './espace.js';
-import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
+import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP, garderRetour } from './btp.js';
 import { ALERTE } from './btp-atlas.js';
 // ⚠ EMPRUNTÉES À LA CHECK-LIST, PAS RECOPIÉES : une planche de l'atlas doit
 // s'ouvrir de la même façon dans les deux écrans, et deux copies auraient cessé
@@ -88,6 +88,8 @@ function ecrireAdresse(etat) {
   // renseignait est toujours ouverte. Une variable locale aurait aussi rendu
   // l'etat inatteignable au controle, qui pose l'etat PAR l'adresse.
   if (etat.ouvert && etat.deplie) p.set('d', etat.deplie);
+  // Le retour vers la fiche projet survit au redessin (voir `btp.js`).
+  garderRetour(p);
   const q = p.toString();
   const neuve = '#/btp/expertise-rapport' + (q ? '?' + q : '');
   if (location.hash !== neuve) history.replaceState(null, '', neuve);

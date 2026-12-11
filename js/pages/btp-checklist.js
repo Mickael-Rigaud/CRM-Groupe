@@ -22,7 +22,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { esc, toast, confirm as confirmer, openModal, closeModal } from '../ui.js';
 import { poserEspace } from './espace.js';
-import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
+import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP, garderRetour } from './btp.js';
 // ⚠ EMPRUNTÉS À L'ATLAS, PAS RECOPIÉS : la teinte d'un niveau d'alerte et la
 // façon de demander une image signée n'ont pas à exister en deux exemplaires
 // — deux copies finissent par ne plus dire la même chose, et l'écart ne se
@@ -85,6 +85,8 @@ function ecrireAdresse(etat) {
   if (etat.ouvert) p.set('visite', etat.ouvert);
   if (etat.ouvert && etat.zone) p.set('zone', String(etat.zone));
   if (etat.ouvert && etat.point) p.set('point', String(etat.point));
+  // Le retour vers la fiche projet survit au redessin (voir `btp.js`).
+  garderRetour(p);
   const q = p.toString();
   const neuve = '#/btp/expertise-checklist' + (q ? '?' + q : '');
   if (location.hash !== neuve) history.replaceState(null, '', neuve);

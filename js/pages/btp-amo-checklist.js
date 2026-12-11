@@ -26,7 +26,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { esc, toast, confirm as confirmer } from '../ui.js';
 import { poserEspace } from './espace.js';
-import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
+import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP, garderRetour } from './btp.js';
 import { ETATS_AMO, FRONTIERE_AMO } from '../data/btp-amo-checklist.js';
 import { LIVRABLES_AMO } from '../data/btp-documents.js';
 import {
@@ -93,6 +93,8 @@ function ecrireAdresse(etat) {
   const p = new URLSearchParams();
   if (etat.ouvert) p.set('mission', etat.ouvert);
   if (etat.ouvert && etat.phase) p.set('phase', String(etat.phase));
+  // Le retour vers la fiche projet survit au redessin (voir `btp.js`).
+  garderRetour(p);
   const q = p.toString();
   const neuve = '#/btp/amo-checklist' + (q ? '?' + q : '');
   if (location.hash !== neuve) history.replaceState(null, '', neuve);

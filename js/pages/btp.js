@@ -228,7 +228,69 @@ export const cadreBtp = (actif, titre, corps, reglages = {}) => coquilleEspace({
 // `cadre()` que ces six écrans se partagent : un réglage à cocher treize fois
 // finit toujours par manquer quelque part.
 export const cadreDocBtp = (actif, titre, corps) =>
-  cadreBtp(actif, titre, corps, { teteProfonde: true });
+  cadreBtp(actif, titre, barreRetourFiche() + corps, { teteProfonde: true });
+
+// ⚠ REVENIR D'OÙ L'ON VIENT (11/12/2026, Élodie : « sur la fiche projet,
+// quand on clique sur un livrable je voudrais que l'on puisse retourner en
+// arrière sur la fiche projet »). La fiche projet est une FENÊTRE, pas un
+// écran : elle ne laisse rien dans l'adresse, donc le bouton Précédent du
+// navigateur ramenait l'écran de départ sans la rouvrir. C'est le lien qui
+// porte le retour, en paramètre `retour=<affaire>`.
+//
+// ⚠ LA BARRE EST POSÉE ICI, PAS DANS LES SIX ÉCRANS : ils partagent déjà ce
+// cadre, et un réglage à répéter six fois finit toujours par manquer quelque
+// part — c'est la leçon du bandeau profond, deux jours plus tôt.
+// ⚠ CHAQUE ÉCRAN DE DOCUMENT RÉÉCRIT SON ADRESSE à chaque geste
+// (`ecrireAdresse`), en la reconstruisant de zéro à partir de son propre état.
+// Le `retour=` posé par la fiche projet disparaissait donc au premier
+// redessin, et la barre avec lui — mesuré : l'adresse passait de
+// `?mission=d8b&retour=d8b` à `?mission=d8b` en moins d'une seconde.
+// Les cinq écrans appellent ce gardien avant d'écrire.
+export const garderRetour = (p) => {
+  const r = new URLSearchParams(location.hash.split('?')[1] || '').get('retour');
+  if (r) p.set('retour', r);
+  return p;
+};
+
+const affaireDeRetour = () => {
+  const id = new URLSearchParams(location.hash.split('?')[1] || '').get('retour');
+  if (!id) return null;
+  const d = db.byId('deals', id);
+  return d ? { id, titre: d.title || 'la fiche projet' } : null;
+};
+
+function barreRetourFiche() {
+  const d = affaireDeRetour();
+  if (!d) return '';
+  return `
+    <div class="esp-retour">
+      <button type="button" data-retour-fiche="${esc(d.id)}">
+        ← Retour à la fiche projet
+      </button>
+      <span>${esc(d.titre)}</span>
+    </div>`;
+}
+
+// ⚠ UN SEUL ÉCOUTEUR, SUR LE DOCUMENT. Les écrans se redessinent à chaque
+// coche et un gestionnaire attaché au bouton disparaîtrait avec lui — même
+// piège que le sélecteur de vue, juste en dessous.
+let retourLie = false;
+function lierRetourFiche() {
+  if (retourLie) return;
+  retourLie = true;
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-retour-fiche]');
+    if (!b) return;
+    const { openDeal } = await import('./deal.js');
+    // ⚠ LA FICHE S'OUVRE PAR-DESSUS LE DOCUMENT, elle ne le remplace pas : on
+    // garde sa place dans le relevé. Et si on y modifie quelque chose, l'écran
+    // de dessous se redessine — `route()` écoute `hashchange`, comme pour le
+    // sélecteur de vue plus bas.
+    await openDeal(b.dataset.retourFiche,
+      () => window.dispatchEvent(new Event('hashchange')));
+  });
+}
+lierRetourFiche();
 
 // ⚠ L'ÉCOUTEUR EST POSÉ UNE SEULE FOIS, SUR LE DOCUMENT, et pas sur le champ :
 // l'en-tête est réécrit à chaque `draw()` d'un écran, donc un gestionnaire

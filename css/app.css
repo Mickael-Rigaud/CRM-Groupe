@@ -1670,6 +1670,25 @@ button.esp-side-titre { background: none; border: 0; font-family: inherit; color
    ⚠ CE QUI VIT DANS L'EN-TÊTE SUIT : le sélecteur de vue et la pastille du
    jour y sont posés sur fond clair. Laissés tels quels, deux cartouches
    blancs flottaient sur la bande. */
+/* ⚠ LA BARRE DE RETOUR VERS LA FICHE PROJET : discrète, en haut du corps,
+   pas dans le bandeau profond. Dans le bandeau elle serait entrée en
+   concurrence avec le titre de l'écran ; ici elle se lit comme ce qu'elle est
+   — un fil qu'on a laissé derrière soi. */
+.esp-retour {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  margin: 0 0 14px; padding: 9px 13px;
+  border: 1px solid var(--line); border-radius: 11px; background: var(--card);
+}
+.esp-retour button {
+  border: 0; background: none; padding: 0; cursor: pointer; font: inherit;
+  font-size: 13px; font-weight: 700; color: var(--accent-ink);
+}
+.esp-retour button:hover { text-decoration: underline; }
+.esp-retour span {
+  font-size: 12.5px; color: var(--muted); min-width: 0;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
 .esp-head.est-profonde { background: var(--accent-ink); border-bottom-color: rgba(255,255,255,.14); }
 .esp-head.est-profonde h1 { color: #fff; }
 .esp-head.est-profonde .esp-vue > span { color: rgba(255,255,255,.7); }

@@ -24,7 +24,7 @@ import { db } from '../data/db.js';
 import { scope } from '../data/scope.js';
 import { esc, toast, openModal, confirm as confirmer } from '../ui.js';
 import { poserEspace } from './espace.js';
-import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP } from './btp.js';
+import { cadreDocBtp as cadre, HASH_MISSIONS as HASH_MISSIONS_BTP, garderRetour } from './btp.js';
 // ⚠ LE LOGO ET LE PIED DE PAGE DU CABINET NE SE RÉÉCRIVENT PAS ICI : la fiche
 // de mission les publie déjà (adresse, téléphone, site). Le jour où le cabinet
 // déménage, un seul fichier change.
@@ -68,6 +68,8 @@ const lireAdresse = () => {
 function ecrireAdresse(etat) {
   const p = new URLSearchParams();
   if (etat.ouvert) p.set('mission', etat.ouvert);
+  // Le retour vers la fiche projet survit au redessin (voir `btp.js`).
+  garderRetour(p);
   const q = p.toString();
   const neuve = '#/btp/amo-rapport' + (q ? '?' + q : '');
   if (location.hash !== neuve) history.replaceState(null, '', neuve);
