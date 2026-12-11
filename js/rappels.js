@@ -101,6 +101,22 @@ async function lireEtatPush() {
   return 'a-activer';
 }
 
+// ⚠ SUR IPHONE, L'ABONNEMENT PORTE L'APPLICATION (11/12/2026, Élodie : « fais en
+// sorte que chaque appli reçoive sa structure »). Chaque application posée sur
+// l'écran d'accueil d'un iPhone (CRM Groupe, RGD Renova, BTP Expertise…) a son
+// propre abonnement, et le téléphone montre toujours le logo de l'appli qui
+// reçoit. On dit donc à la base laquelle s'abonne ; les fonctions d'envoi
+// choisissent l'appli de la structure du message (lot20).
+// ⚠ PAS AILLEURS : sur Android et sur ordinateur toutes les applis partagent UN
+// SEUL abonnement — le marquer d'une structure lui ferait manquer les autres.
+// `null` = reçoit tout.
+const APPLIS_DE_STRUCTURE = ['rgd', 'btp', 'courtage', 'propulsion'];
+function structureDeLAbonnement() {
+  if (!(estIos() && estInstallee())) return null;
+  const cle = (location.pathname.match(/\/([a-z]+)\.html$/) || ['', ''])[1];
+  return APPLIS_DE_STRUCTURE.includes(cle) ? cle : 'groupe';
+}
+
 // La clé publique arrive en base64url ; `subscribe` veut des octets.
 function cleServeur() {
   const b = CONFIG.VAPID_PUBLIC_KEY.replace(/-/g, '+').replace(/_/g, '/');
@@ -124,7 +140,7 @@ export async function activerNotifications() {
   const j = abo.toJSON();
   await db.rpc('push_abonner', {
     p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
-    p_appareil: navigator.userAgent.slice(0, 200),
+    p_appareil: navigator.userAgent.slice(0, 200), p_structure: structureDeLAbonnement(),
   });
 }
 
@@ -158,7 +174,7 @@ async function reabonnerUneFois() {
     const j = (await reg?.pushManager.getSubscription())?.toJSON();
     if (j?.endpoint) await db.rpc('push_abonner', {
       p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth,
-      p_appareil: navigator.userAgent.slice(0, 200),
+      p_appareil: navigator.userAgent.slice(0, 200), p_structure: structureDeLAbonnement(),
     });
   } catch { reabonne = false; /* on réessaiera à la prochaine ouverture du menu */ }
 }
