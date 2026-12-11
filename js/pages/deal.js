@@ -1529,7 +1529,16 @@ export function openDeal(id, onChange) {
         const { nouveauProspectCourtage } = await import('./courtage-nouveau.js');
         nouveauProspectCourtage(() => { onChange?.(); openDeal(id, onChange); }, { dealId: id, retour: () => openDeal(id, onChange) });
       }
-      : () => dealForm(d.activity, db.byId('deals', id), {}, (nid) => { if (nid) refresh(); else { onChange?.(); } }, render);
+      // ⚠ APRÈS « ENREGISTRER ET FERMER », ON REVIENT SUR LA FICHE (11/12/2026,
+      // Élodie). `refresh` la rouvrait bien, PUIS appelait `onChange` — et
+      // quand la fiche a été ouverte par un lien (`?fiche=`, la cloche, un
+      // mail), `onChange` relance tout l'écran, dont le premier geste est de
+      // fermer la fenêtre ouverte. On attend donc la fin de ce rafraîchissement
+      // et on rouvre la fiche APRÈS lui.
+      : () => dealForm(d.activity, db.byId('deals', id), {}, async (nid) => {
+        if (!nid) { onChange?.(); return; }
+        try { await onChange?.(); } finally { render(); }
+      }, render);
         m.querySelector('#d-del').onclick = async () => {
       const dd = db.byId('deals', id);
 
