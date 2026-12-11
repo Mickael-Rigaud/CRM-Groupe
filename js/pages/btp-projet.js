@@ -1727,6 +1727,19 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // passage oblige. Pose a l'ouverture, la couleur resterait celle du metier
     // de depart.
     corps.style.setProperty('--titre-metier', couleurMission(v.mission).encre);
+    // ⚠ ET LA TEINTE DU METIER SUR LE CORPS (11/12/2026, Elodie : « quand on
+    // selectionne un element, je voudrais qu'il soit orange au lieu de bleu »).
+    // `.fa-chip.on` DEMANDE DEJA l'orange : sa regle dit `var(--m, var(--accent))`.
+    // Elle sortait cyan (#E6F8FF borde de #00BBF6, releve a l'ecran) parce que la
+    // teinte n'etait posee que sur le bandeau et la barre, jamais sur le corps :
+    // la variable manquait et la regle retombait sur l'accent de l'espace BTP.
+    // Rien a changer dans la feuille de style, il suffit que le metier soit la.
+    // Pose au meme endroit que la ligne du dessus, et pour la meme raison : le
+    // metier se change au premier ecran, `dessine()` est le seul passage oblige.
+    const CM = couleurMission(v.mission);
+    corps.style.setProperty('--m', CM.couleur);
+    corps.style.setProperty('--m-clair', CM.clair);
+    corps.style.setProperty('--m-encre', CM.encre);
     // ⚠ LA FEUILLE EST UN CALQUE, PAS UNE CARTE : elle remonte de 32 px sur le
     // bandeau (maquette E) et porte le fond gris sur lequel les cartes blanches
     // se détachent. CHAQUE ÉCRAN APPORTE SES CARTES, une par rubrique — les
