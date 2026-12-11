@@ -304,7 +304,13 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     owner_id: existing?.owner_id || presets.owner_id || scope.user.id,
   };
 
-  const teinte = () => { const C = couleurMission(v.mission); return `--m:${C.couleur};--m-clair:${C.clair};--m-encre:${C.encre}`; };
+  // Les deux dernieres ne sont emises que si le metier les porte : une
+  // variable posee a vide serait INVALIDE et emporterait le repli de la regle.
+  const teinte = () => {
+    const C = couleurMission(v.mission);
+    return `--m:${C.couleur};--m-clair:${C.clair};--m-encre:${C.encre}`
+      + (C.fondHaut ? `;--m-fond-haut:${C.fondHaut};--m-fond-bas:${C.fondBas}` : '');
+  };
 
   const m = openModal(existing ? 'Fiche projet' : 'Nouvelle fiche projet', '<div id="fp-corps"></div>', { wide: true, onClose });
   // ⚠ LA FENÊTRE PERD SON EN-TÊTE, le titre passe DANS le bandeau (08/12/2026,

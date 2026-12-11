@@ -18,7 +18,16 @@
 // taille reelle). Deux metiers, deux reponses : d'ou un champ a part.
 export const MISSIONS_BTP = {
   expertise: { label: 'Expertise', couleur: '#039BE5', clair: '#E3F4FC', encre: '#00729F', pave: '#00729F' },
-  amo: { label: 'AMO', couleur: '#F7931E', clair: '#FEF1E2', encre: '#9A5600', pave: '#F7931E' },
+  // ⚠ `fondHaut` / `fondBas` NE SONT POSES QUE SUR L'AMO (11/12/2026,
+  // Elodie : « je n'aime pas du tout cette couleur de brun fonce, je veux
+  // quelque chose qui se rapproche plus du orange »). Le bandeau de la fiche
+  // projet se peignait avec `color-mix(couleur 58%, #000)` : noircir le cyan
+  // de l'expertise donne un bleu profond, noircir l'orange donne du BRUN.
+  // C'est la meme maladie que `pave`, soignee le 08/12 sur la feuille
+  // imprimee. L'expertise n'a pas ces deux cles et garde donc exactement son
+  // calcul d'avant : le repli est dans `app.css`.
+  amo: { label: 'AMO', couleur: '#F7931E', clair: '#FEF1E2', encre: '#9A5600', pave: '#F7931E',
+    fondHaut: '#F7931E', fondBas: '#C2410C' },
 };
 export const couleurMission = (m) => (MISSIONS_BTP[m] || MISSIONS_BTP.expertise);
 
