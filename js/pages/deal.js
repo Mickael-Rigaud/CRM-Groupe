@@ -95,23 +95,34 @@ const STYLE_FICHE_BTP = `<style>
    capture validee : ne pas les « harmoniser » avec la rampe de l'expertise.
    Le halo froid passe en second pour garder du relief - un halo orange sur un
    fond orange ne se voit pas. */
-.fpb-grille.est-amo { --fpb-a: #AE4F09; --fpb-b: #BE5A08; --fpb-c: #D06A09; --fpb-clair: #FFD9A0;
+/* 11/12/2026, « enleve le brun qui reste partout dans l AMO » : les trois
+   arrets du panneau etaient a 25,5 / 27,0 / 29,2 degres de teinte, en pleine
+   bande brune (le brun retire etait a 33,5, le nouvel orange a 17,5). Ils
+   passent a 17,7 / 19,0 / 20,5 A CLARTE EGALE (35,3 / 38,0 / 42,2 %) : le
+   degrade garde exactement son relief, il n est que moins brun. */
+.fpb-grille.est-amo { --fpb-a: #A83A0C; --fpb-b: #B8410A; --fpb-c: #CC4D0B; --fpb-clair: #FFD9A0;
   /* LES DEUX HALOS SONT CHAUDS ICI (08/12/2026, « passe les halos en chaud ») :
      sur un aplat, le halo froid de l'expertise se lisait comme une tache en bas
      de la colonne, la ou il se fondait dans un degrade. Le relief vient donc
      d'une lueur claire et d'un creux plus profond, tous deux dans l'orange. */
-  --fpb-h1: rgba(255,196,120,.5); --fpb-h2: rgba(142,63,4,.5);
+  --fpb-h1: rgba(255,196,120,.5); --fpb-h2: rgba(138,44,6,.5);
   /* Et l'accent de la fenetre, d'ou les onglets, « Ajouter » et les boutons
      communs tirent leur couleur. Formule reprise telle quelle de
      #rdc-hote[style*="--m"] (css/app.css) : une fenetre qui porte un metier se
      teinte deja comme ca dans l'application.
      ⚠ RIEN DE TEL SUR LA FICHE EXPERTISE : elle garde le cyan de l'espace BTP,
      celui qu'applyBrand pose. Elle a ete validee ainsi le 08/12 et la demande
-     ne portait que sur l'AMO. */
+     ne portait que sur l'AMO.
+     ⚠ L'ENCRE NE SE RECALCULE PLUS (11/12/2026, « enleve le brun qui reste
+     partout dans l'AMO ») : color-mix(orange 58%, #000) rend un BRUN, et
+     c'est cette formule-la qui peignait le bandeau brun de la fiche de
+     saisie. On lit l'encre du metier, posee sur le meme element.
+     ⚠ PAS D'ACCENT GRAVE ICI : ce bloc de style est dans une chaine de
+     gabarit, un seul la refermerait. */
   --accent: var(--m);
   --accent-2: color-mix(in srgb, var(--m) 82%, #000);
   --accent-soft: color-mix(in srgb, var(--m) 12%, #fff);
-  --accent-ink: color-mix(in srgb, var(--m) 58%, #000);
+  --accent-ink: var(--m-encre);
   --on-accent: #fff; }
 .fpb-apercu { position: relative; overflow: clip; color: #fff; background: linear-gradient(160deg, var(--fpb-a) 0%, var(--fpb-b) 55%, var(--fpb-c) 100%); }
 .fpb-halo { position: absolute; border-radius: 50%; pointer-events: none; }

@@ -26,7 +26,7 @@ export const MISSIONS_BTP = {
   // C'est la meme maladie que `pave`, soignee le 08/12 sur la feuille
   // imprimee. L'expertise n'a pas ces deux cles et garde donc exactement son
   // calcul d'avant : le repli est dans `app.css`.
-  amo: { label: 'AMO', couleur: '#F7931E', clair: '#FEF1E2', encre: '#9A5600', pave: '#F7931E',
+  amo: { label: 'AMO', couleur: '#F7931E', clair: '#FEF1E2', encre: '#C2410C', pave: '#F7931E',
     fondHaut: '#F7931E', fondBas: '#C2410C' },
 };
 export const couleurMission = (m) => (MISSIONS_BTP[m] || MISSIONS_BTP.expertise);

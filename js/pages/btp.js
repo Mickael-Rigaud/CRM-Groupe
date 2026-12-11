@@ -3322,7 +3322,7 @@ const STYLE_FICHE_CA = `<style>
 .cf-alerte { margin: 10px 0 0; padding: 10px 13px; border-radius: 12px; font-size: 13px; }
 .cf-g2-bas .cf-alerte { margin: 0; }
 .cf-alerte.ok { background: #E3F6EE; color: #0E7A55; }
-.cf-alerte.att { background: #FEF1E2; color: #9A5600; }
+.cf-alerte.att { background: #FEF1E2; color: #C2410C; }
 .cf-alerte.rouge { background: #FDECEA; color: #B42318; font-weight: 600; }
 .cf-alerte.muet { background: #F5F8FC; color: var(--muted); }
 .cf-zones { display: grid; gap: 10px; }
@@ -3356,13 +3356,13 @@ const STYLE_FICHE_CA = `<style>
 .cf-deps button:hover { border-color: #039BE5; }
 .cf-deps button.on { border-color: #039BE5; background: #E3F4FC; color: #00729F; }
 .cf-deps button.on b { background: #039BE5; color: #fff; }
-.cf-km-vite button.on { border-style: solid; border-color: #F7931E; background: #FEF1E2; color: #9A5600; }
+.cf-km-vite button.on { border-style: solid; border-color: #F7931E; background: #FEF1E2; color: #C2410C; }
 .cf-rayon { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .cf-rayon-ville { flex: 1 1 220px; position: relative; }
 .cf-rayon-km { flex: 1 1 220px; display: flex; align-items: center; gap: 10px; }
 .cf-rayon-km input { flex: 1; accent-color: #F7931E; }
 .cf-rayon-km b { min-width: 62px; text-align: right; font-family: var(--font-display); font-size: 17px; }
-.cf-tag-centre { background: #FEF1E2; color: #9A5600; }
+.cf-tag-centre { background: #FEF1E2; color: #C2410C; }
 .cf-carte { position: relative; overflow: hidden; margin-top: 12px; border-radius: 14px; background: #E8EEF4; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .cf-carte.glisse { cursor: grabbing; }
 .cf-carte.tire { cursor: grabbing; }
@@ -3387,7 +3387,7 @@ const STYLE_FICHE_CA = `<style>
 .cf-carte-liste span { padding: 3px 9px; border-radius: 999px; background: #EEF4FA; font-size: 12px; }
 .cf-carte-liste span.hors { background: #FEF1E2; }
 .cf-carte-liste i { font-style: normal; color: var(--muted); margin-left: 5px; }
-.cf-aide.att { color: #9A5600; }
+.cf-aide.att { color: #C2410C; }
 .cf-chap { margin: -6px 0 16px 40px; font-size: 13.5px; color: var(--muted); }
 .cf-note { font-size: 12.5px; color: var(--muted); }
 .cf-capa-boite { container-type: inline-size; }
@@ -3415,7 +3415,7 @@ const STYLE_FICHE_CA = `<style>
 .cf-pas { display: inline-flex; align-items: center; gap: 10px; padding: 4px; border-radius: 12px; background: #fff; border: 1.5px solid #DDE3EC; flex: none; }
 .cf-pas b { min-width: 22px; text-align: center; font-family: var(--font-display); font-size: 18px; font-weight: 700; }
 .cf-pas button { width: 30px; height: 30px; border-radius: 9px; border: 0; background: #EEF2F8; color: var(--text); font-size: 17px; font-weight: 700; cursor: pointer; line-height: 1; }
-.cf-pas button:hover { background: #FEF1E2; color: #9A5600; }
+.cf-pas button:hover { background: #FEF1E2; color: #C2410C; }
 .cf-tuiles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 .cf-tuile { padding: 14px 16px; border-radius: 14px; background: var(--m-clair); border-left: 5px solid var(--m); color: var(--m-encre); }
 .cf-tuile b { display: block; font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: -.02em; }
@@ -3647,10 +3647,10 @@ function editeurTarifs(apres) {
       .tf-saisie i { font-style: normal; color: var(--muted); font-size: 12px; width: 30px; }
       .tf-ligne small { grid-column: 1 / -1; font-size: 11px; color: var(--muted); }
       .tf-ligne small:empty { display: none; }
-      .tf-ligne small.tf-change { color: #9A5600; }
+      .tf-ligne small.tf-change { color: #C2410C; }
       .tf-pied { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
       .tf-titre { grid-column: 1 / -1; margin: 6px 0 -4px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
-      .tf-titre.exp { color: #00729F; } .tf-titre.amo { color: #9A5600; }
+      .tf-titre.exp { color: #00729F; } .tf-titre.amo { color: #C2410C; }
       .tf-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 16px; }
       .tf-actions .tf-origine { margin-right: auto; }
     </style>
@@ -3808,7 +3808,7 @@ export const STYLE_CHARGES_BTP = `<style>
 .ca-membre-id { min-width: 0; flex: 1; }
 .ca .ca-membre-id h3 { margin: 0; font-size: 18px; font-family: var(--font-display); text-transform: none; letter-spacing: -.01em; color: var(--text); line-height: 1.2; }
 .ca-assurance { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-style: normal; font-weight: 700; }
-.ca-assurance.att { background: #FEF1E2; color: #9A5600; } .ca-assurance.rouge { background: #FDECEA; color: #B42318; }
+.ca-assurance.att { background: #FEF1E2; color: #C2410C; } .ca-assurance.rouge { background: #FDECEA; color: #B42318; }
 .ca-membre-id span { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ca-etat { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; white-space: nowrap; }
 .ca-etat i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -3874,7 +3874,7 @@ export const STYLE_CHARGES_BTP = `<style>
 .ca-simu output { font-family: var(--font-display); font-size: 22px; font-weight: 700; min-width: 100px; }
 .ca-simu-parts { display: flex; gap: 8px; flex-wrap: wrap; }
 .ca-simu-part { padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; background: #E3F4FC; color: #00729F; }
-.ca-simu-part.apporte { background: #FEF1E2; color: #9A5600; }
+.ca-simu-part.apporte { background: #FEF1E2; color: #C2410C; }
 .ca-plis summary { cursor: pointer; font-weight: 600; font-size: 13.5px; color: var(--accent-ink, #004B62); margin-bottom: 8px; }
 .ca-regle { margin: 12px 0 0; font-size: 13px; color: var(--muted); } .ca-regle b { color: var(--text); }
 .ca-fiche { padding: 0; }
@@ -3938,7 +3938,9 @@ const STYLE_MISSIONS_BTP = `<style>
    du logo — cyan #0BBBF6, orange #FF8A00, bleu nuit #262C42. Bandeau parti du
    bleu nuit vers la couleur vive du métier, filet cyan | orange en tête comme les deux bâtiments du logo. */
 .mi-expertise { --vif: #0BBBF6; --vif-encre: #0A7FB5; }
-.mi-amo { --vif: #FF8A00; --vif-encre: #B35F00; }
+/* L encre de l AMO suit celle du metier (#C2410C) : #B35F00 etait un brun,
+   une QUATRIEME palette AMO en plus de MISSIONS_BTP. */
+.mi-amo { --vif: #FF8A00; --vif-encre: #C2410C; }
 .mi-expertise .bd-bandeau { background: #0BBBF6; }
 .mi-amo .bd-bandeau { background: #FF8A00; }
 /* « Mieux sans dégradé » (08/12) : aplat de la couleur du logo, halos et filet
@@ -4429,7 +4431,7 @@ const STYLE_BASE_BTP = `<style>
 .bb-eti { justify-self: start; max-width: 100%; padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   background: #EEF1F5; color: #4A5868; }
 .bb-eti.accent { background: #E3F4FC; color: #00729F; }
-.bb-eti.chaud { background: #FEF1E2; color: #9A5600; }
+.bb-eti.chaud { background: #FEF1E2; color: #C2410C; }
 .bb-eti.froid { background: var(--red-soft); color: var(--red); }
 .bb-eti.creux { background: transparent; color: #9AA3B2; font-weight: 600; padding-left: 0; }
 .bb-mt { font-family: var(--font-display); font-size: 16.5px; color: #262C42; text-align: right; white-space: nowrap; }
@@ -4976,7 +4978,7 @@ const STYLE_DTU = `<style>
 .dt-carte:hover::before, .dt-carte:focus-visible::before { transform: scaleY(1); }
 .dt-tete { display: flex; align-items: center; gap: 8px; }
 .dt-code { font-family: var(--font-display); font-size: 14px; font-weight: 700; color: var(--t); white-space: nowrap; }
-.dt-top { padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 800; background: #FEF1E2; color: #9A5600; white-space: nowrap; }
+.dt-top { padding: 2px 8px; border-radius: 99px; font-size: 10.5px; font-weight: 800; background: #FEF1E2; color: #C2410C; white-space: nowrap; }
 .dt-titre { font-size: 14px; font-weight: 700; line-height: 1.3; color: #262C42; }
 .dt-res { font-size: 12.5px; line-height: 1.45; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .dt-pied { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: auto; padding-top: 8px; border-top: 1px solid #F1F3F6; }
