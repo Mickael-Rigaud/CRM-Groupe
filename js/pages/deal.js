@@ -281,6 +281,19 @@ const STYLE_FICHE_BTP = `<style>
 .btn.fpb-ok { background: var(--m, #039BE5); border-color: var(--m, #039BE5); color: #fff; }
 .btn.fpb-ok:hover { background: var(--m-encre, #00729F); border-color: var(--m-encre, #00729F); }
 @media (max-width: 980px) { .fpb-grille { grid-template-columns: minmax(0, 1fr); } }
+/* ⚠ SUR TÉLÉPHONE, LA CROIX RESTE EN HAUT À DROITE (11/12/2026, Élodie : « je
+   voudrais une croix en haut à droite de la fiche projet pour fermer »). La
+   croix existe, mais dans l'en-tête de la colonne principale : une fois les
+   deux colonnes empilées, elle tombait sous « L'affaire en bref », à plus d'un
+   écran du haut. Elle est donc posée au coin de la fenêtre, par-dessus la
+   fiche ; c'est le corps qui défile, pas la fenêtre, donc elle y reste. */
+@media screen and (max-width: 980px) {
+  .modal.fpb { position: relative; }
+  .modal.fpb .fpb-fermer { position: absolute; top: 14px; right: 14px; z-index: 5;
+    width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%;
+    background: rgba(0, 32, 56, .55); color: #fff; font-size: 17px; box-shadow: 0 4px 14px -4px rgba(0,0,0,.45); }
+  .modal.fpb .fpb-fermer:hover { background: rgba(0, 32, 56, .75); }
+}
 </style>`;
 
 /**
