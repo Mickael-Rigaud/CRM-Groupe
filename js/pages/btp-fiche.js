@@ -44,6 +44,21 @@ export const CABINET_PIED = {
   ligne2: '18 rue Masséna, 06000 Nice · 06 81 65 15 91 · btpexpertise.fr',
 };
 
+// ⚠ SUR TÉLÉPHONE, LA PAGE N'A PAS DE HAUTEUR IMPOSÉE (11/12/2026, Élodie :
+// « sur le téléphone quand je veux enregistrer ou imprimer la fiche de la
+// mission il y a une page blanche vierge entre chaque page »). `.page` mesure
+// exactement une feuille A4 (210 × 296 mm) parce que `@page` a une marge
+// nulle : l'ordinateur la respecte. L'iPhone non — il garde ses propres
+// marges, la page déborde de quelques millimètres, et ce débord part seul sur
+// une feuille blanche, une fois par page. Sur téléphone, la page prend donc la
+// largeur qu'on lui laisse et la hauteur de son contenu ; la coupure entre les
+// deux pages reste (`break-before`). Le pied suit le contenu au lieu d'être
+// calé en bas de feuille : c'est le seul changement visible.
+// ⚠ PAS REPRODUCTIBLE D'ICI : Chrome réduit la page pour la faire tenir quand
+// on lui impose des marges, Safari iOS non. Lu au moment où la fiche est
+// produite, dans la fenêtre du CRM (pas dans le cadre d'impression).
+const surTelephone = () => !!globalThis.matchMedia?.('(pointer: coarse)')?.matches;
+
 export const styleFiche = (c) => `
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
@@ -60,6 +75,7 @@ export const styleFiche = (c) => `
   .page { width: 210mm; min-height: 296mm; padding: 11mm 14mm 8mm;
     display: flex; flex-direction: column; }
   .page + .page { break-before: page; page-break-before: always; }
+  ${surTelephone() ? '.page { width: auto; min-height: 0; } .blanc { flex: none; height: 6mm; }' : ''}
 
   /* L'en-tête de la page 1 */
   .tete { display: flex; align-items: flex-start; gap: 8mm;
