@@ -514,7 +514,7 @@ function barreBasse(ctx) {
     <div class="rp-barre">
       <span class="rp-barre-etat">${ctx.r.statut === 'finalise'
         ? 'Rapport <b>finalisé</b>' : 'Brouillon <b>enregistré</b>'} · ${esc(titreReception(ctx.r).toLowerCase())} du ${esc(jour(ctx.r.date_reception))}</span>
-      <a class="btn ghost" href="#/btp/amo-visite?mission=${esc(ctx.deal.id)}">Visites</a>
+      <a class="btn ghost" href="#/btp/amo-checklist?mission=${esc(ctx.deal.id)}">Ouvrir la check-list</a>
       <button type="button" class="btn" data-apercu>Aperçu du document</button>
     </div>`;
 }

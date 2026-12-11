@@ -516,6 +516,13 @@ const secConclusions = (ctx) => section(6, 'conclusions', 'Conclusions et signat
     </label>
   </div>`, ctx);
 
+// ⚠ LA BARRE RAMÈNE À LA CHECK-LIST, PAS À UN AUTRE LIVRABLE (11/12/2026,
+// demande reçue en session : « quand je suis sur un livrable, retire le bouton
+// visites et pour chaque livrable je voudrais pouvoir retourner sur la
+// check-list »). Le suivi est le point de départ de tous les livrables et celui
+// où l'on coche : c'est là qu'on revient. Un bouton « Visites » au bas du
+// rapport proposait un saut de côté vers un écran qu'on n'avait pas demandé, et
+// éloignait du seul retour utile. Les trois barres portent donc le même lien.
 function barreBasse(ctx) {
   const rap = ctx.rap;
   return `
@@ -524,7 +531,6 @@ function barreBasse(ctx) {
         ? 'Rapport <b>finalisé</b>' : 'Brouillon <b>enregistré</b>'}${rap.date_signature
         ? ` · daté du ${esc(jour(rap.date_signature))}` : ''}</span>
       <a class="btn ghost" href="#/btp/amo-checklist?mission=${esc(ctx.deal.id)}">Ouvrir la check-list</a>
-      <a class="btn ghost" href="#/btp/amo-visite?mission=${esc(ctx.deal.id)}">Visites</a>
       <button type="button" class="btn" data-apercu>Aperçu du document</button>
     </div>`;
 }
