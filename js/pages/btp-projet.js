@@ -1593,26 +1593,45 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   // ⚠ LA DESCRIPTION ET LES QUATRE CHIFFRES SONT UNE QUESTION A PART. Ils
   // etaient coinces au milieu des seize pastilles du bloc D, entre « Autre » et
   // « Etat d'avancement » -- l'endroit ou personne ne les cherchait.
+  //
+  // ⚠ CINQ ECRANS SONT DEVENUS TROIS LE 11/12/2026 (Élodie : « la partie 2 est
+  // beaucoup trop longue »). Ce n'etait pas la hauteur -- mesure : 324 px par
+  // carte, aucune ne defilait -- mais le nombre d'ecrans a enchainer. Le
+  // decoupage suit ce que chaque liste ALIMENTE : `travaux` donne le nombre de
+  // lots au score de complexite et le budget donne les deux autres criteres,
+  // tandis qu'`avancement`, `besoins` et `risques` ne nourrissent AUCUN calcul
+  // -- ils ne font qu'etre imprimes sur la fiche de mission (`btp-amo.js`,
+  // `pastilles`). Rien n'obligeait donc a leur donner un ecran chacun : on
+  // apparie ce qui se dit dans le meme souffle au telephone.
+  //
+  // ⚠ UN ECRAN PORTE DES « VOLETS », PAS UNE SEULE QUESTION. Les quatre listes
+  // et leurs libelles ne bougent toujours pas : seul leur emballage change.
   const QUESTIONS_AMO = [
-    { cle: 'travaux', famille: 'f-travaux', court: 'Travaux',
-      titre: 'Quels travaux sont envisagés ?',
-      aide: 'Les postes cochés servent à coter le nombre de lots.',
-      liste: FICHE_AMO.travaux },
-    { cle: 'avancement', famille: 'f-avancement', court: 'Avancement',
-      titre: 'Où en est le projet ?',
-      aide: "Ce qui existe déjà au moment où le client appelle.",
-      liste: FICHE_AMO.avancement },
-    { cle: 'besoins', famille: 'f-besoin', court: 'Besoin',
-      titre: "Qu'attend-il de nous ?",
-      aide: 'Le périmètre de la mission se dessine ici.',
-      liste: FICHE_AMO.besoins },
-    { cle: 'risques', famille: 'f-risques', court: 'Risques',
-      titre: 'Quels risques et contraintes ?',
-      aide: "Ils pèsent sur la cotation de complexité, à l'étape suivante.",
-      liste: FICHE_AMO.risques },
-    { champs: true, famille: 'f-chiffres', court: 'Budget',
-      titre: 'Budget et calendrier',
-      aide: 'Le budget travaux commande la cotation : il est obligatoire.' },
+    { court: 'Le projet', volets: [
+      { cle: 'travaux', famille: 'f-travaux', court: 'Travaux',
+        titre: 'Quels travaux sont envisagés ?',
+        aide: 'Les postes cochés servent à coter le nombre de lots.',
+        liste: FICHE_AMO.travaux },
+      { cle: 'avancement', famille: 'f-avancement', court: 'Avancement',
+        titre: 'Où en est le projet ?',
+        aide: "Ce qui existe déjà au moment où le client appelle.",
+        liste: FICHE_AMO.avancement },
+    ] },
+    { court: 'Le besoin', volets: [
+      { cle: 'besoins', famille: 'f-besoin', court: 'Besoin',
+        titre: "Qu'attend-il de nous ?",
+        aide: 'Le périmètre de la mission se dessine ici.',
+        liste: FICHE_AMO.besoins },
+      { cle: 'risques', famille: 'f-risques', court: 'Risques',
+        titre: 'Quels risques et contraintes ?',
+        aide: "Ils pèsent sur la cotation de complexité, à l'étape suivante.",
+        liste: FICHE_AMO.risques },
+    ] },
+    { court: 'Budget', volets: [
+      { champs: true, famille: 'f-chiffres', court: 'Budget',
+        titre: 'Budget et calendrier',
+        aide: 'Le budget travaux commande la cotation : il est obligatoire.' },
+    ] },
   ];
 
   // ⚠ CES DEUX VARIABLES NE SONT PAS DANS `v` : `v` est ce qui s'enregistre, et
@@ -1644,22 +1663,27 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     return `
     <div class="fp-carte fpq-carte">
       <div class="fpq-jauge">${QUESTIONS_AMO.map((x, i) => `
-        <button type="button" data-sq="${i}" title="${esc(x.titre)}"
+        <button type="button" data-sq="${i}" title="${esc(x.volets.map(o => o.titre).join(' · '))}"
           class="${i < sousPas ? 'est-faite' : i === sousPas ? 'est-ici' : ''}"><i></i><b>${esc(x.court)}</b></button>`).join('')}</div>
 
-      <div class="fpq-tete">
-        <span class="fpq-rond">${iconeTravaux(q.famille, 23)}</span>
-        <span><h3>${esc(q.titre)}</h3><p>${esc(q.aide)}</p></span>
-      </div>
-
-      <div class="fpq-corps${glisse ? ' fpq-glisse' : ''}">${q.champs
-        ? champsChiffresAmo()
-        : chipsIllustrees(q.cle, q.liste)}</div>
+      <div class="fpq-corps${glisse ? ' fpq-glisse' : ''}">${q.volets.map(o => `
+        <div class="fpq-volet">
+          <div class="fpq-tete">
+            <span class="fpq-rond">${iconeTravaux(o.famille, 23)}</span>
+            <span><h3>${esc(o.titre)}</h3><p>${esc(o.aide)}</p></span>
+          </div>
+          ${o.champs ? champsChiffresAmo() : chipsIllustrees(o.cle, o.liste)}
+        </div>`).join('')}</div>
     </div>
 
-    <div class="fpq-recap">${QUESTIONS_AMO.map((x, i) => x.champs ? '' : `
-      <button type="button" data-sq="${i}" class="${v[x.cle].length ? '' : 'est-vide'}"
-        title="Revenir à « ${esc(x.titre)} »">${iconeTravaux(x.famille, 14)}${esc(x.court)} <b>${v[x.cle].length}</b></button>`).join('')}</div>`;
+    ${/* ⚠ LE RAPPEL GARDE SES QUATRE COMPTEURS, un par liste, meme si les
+          ecrans ne sont plus que trois : c'est le nombre de postes coches qu'on
+          vient y lire, pas le nombre d'ecrans. Chacun ramene a SON ecran. */ ''}
+    <div class="fpq-recap">${QUESTIONS_AMO.flatMap((x, i) => x.volets
+      .filter(o => !o.champs)
+      .map(o => `
+      <button type="button" data-sq="${i}" class="${v[o.cle].length ? '' : 'est-vide'}"
+        title="Revenir à « ${esc(o.titre)} »">${iconeTravaux(o.famille, 14)}${esc(o.court)} <b>${v[o.cle].length}</b></button>`)).join('')}</div>`;
   };
 
   // ------------------------------------------------------- 3. l'identification

@@ -12686,6 +12686,12 @@ button.u-tab { border: 0; background: transparent; }
 .fpq-tete p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
 .fpq-corps { flex: 1; }
 .fpq-corps .fa-chips:last-child, .fpq-corps .mf-grille:last-child { margin-bottom: 0; }
+/* Deux sujets sur un meme ecran (11/12/2026) : un filet les separe, sans
+   redonner a chacun l'allure d'une carte -- ils appartiennent au meme moment
+   de l'appel. Le premier volet ne porte pas de marge haute : la jauge est
+   juste au-dessus. */
+.fpq-volet + .fpq-volet { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+.fpq-volet > .fa-chips:last-child, .fpq-volet > .mf-grille:last-child { margin-bottom: 0; }
 
 /* L'entree de la question. ⚠ ELLE N'EST POSEE QUE QUAND LA QUESTION CHANGE :
    cocher une pastille redessine tout l'ecran, et l'animation rejouee a chaque
