@@ -373,7 +373,7 @@ function menuDeLaStructure(cle, hash) {
   let garde = '';
   try { garde = sessionStorage.getItem('crm_tiroir_' + cle) || ''; } catch { /* idem */ }
   if (garde) return garde.replace(/class="tir-ecran on"/g, 'class="tir-ecran"');
-  const liens = BAS_STRUCTURE[cle]().filter(e => pourOuvrier(e.hash))
+  const liens = entreesDuBas(cle)
     .map(e => `<a href="${e.hash}" class="tir-ecran ${hash.startsWith(e.hash) ? 'on' : ''}"><span>${esc(e.label)}</span></a>`).join('');
   return `<nav class="tir-espace" aria-label="Écrans ${esc(ACTIVITIES[cle].label)}"><span class="tir-esp-marque">${esc(ACTIVITIES[cle].label)}</span>${liens}</nav>`;
 }
@@ -494,19 +494,32 @@ const BAS_STRUCTURE = {
     { hash: '#/rgd/planning', icon: 'planning', label: 'Planning' },
     { hash: '#/rgd/agenda', icon: 'calendar', label: 'Agenda' },
   ],
-  // Les deux métiers du cabinet d'abord — c'est le travail du jour —, puis la
-  // base de données qui l'alimente. « Chargés d'affaires » reste dans le menu :
-  // on l'ouvre pour RÉPARTIR, pas pour avancer un dossier.
+  // ⚠ L'ORDRE EST CELUI QUI A ÉTÉ DEMANDÉ, le 11/12/2026, entrée par entrée :
+  // accueil, chargés, missions, vivier. Les gens d'abord — celui qui porte les
+  // missions, puis celui qu'on recrute — et les missions au milieu.
+  //
+  // ⚠ LA BASE DE DONNÉES A QUITTÉ LA BARRE LE MÊME JOUR, et c'est le vivier qui
+  // prend sa place : « enlève base et remplace-le par vivier Experts & AMO ».
+  // Elle reste dans le menu de l'espace, groupe Prospection, avec le vivier.
+  //
+  // ⚠ ET « CHARGÉS D'AFFAIRES » Y EST ENTRÉ, lui qui n'avait jamais quitté le
+  // menu : on l'ouvre pour RÉPARTIR, pas pour avancer un dossier, mais c'est un
+  // geste de tous les jours sur un téléphone. Tout le monde l'ouvre, pas
+  // seulement la direction : un chargé d'affaires n'y voit que SA ligne, et
+  // vient y lire le barème de points et sa grille de rémunération.
   btp: () => [
     { hash: '#/btp', icon: 'home', label: 'Accueil', ici: (h) => h === '#/btp' },
+    { hash: '#/btp/charges', icon: 'badge', label: 'Chargés' },
     // ⚠ UNE SEULE ENTRÉE POUR LES DEUX MÉTIERS DEPUIS LE 07/12/2026, comme
-    // dans le menu de l'espace : ils sont deux onglets d'un même écran. La
-    // place libérée n'est PAS reprise — personne n'a demandé un cinquième
-    // raccourci, et une barre qui respire se vise mieux au pouce.
+    // dans le menu de l'espace : ils sont deux onglets d'un même écran.
     { hash: '#/btp/missions', icon: 'search', label: 'Missions',
       ici: (h) => h.startsWith('#/btp/missions') || h.startsWith('#/btp/expertise')
         || h.startsWith('#/btp/amo') },
-    { hash: '#/btp/base', icon: 'users', label: 'Base' },
+    // L'intitulé est coupé à « Vivier » : l'écran s'appelle « Vivier Experts &
+    // AMO », qui ne tient pas dans 75 px, et le cabinet n'en a qu'un.
+    // `direction` parce que l'écran lui-même se refuse aux autres — aujourd'hui
+    // les deux seuls comptes BTP sont de la direction, la règle est pour demain.
+    { hash: '#/btp/vivier', icon: 'target', label: 'Vivier', direction: true },
   ],
   // ⚠ L'AGENDA PREND LA QUATRIÈME PLACE DEPUIS LE 19/11/2026, et c'est la
   // messagerie qui la cède : sur un téléphone, un courtier ouvre son agenda
@@ -533,6 +546,16 @@ const BAS_STRUCTURE = {
 const ACCUEIL_STRUCTURE = {
   rgd: '#/rgd', btp: '#/btp', courtage: '#/courtage', propulsion: '#/pipeline/propulsion',
 };
+// ⚠ UN ÉCRAN RÉSERVÉ À LA DIRECTION SE RETIRE DE LA BARRE, il n'y laisse pas un
+// bouton mort. Le vivier de BTP répond « réservé à la direction » à un chargé
+// d'affaires : affiché quand même, il prendrait une des cinq places du pouce
+// pour un écran qui se ferme. Les sous-menus connaissaient déjà cette règle.
+// ⚠ LES DEUX LECTURES DE `BAS_STRUCTURE` PASSENT PAR ICI — la barre et le
+// tiroir de repli. Séparées, elles auraient fini par ne plus filtrer pareil,
+// et le tiroir aurait proposé ce que la barre cache.
+const entreesDuBas = (cle) => BAS_STRUCTURE[cle]()
+  .filter(e => (!e.direction || scope.isDirection) && pourOuvrier(e.hash));
+
 const appliStructure = () => (BAS_STRUCTURE[CLE_APPLI] && scope.activityKeys.includes(CLE_APPLI) ? CLE_APPLI : null);
 
 // ⚠ LA BARRE DU BAS SUIT LA STRUCTURE OÙ L'ON EST, PAS CELLE DE L'APPLICATION
@@ -619,7 +642,7 @@ function renderBarreBas(gs, here, hash) {
   const hote = document.getElementById('barre-bas'); if (!hote) return;
   const cle = structureOuverte(hash);
   const entrees = cle
-    ? BAS_STRUCTURE[cle]().filter(e => pourOuvrier(e.hash)).map(e => ({ ...e, on: e.ici ? e.ici(hash) : hash.startsWith(e.hash) }))
+    ? entreesDuBas(cle).map(e => ({ ...e, on: e.ici ? e.ici(hash) : hash.startsWith(e.hash) }))
     : BAS_CRM.map(e => {
       // Pilotage mène au premier écran de son univers, comme son onglet du haut.
       const g = gs.find(x => x.key === e.cle);
