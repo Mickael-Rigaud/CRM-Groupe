@@ -12636,3 +12636,90 @@ button.u-tab { border: 0; background: transparent; }
   .fp-barre-boutons { width: 100%; margin-left: 0; }
   .fp-barre-boutons .btn { flex: 1 1 auto; justify-content: center; }
 }
+
+
+/* ======================================================================
+   « Travaux et besoin » : UNE QUESTION A LA FOIS
+   ----------------------------------------------------------------------
+   11/12/2026, Elodie : « je trouve que c'est beaucoup charge, et on ne sait
+   pas trop ou il faut cliquer, je voudrais quelque chose de plus simple
+   intuitif et fluide ». Quatre rubriques empilees (47 pastilles, 1 212 px de
+   corps) deviennent cinq questions posees l'une apres l'autre.
+
+   ⚠ CES REGLES NE SERVENT QUE L'ETAPE AMO « amo-fond ». Les pastilles des
+   autres ecrans gardent `.fa-chip` nu : c'est `.fa-chips.est-illustree` qui
+   ouvre la place de la vignette, et elle n'est posee que la.
+   ====================================================================== */
+
+/* La jauge : une case par question, cliquable pour revenir en arriere.
+   Les cinq cases sont de largeur EGALE (`flex: 1`) et non proportionnelles au
+   titre : une jauge dont les segments ont des tailles differentes se lit comme
+   un avancement, et « Budget » serait apparu deux fois plus court que
+   « Avancement » sans rien vouloir dire. */
+.fpq-jauge { display: flex; gap: 6px; margin-bottom: 14px; }
+.fpq-jauge button { flex: 1; border: 0; background: none; padding: 0; font: inherit;
+  cursor: pointer; text-align: left; }
+.fpq-jauge i { display: block; height: 4px; border-radius: 999px; background: var(--line);
+  transition: background .2s; }
+.fpq-jauge button.est-faite i { background: var(--m, var(--accent)); }
+.fpq-jauge button.est-ici i { background: var(--m-encre, var(--accent-ink)); }
+.fpq-jauge b { display: block; margin-top: 6px; font-size: 10px; font-weight: 700;
+  letter-spacing: .05em; text-transform: uppercase; color: var(--muted-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fpq-jauge button.est-faite b { color: var(--muted); }
+.fpq-jauge button.est-ici b { color: var(--m-encre, var(--accent-ink)); }
+
+/* La carte de la question. Une hauteur MINIMALE, pour que le passage d'une
+   question de seize pastilles a une question de huit ne fasse pas sauter la
+   barre du bas de 150 px a chaque clic. */
+.fpq-carte { min-height: 324px; display: flex; flex-direction: column; }
+.fpq-tete { display: flex; align-items: flex-start; gap: 13px; margin-bottom: 15px; }
+.fpq-rond { flex: 0 0 auto; width: 42px; height: 42px; border-radius: 13px;
+  display: grid; place-items: center;
+  background: var(--m-clair, var(--accent-soft)); color: var(--m-encre, var(--accent-ink)); }
+/* ⚠ `text-transform: none` EST INDISPENSABLE : la feuille pose un `h3` global
+   en petites capitales de 11 px (c'est l'intitule de rubrique du CRM). Sans
+   cette remise a zero, la question sortait en « QUELS TRAVAUX SONT
+   ENVISAGES ? » -- un cri, la ou la maquette posait une question. */
+.fpq-tete h3 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em;
+  text-transform: none; color: var(--text); }
+.fpq-tete p { margin: 2px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
+.fpq-corps { flex: 1; }
+.fpq-corps .fa-chips:last-child, .fpq-corps .mf-grille:last-child { margin-bottom: 0; }
+
+/* L'entree de la question. ⚠ ELLE N'EST POSEE QUE QUAND LA QUESTION CHANGE :
+   cocher une pastille redessine tout l'ecran, et l'animation rejouee a chaque
+   clic aurait fait clignoter la carte. C'est `btp-projet.js` qui decide. */
+.fpq-glisse { animation: fpq-entre .22s ease-out; }
+@keyframes fpq-entre { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .fpq-glisse { animation: none; } }
+
+/* Le rappel des quatre familles, sous la question : on ne perd pas de vue ce
+   qui est deja repondu, qui est le risque propre a un formulaire decoupe. */
+.fpq-recap { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; }
+.fpq-recap button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+  border: 1px solid var(--line); border-radius: 999px; background: var(--card);
+  font: inherit; font-size: 12px; color: var(--muted); cursor: pointer;
+  transition: border-color .12s, color .12s; }
+.fpq-recap button:hover { border-color: var(--m, var(--accent)); color: var(--m-encre, var(--accent-ink)); }
+.fpq-recap button b { color: var(--m-encre, var(--accent-ink)); font-variant-numeric: tabular-nums; }
+.fpq-recap button.est-vide b { color: var(--muted-2); }
+
+/* La pastille illustree. ⚠ LE PADDING EST ASYMETRIQUE (10 px a gauche, 14 a
+   droite) : a padding egal, la vignette parait collee au bord et le libelle
+   decentre. */
+.fa-chips.est-illustree .fa-chip { display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 14px 7px 10px; }
+.fa-chips.est-illustree .fa-chip svg { flex: 0 0 auto; opacity: .72;
+  transition: opacity .12s, transform .2s; }
+.fa-chips.est-illustree .fa-chip:hover svg { opacity: 1; }
+.fa-chips.est-illustree .fa-chip.on svg { opacity: 1; transform: scale(1.09); }
+
+@media screen and (max-width: 720px) {
+  /* Les cinq titres de la jauge ne tiennent pas cote a cote sur un telephone :
+     les barres restent, les mots partent. Le titre de la question, juste
+     dessous, dit deja ou l'on est. */
+  .fpq-jauge b { display: none; }
+  .fpq-carte { min-height: 0; }
+  .fpq-tete h3 { font-size: 16.5px; }
+}

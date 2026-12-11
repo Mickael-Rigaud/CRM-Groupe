@@ -30,6 +30,7 @@ import {
 } from '../data/schema.js';
 import { champsHonoraires, resultatsHonoraires } from './btp-amo.js';
 import { planSvg, DESSINES } from '../data/btp-plan.js';
+import { iconeTravaux } from '../data/icones-travaux.js';
 import { DOC_CATEGORIES, docsOf } from '../documents.js';
 
 const KEY = 'btp';
@@ -511,6 +512,19 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
 
   const chips = (cle, liste) => `<div class="fa-chips" data-chips="${cle}">${liste.map(x => `
     <button type="button" class="fa-chip ${v[cle].includes(x) ? 'on' : ''}" data-val="${esc(x)}">${esc(x)}</button>`).join('')}</div>`;
+  // La meme pastille, avec sa vignette. 11/12/2026, Elodie : « je voudrais des
+  // icones pour ramener un peu de dynamisme ».
+  //
+  // ⚠ MEMES ATTRIBUTS QUE `chips` -- `data-chips`, `data-val`, `.fa-chip.on`.
+  // C'est `lier` qui branche les pastilles, en les cherchant par ces noms la :
+  // une pastille illustree qui aurait pris d'autres attributs aurait ete muette.
+  //
+  // ⚠ LE LIBELLE EST DANS UN `span`, et le dessin a cote. Sans lui, un libelle
+  // sur deux lignes revenait se glisser sous la vignette au lieu de s'aligner.
+  const chipsIllustrees = (cle, liste) => `<div class="fa-chips est-illustree" data-chips="${cle}">${liste.map(x => `
+    <button type="button" class="fa-chip ${v[cle].includes(x) ? 'on' : ''}" data-val="${esc(x)}"
+      >${iconeTravaux(x)}<span>${esc(x)}</span></button>`).join('')}</div>`;
+
   // ⚠ `horsListe` FAIT SURVIVRE UNE VALEUR QUE LA LISTE NE PROPOSE PLUS, et le
   // cas est réel : deux affaires portent « Particulier », venu du formulaire
   // générique d'avant la fiche projet, qui n'a jamais figuré dans les profils.
@@ -552,8 +566,17 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   const barre = () => {
     const liste = PAS();
     const i = v.pas - 1;
-    const gauche = i > 0 ? liste[i - 1][0] : null;
-    const droite = i < liste.length - 1 ? liste[i + 1][0] : null;
+    // ⚠ SUR « Travaux et besoin », LES DEUX BOUTONS AVANCENT LA QUESTION tant
+    // qu'il en reste une. Ils gardent leurs identifiants et leur place : la
+    // maquette validee portait sa propre paire de boutons dans la carte, mais
+    // l'ecran ne fait plus que 460 px et cette barre-ci s'arrete juste dessous
+    // -- deux « suivant » a dix pixels l'un de l'autre, c'etait le contraire de
+    // ce qui etait demande. SEULE DEVIATION A LA MAQUETTE, annoncee comme telle.
+    const quest = nomEcran() === 'amo-fond' ? QUESTIONS_AMO : null;
+    const gauche = quest && sousPas > 0 ? quest[sousPas - 1].court
+      : i > 0 ? liste[i - 1][0] : null;
+    const droite = quest && sousPas < quest.length - 1 ? quest[sousPas + 1].court
+      : i < liste.length - 1 ? liste[i + 1][0] : null;
     return `
     <div class="fp-barre" style="${teinte()}">
       <div class="fp-barre-synthese">${synthese()}</div>
@@ -1551,14 +1574,58 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   };
 
   // --------------------------------------------------- 2 bis. le fond, cote AMO
-  const ecran3Amo = () => `
-    <div class="fp-carte">
-    <div class="mf-bloc-titre">D. Travaux envisagés</div>
-    ${chips('travaux', FICHE_AMO.travaux)}
-    <p class="mf-aide">${v.travaux.length
-      ? `${v.travaux.length} poste${v.travaux.length > 1 ? 's' : ''} retenu${v.travaux.length > 1 ? 's' : ''} — sert à coter le nombre de lots.`
-      : 'Cochez les postes concernés : ils servent à coter le nombre de lots.'}</p>
+  // ------------------------------- 2. les travaux et le besoin, AMO
+  // ⚠ UNE QUESTION A LA FOIS (11/12/2026, Elodie : « je trouve que c'est
+  // beaucoup charge, et on ne sait pas trop ou il faut cliquer, je voudrais
+  // quelque chose de plus simple intuitif et fluide »). Maquette validee avant
+  // codage, apres quatre propositions mesurees cote a cote.
+  //
+  // L'ecran empilait quatre rubriques : 47 pastilles et cinq champs d'un seul
+  // tenant, 1 212 px de corps. Il pose maintenant cinq questions l'une apres
+  // l'autre, 450 a 530 px chacune.
+  //
+  // ⚠ LES QUATRE LISTES NE BOUGENT PAS. Ce sont celles de `FICHE_AMO`, dans le
+  // meme ordre et avec les memes libelles : seul leur emballage change. Un
+  // libelle reecrit ici aurait cesse de correspondre a ce qui est enregistre
+  // dans `v.travaux` & consorts, et les pastilles d'une fiche rouverte
+  // seraient revenues eteintes.
+  //
+  // ⚠ LA DESCRIPTION ET LES QUATRE CHIFFRES SONT UNE QUESTION A PART. Ils
+  // etaient coinces au milieu des seize pastilles du bloc D, entre « Autre » et
+  // « Etat d'avancement » -- l'endroit ou personne ne les cherchait.
+  const QUESTIONS_AMO = [
+    { cle: 'travaux', famille: 'f-travaux', court: 'Travaux',
+      titre: 'Quels travaux sont envisagés ?',
+      aide: 'Les postes cochés servent à coter le nombre de lots.',
+      liste: FICHE_AMO.travaux },
+    { cle: 'avancement', famille: 'f-avancement', court: 'Avancement',
+      titre: 'Où en est le projet ?',
+      aide: "Ce qui existe déjà au moment où le client appelle.",
+      liste: FICHE_AMO.avancement },
+    { cle: 'besoins', famille: 'f-besoin', court: 'Besoin',
+      titre: "Qu'attend-il de nous ?",
+      aide: 'Le périmètre de la mission se dessine ici.',
+      liste: FICHE_AMO.besoins },
+    { cle: 'risques', famille: 'f-risques', court: 'Risques',
+      titre: 'Quels risques et contraintes ?',
+      aide: "Ils pèsent sur la cotation de complexité, à l'étape suivante.",
+      liste: FICHE_AMO.risques },
+    { champs: true, famille: 'f-chiffres', court: 'Budget',
+      titre: 'Budget et calendrier',
+      aide: 'Le budget travaux commande la cotation : il est obligatoire.' },
+  ];
 
+  // ⚠ CES DEUX VARIABLES NE SONT PAS DANS `v` : `v` est ce qui s'enregistre, et
+  // la question ouverte n'a rien a faire dans la base. Elles vivent le temps de
+  // la fiche, comme `v.pas`... qui, lui, y est deja pour d'autres raisons.
+  let sousPas = 0;
+  // `glisse` ne vaut vrai QUE quand la question change. Cocher une pastille
+  // redessine tout l'ecran : sans ce drapeau, l'animation d'entree rejouait a
+  // chaque clic et la carte clignotait.
+  let glisse = false;
+  const allerSousPas = (n) => { sousPas = n; glisse = true; dessine(); };
+
+  const champsChiffresAmo = () => `
     <div class="mf-grille">
       <label class="mail-champ plein"><span>Description du projet</span>
         <textarea id="fp-description" rows="3" placeholder="Ce que le client veut obtenir, dans ses mots.">${esc(v.description)}</textarea></label>
@@ -1570,24 +1637,30 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         <input type="date" id="fp-debut" value="${esc(v.date_debut)}"></label>
       <label class="mail-champ"><span>Fin souhaitée</span>
         <input type="date" id="fp-fin" value="${esc(v.date_fin)}"></label>
-    </div>
-
-    </div>
-
-    <div class="fp-carte">
-    <div class="mf-bloc-titre">E. État d'avancement</div>
-    ${chips('avancement', FICHE_AMO.avancement)}
-    </div>
-
-    <div class="fp-carte">
-    <div class="mf-bloc-titre">F. Besoin d'accompagnement</div>
-    ${chips('besoins', FICHE_AMO.besoins)}
-    </div>
-
-    <div class="fp-carte">
-    <div class="mf-bloc-titre">G. Risques et contraintes</div>
-    ${chips('risques', FICHE_AMO.risques)}
     </div>`;
+
+  const ecran3Amo = () => {
+    const q = QUESTIONS_AMO[sousPas] || QUESTIONS_AMO[0];
+    return `
+    <div class="fp-carte fpq-carte">
+      <div class="fpq-jauge">${QUESTIONS_AMO.map((x, i) => `
+        <button type="button" data-sq="${i}" title="${esc(x.titre)}"
+          class="${i < sousPas ? 'est-faite' : i === sousPas ? 'est-ici' : ''}"><i></i><b>${esc(x.court)}</b></button>`).join('')}</div>
+
+      <div class="fpq-tete">
+        <span class="fpq-rond">${iconeTravaux(q.famille, 23)}</span>
+        <span><h3>${esc(q.titre)}</h3><p>${esc(q.aide)}</p></span>
+      </div>
+
+      <div class="fpq-corps${glisse ? ' fpq-glisse' : ''}">${q.champs
+        ? champsChiffresAmo()
+        : chipsIllustrees(q.cle, q.liste)}</div>
+    </div>
+
+    <div class="fpq-recap">${QUESTIONS_AMO.map((x, i) => x.champs ? '' : `
+      <button type="button" data-sq="${i}" class="${v[x.cle].length ? '' : 'est-vide'}"
+        title="Revenir à « ${esc(x.titre)} »">${iconeTravaux(x.famille, 14)}${esc(x.court)} <b>${v[x.cle].length}</b></button>`).join('')}</div>`;
+  };
 
   // ------------------------------------------------------- 3. l'identification
   // ⚠ ELLE EST PASSEE EN DERNIER (29/09/2026). On qualifie la mission, puis on
@@ -1750,6 +1823,17 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       + `<div class="fp-feuille">${dedans}</div>`
       + barre();
     lier();
+    // ⚠ DESARME L'ANIMATION : elle ne doit jouer qu'au dessin qui suit un
+    // changement de question, pas aux suivants (une pastille cochee redessine).
+    glisse = false;
+  };
+
+  // ⚠ ELLE NE FAIT RIEN HORS DE « Travaux et besoin » : appelee apres chaque
+  // changement d'etape, elle aurait sinon arme l'animation d'entree sur des
+  // ecrans qui n'ont pas de questions.
+  const entreeSousPas = (n) => {
+    if (nomEcran() !== 'amo-fond') return;
+    sousPas = n; glisse = true;
   };
 
   const poser = (sel, cle) => { const el = corps.querySelector(sel); if (el) el.oninput = () => { v[cle] = el.value; }; };
@@ -1760,8 +1844,19 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // possibilité de passer d'une étape à une autre »). Les fiches découverte
     // ne laissaient revenir qu'en arrière ; corriger une adresse depuis la
     // dernière étape obligeait à tout reparcourir.
-    corps.querySelectorAll('[data-pas]').forEach(b => b.onclick = () => { v.pas = Number(b.dataset.pas); dessine(); });
-    corps.querySelector('#fp-retour')?.addEventListener('click', () => { v.pas -= 1; dessine(); });
+    corps.querySelectorAll('[data-pas]').forEach(b => b.onclick = () => {
+      v.pas = Number(b.dataset.pas); entreeSousPas(0); dessine();
+    });
+    // La jauge des questions, et le rappel des familles sous la carte.
+    corps.querySelectorAll('[data-sq]').forEach(b => b.onclick = () => allerSousPas(Number(b.dataset.sq)));
+    corps.querySelector('#fp-retour')?.addEventListener('click', () => {
+      if (nomEcran() === 'amo-fond' && sousPas > 0) return allerSousPas(sousPas - 1);
+      v.pas -= 1;
+      // ⚠ ON REVIENT SUR LA DERNIERE QUESTION, PAS SUR LA PREMIERE : remonter
+      // depuis la cotation pour corriger un budget et retomber sur « Quels
+      // travaux » aurait redemande quatre clics pour revenir ou l'on etait.
+      entreeSousPas(QUESTIONS_AMO.length - 1); dessine();
+    });
     corps.querySelector('#fp-suite')?.addEventListener('click', () => {
       // ⚠ PLUS DE CONTRÔLE DU NOM ICI : l'identification est passée en
       // DERNIER, il n'y a plus d'écran après elle. C'est `enregistrer` qui
@@ -1774,7 +1869,11 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       if (nomEcran() === 'mission' && v.mission !== 'amo' && !cleNiveau(v.niveau)) {
         return toast('Choisissez la prestation', 'warn');
       }
-      v.pas += 1; dessine();
+      // ⚠ TANT QU'IL RESTE UNE QUESTION, LE BOUTON NE CHANGE PAS D'ETAPE.
+      if (nomEcran() === 'amo-fond' && sousPas < QUESTIONS_AMO.length - 1) {
+        return allerSousPas(sousPas + 1);
+      }
+      v.pas += 1; entreeSousPas(0); dessine();
     });
     corps.querySelector('#fp-enregistrer')?.addEventListener('click', () => enregistrer(false));
     corps.querySelector('#fp-creer')?.addEventListener('click', () => enregistrer(true));
