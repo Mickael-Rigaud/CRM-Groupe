@@ -635,3 +635,33 @@
     font-size: 16px;
   }
 }
+
+/* =====================================================================
+   Check-lists BTP : la barre « Zone suivante / Rédiger le rapport » (11/12/2026)
+   =====================================================================
+   Élodie : « sur le téléphone, dans la check-list expertise les boutons en
+   bas zone suivante et rédiger le rapport ne fonctionnent pas ». Deux causes :
+
+   ⚠ LA ZONE DE LA BULLE DE MESSAGERIE AVALAIT LES TOUCHERS. Sur téléphone
+   elle s'étend de gauche à droite (app.css : `left: 12px; right: 12px`) pour
+   que le panneau ouvert prenne la largeur ; fermée, c'est une bande
+   transparente de 54 px au-dessus de la barre du bas, devant tout ce qui
+   passe dessous. Fermée, seule la bulle elle-même reçoit le doigt.
+
+   ⚠ LA BARRE COLLAIT AU BAS DE L'ÉCRAN, DONC SOUS LA BARRE DE NAVIGATION
+   (`bottom: 0`). Elle se pose maintenant juste au-dessus, sur une hauteur
+   connue (deux lignes : l'état, puis les deux boutons côte à côte), et la
+   bulle et le rappel des échéances remontent d'autant tant qu'elle est là.
+   Vaut pour la check-list expertise et la check-list AMO (même barre). */
+@media screen and (max-width: 820px) {
+  .msg-bulle-zone:not(.ouverte) { pointer-events: none; }
+  .msg-bulle-zone:not(.ouverte) > * { pointer-events: auto; }
+
+  .cl-barre { --h-cl-barre: 104px; bottom: var(--h-barre-bas); height: var(--h-cl-barre);
+    box-sizing: border-box; flex-wrap: wrap; align-content: center; gap: 8px; padding: 10px 12px; }
+  .cl-barre-etat { flex: 1 1 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 12.5px; }
+  .cl-barre .btn { flex: 1 1 0; justify-content: center; text-align: center; min-height: 44px; }
+  body:has(.cl-barre) .msg-bulle-zone:not(.ouverte) { bottom: calc(var(--h-barre-bas) + 104px + 10px); }
+  body:has(.cl-barre) .rappels { bottom: calc(var(--h-barre-bas) + 104px + 76px); }
+}
