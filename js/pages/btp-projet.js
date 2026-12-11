@@ -90,16 +90,39 @@ const MOTS_DES_DESORDRES = [
   [/\bcarrelage|\bparquet/, 'Sol / parquet / carrelage'],
   [/\bmenuiserie|\bfenetre|\bvolet/, 'Menuiseries'],
 ];
-// La « demande » du site, traduite en désordre de la grille. Pré-achat,
-// réception, litige et « Autre » ne sont pas des désordres : ils restent tels
-// quels (voir `niveauDuSite` pour ce qu'ils commandent).
+// La « demande » du site, traduite en désordre de la grille.
+//
+// ⚠ LES CLÉS SONT LES LIBELLÉS EXACTS DES CARTES DU FORMULAIRE, mot pour mot
+// (11/12/2026). Elles portaient les anciens libellés — « Électricité »,
+// « Plomberie » — et le site envoie « Contrôle installations électriques »,
+// « Contrôle plomberie & réseaux » depuis la refonte des cartes : plus une
+// seule ne tombait juste. Toute demande non traduite finit dans `inconnus`,
+// donc sur « Non localisé » : le test d'Élodie du 11/12 annonçait « 2
+// désordres dans 2 espaces » pour un seul désordre réel. **Avant de toucher
+// une clé, relire `name="Demande"` dans site/contact/index.html du dépôt
+// BTP-Expertise** : c'est la seule liste qui fait foi.
+//
+// Les anciens libellés restent en dessous : des fiches enregistrées les
+// portent, et une reprise doit encore savoir les lire.
 const DESORDRE_DE_LA_DEMANDE = {
-  Fissures: 'Fissures',
+  'Fissures': 'Fissures',
+  'Humidité / infiltration': 'Humidité / remontées capillaires',
+  'Malfaçons / non-conformités': 'Malfaçons / non-conformités',
+  'Contrôle plomberie & réseaux': 'Plomberie / évacuation',
+  'Contrôle installations électriques': 'Électricité',
+  // anciens libellés du site
   'Humidité': 'Humidité / remontées capillaires',
   'Malfaçons': 'Malfaçons / non-conformités',
-  Plomberie: 'Plomberie / évacuation',
+  'Plomberie': 'Plomberie / évacuation',
   'Électricité': 'Électricité',
 };
+// ⚠ CE QUI N'EST PAS UN DÉSORDRE ET NE DOIT PAS ENTRER DANS LE SCHÉMA DU BIEN
+// (11/12/2026, Élodie) : « pré-achat et réception de travaux ne sont pas des
+// désordres mais une autre expertise ». Ils commandent la prestation, par
+// `niveauDuSite` ; les poser aussi en désordre faisait compter un désordre de
+// plus que ce que le client a signalé. « Litige travaux » reste, lui : c'est
+// un désordre, et il peut être localisé.
+const PAS_UN_DESORDRE = [/\bachat\b/, /\breception\b/];
 const HUMIDES = ['Humidité / remontées capillaires', 'Infiltration', 'Condensation / moisissures'];
 
 // ⚠ LA PRESTATION SE DÉDUIT DE LA DEMANDE DU SITE (09/12/2026, Élodie) :
@@ -128,8 +151,10 @@ export function placerDepuisLeMessage(message, demandes = [], voulus = []) {
     ...nommes,
     ...traduits.filter(m => m && !(HUMIDES.includes(m) && nommes.some(n => HUMIDES.includes(n)))),
   ])];
-  // Ce que la grille ne connaît pas (litige, pré-achat…) garde l'ancienne place.
-  const inconnus = demandes.filter((m, i) => !traduits[i]);
+  // Ce que la grille ne connaît pas et qui reste un désordre (« Litige
+  // travaux », « Autre ») garde l'ancienne place, sur « Non localisé ».
+  const inconnus = demandes.filter((m, i) => !traduits[i]
+    && !PAS_UN_DESORDRE.some(re => re.test(aplatir(m))));
   const noms = new Set(voulus.map(e => e.nom));
   const cibles = [];
   const ajouts = [];
