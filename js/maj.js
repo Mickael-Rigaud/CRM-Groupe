@@ -22,12 +22,33 @@
 // offrir un rechargement qui contourne vraiment le cache.
 import { esc } from './ui.js';
 
-// ⚠ ON NE VÉRIFIE PAS EN BOUCLE : le contrôle part quand on REVIENT sur
-// l'onglet, c'est-à-dire au moment où l'on se remet à travailler. Une minuterie
-// ferait trente requêtes toutes les deux minutes sur un onglet que personne ne
-// regarde. Le délai de garde évite d'enchaîner les contrôles quand on passe
-// d'une fenêtre à l'autre.
+// ⚠ LE CONTRÔLE PART QUAND ON REVIENT SUR L'ONGLET, c'est-à-dire au moment où
+// l'on se remet à travailler. Le délai de garde évite d'enchaîner les contrôles
+// quand on passe d'une fenêtre à l'autre.
+//
+// ⚠ ET AUSSI, DEPUIS LE 11/12/2026, À INTERVALLE RÉGULIER (Élodie, deux fois le
+// même jour : « je n'ai pas les modifs », puis « j'ai encore l'ancien tableau »).
+// Les trois signaux d'alors — ouverture, retour sur l'onglet, retour sur la
+// fenêtre — ont un trou exact : QUI RESTE DANS LA FENÊTRE À TRAVAILLER n'en
+// déclenche AUCUN, et c'est précisément ce qu'on fait en testant un écran qui
+// vient d'être livré. Le contrôle d'ouverture, lui, tombe trop tôt : GitHub Pages
+// sert encore l'ancienne empreinte pendant dix minutes après une mise en ligne.
+//
+// ⚠ CE QU'ELLE COÛTE, MESURÉ LE 11/12/2026 : 114 requêtes HEAD par contrôle,
+// soit une par module chargé. L'objection d'origine — « une minuterie ferait
+// trente requêtes toutes les deux minutes » — ne se trompait donc pas sur le
+// volume, elle le sous-estimait : `aDuNeuf` ne s'arrête tôt QUE s'il trouve un
+// écart, et quand il n'y a rien de neuf — le cas courant — il parcourt toute la
+// liste. Ce sont des HEAD, sans corps : environ 34 ko par contrôle, 400 ko
+// l'heure sur un onglet laissé ouvert. On l'accepte pour deux raisons.
+//
+// ⚠ LA PREMIÈRE : UN ONGLET CACHÉ NE DEMANDE RIEN. `controler` sort sur
+// `document.hidden` AVANT la moindre requête, donc le téléphone posé sur la
+// table ne paie pas ; au retour, `visibilitychange` reprend la main.
+// La seconde : une version périmée à l'écran coûte bien plus cher que 34 ko —
+// elle fait juger un écran sur du code qui n'existe plus.
 const GARDE_MS = 2 * 60 * 1000;
+const PERIODE_MS = 5 * 60 * 1000;
 
 // L'empreinte d'un fichier, telle que le serveur la donne. GitHub Pages rend un
 // `ETag` ; un serveur de développement peut n'avoir que `Last-Modified`.
@@ -152,6 +173,11 @@ export function surveillerVersion() {
   // Un premier contrôle à l'ouverture : la page a pu être servie depuis le
   // cache alors qu'une version plus récente était déjà en ligne.
   setTimeout(controler, 4000);
+  // Puis toutes les cinq minutes, pour l'onglet qu'on ne quitte pas. Cinq
+  // minutes passent le délai de garde de deux : chaque réveil contrôle pour de
+  // bon, aucun ne se fait refuser. Et sur un onglet caché, `controler` sort
+  // avant toute requête.
+  setInterval(controler, PERIODE_MS);
 }
 
 /**
