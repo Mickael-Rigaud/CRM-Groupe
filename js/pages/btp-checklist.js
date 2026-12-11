@@ -449,7 +449,7 @@ function barreBasse(r, zone, faits, total, reste, suivante) {
         <b>${reste}</b> point${reste > 1 ? 's' : ''} restant${reste > 1 ? 's' : ''} sur la visite
       </span>
       ${suivante ? `<button type="button" class="btn ghost" data-suivante="${suivante.rang}">Zone suivante →</button>` : ''}
-      <a class="btn${tout ? ' green' : ''}" href="#/btp/expertise-rapport?visite=${esc(r.id)}">Rédiger le rapport</a>
+      <a class="btn${tout ? ' green' : ''}" href="#/btp/expertise-rapport?visite=${esc(r.id)}&rediger=1">Rédiger le rapport</a>
     </div>`;
 }
 

@@ -74,8 +74,10 @@ const lireAdresse = () => {
   // ⚠ `railOuvert` N'EST PAS DANS L'ADRESSE : sur telephone le sommaire des
   // six sections se replie derriere sa ligne, et ce pli est une preference de
   // l'instant, pas un etat a partager par lien.
+  // ⚠ `rediger` AUSSI EST UN POINT D'ENTREE (11/12/2026) : posé par le bouton
+  // « Rédiger le rapport » de la check-list, lu une fois, jamais réécrit.
   return { ouvert: p.get('visite') || null, affaire: p.get('affaire') || null,
-    deplie: p.get('d') || null, railOuvert: false };
+    deplie: p.get('d') || null, railOuvert: false, rediger: p.get('rediger') === '1' };
 };
 
 // `replaceState`, jamais `pushState` : sinon chaque ouverture de section
@@ -950,6 +952,14 @@ export const btpRapportPage = {
         // sur ce dossier ». Sans cette ligne, « Toutes les visites » redessinait
         // le meme ecran et le bouton avait l'air casse.
         q('[data-liste]').forEach(b => b.onclick = () => { etat.ouvert = null; etat.affaire = null; dessine(); });
+        // ⚠ VENU DE LA CHECK-LIST, ON NE REDEMANDE PAS (11/12/2026, Élodie :
+        // « quand je clique sur rédiger le rapport, je veux que ça ouvre
+        // directement la partie pour rédiger le rapport »). Le bouton de la
+        // check-list disait déjà « Rédiger le rapport » : cet écran le faisait
+        // répéter. On appuie sur le bouton à sa place - même verrou contre la
+        // double création, même message si la base refuse. Ouvert autrement
+        // (liste des visites, fiche projet), l'écran reste tel quel.
+        if (etat.rediger) { etat.rediger = false; q('[data-demarrer]')[0]?.click(); }
         return;
       }
 
