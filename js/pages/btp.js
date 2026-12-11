@@ -770,7 +770,7 @@ export const HASH_MISSIONS = '#/btp/missions';
 // six outils, qui n'ont plus d'entrée à eux.
 const HASHS_MISSIONS = [HASH_MISSIONS, '#/btp/expertise', '#/btp/amo',
   '#/btp/expertise-checklist', '#/btp/expertise-rapport',
-  '#/btp/amo-checklist', '#/btp/amo-rapport', '#/btp/amo-visite',
+  '#/btp/amo-checklist', '#/btp/amo-rapport',
   '#/btp/amo-reception'];
 
 // ⚠ `OUTILS` A ÉTÉ SUPPRIMÉ LE 08/12/2026, et c'est voulu : la table des deux

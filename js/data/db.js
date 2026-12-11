@@ -62,11 +62,10 @@ export const TABLES = ['profiles', 'organisations', 'contacts', 'deals', 'activi
   // dans `btp_amo_suivi`, dates et signes. Un seul rapport par mission — il se
   // reedite a chaque jalon, il ne se duplique pas.
   'btp_amo_rapports',
-  // Les visites d'une mission AMO et leurs observations. ⚠ PLUSIEURS PAR
-  // MISSION, contrairement au rapport juste au-dessus : une visite est un
-  // moment date, elle ne se reedite pas le mois suivant. Les photos, elles,
-  // vivent dans le seau `btp-amo-visites` et non dans une table.
-  'btp_amo_visites', 'btp_amo_observations',
+  // ⚠ `btp_amo_visites` ET `btp_amo_observations` NE SONT PLUS CHARGEES depuis
+  // le 11/12/2026 : l'ecran des comptes rendus de visite a ete retire et plus
+  // personne ne les lit. Les tables restent en base, intactes, avec le seau de
+  // photos `btp-amo-visites` : les remettre ici suffirait a les relire.
   // La reception et ses reserves. ⚠ UNE RESERVE VIT APRES LE DOCUMENT :
   // elle se leve des semaines plus tard, et c'est ce suivi qui la separe
   // d'une observation de visite, qui ne bouge plus une fois ecrite.

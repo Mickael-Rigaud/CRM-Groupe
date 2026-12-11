@@ -186,7 +186,6 @@ function vueEchecRapport(deal, message, dejaCree) {
           ${i.bien ? `<span class="muted"> — ${esc(i.bien)}</span>` : ''}</p>
         <p style="margin:0 0 14px">${esc(message)}</p>
         <button type="button" class="btn primary" data-reouvrir>${dejaCree ? 'Relire' : 'Réessayer'}</button>
-        <a class="btn ghost" href="#/btp/amo-visite?mission=${esc(deal.id)}">Comptes rendus de visite</a>
         <a class="btn ghost" href="#/btp/amo-reception?mission=${esc(deal.id)}">Assistance à la réception</a>
         <button type="button" class="btn ghost" data-liste>Toutes les missions</button>
       </div>

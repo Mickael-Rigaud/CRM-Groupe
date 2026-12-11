@@ -361,11 +361,15 @@ function barreBasse(deal, b, courante, phases) {
     </div>`;
 }
 
-// ⚠ TROIS LIVRABLES, PAS UN (09/12/2026, Élodie : « quand on clique sur
+// ⚠ PLUSIEURS LIVRABLES, PAS UN (09/12/2026, Élodie : « quand on clique sur
 // rédiger le rapport je voudrais une liste déroulante avec les 3 livrables »).
-// Le bouton menait au seul rapport de suivi ; les comptes rendus de visite et
-// l'assistance à la réception ne s'atteignaient que par le menu de gauche,
-// où il fallait rechercher sa mission à la main alors qu'on en sortait.
+// Le bouton menait au seul rapport de suivi ; les autres livrables ne
+// s'atteignaient que par le menu de gauche, où il fallait rechercher sa
+// mission à la main alors qu'on en sortait.
+//
+// Ils étaient trois ; le compte rendu de visite a été retiré le 11/12/2026.
+// Le menu lit `LIVRABLES_AMO` et n'a donc rien eu à changer — c'est
+// exactement pourquoi la liste est nommée à un seul endroit.
 //
 // ⚠ LE MENU S'OUVRE VERS LE HAUT : la barre est collée au bas de la fenêtre,
 // un menu vers le bas sortirait de l'écran. `bottom: calc(100% + 8px)`, pas

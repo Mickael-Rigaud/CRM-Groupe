@@ -21,32 +21,34 @@ import { missionDe } from './schema.js';
 import { releveDeLAffaire } from './btp-releve.js';
 import { rapportDe } from './btp-rapport.js';
 import { rapportAmoDe } from './btp-amo-rapport.js';
-import { visitesAmo } from './btp-amo-visite.js';
 import { receptionsAmo, AVIS_RECEPTION } from './btp-amo-reception.js';
 
 const enc = encodeURIComponent;
 
-// ⚠ LES TROIS LIVRABLES DE L'AMO, NOMMÉS UNE FOIS. Ils servent au menu de la
+// ⚠ LES LIVRABLES DE L'AMO, NOMMÉS UNE FOIS. Ils servent au menu de la
 // check-list AMO et à la fiche projet ; deux listes auraient fini par ne plus
 // dire la même chose, comme les deux check-lists la semaine dernière.
-// ⚠ `neuf=1` SUR LES DEUX DERNIERS LIVRABLES, PAS SUR LE RAPPORT. Une
-// mission n'a qu'UN rapport de suivi : l'ouvrir, c'est l'ouvrir. Elle peut en
-// revanche compter plusieurs comptes rendus de visite et plusieurs receptions,
-// et ces deux ecrans montrent donc une liste — utile quand on vient les
-// consulter depuis le menu de gauche, pas quand on vient d'en choisir un ici.
 //
-// Le marqueur dit D'OU L'ON ARRIVE : avec lui, l'ecran ouvre un document neuf ;
-// sans lui, il montre la liste comme avant. Il ne survit pas au premier dessin
-// (`ecrireAdresse` reconstruit l'adresse sans lui dans les deux pages), donc un
-// rechargement n'en cree pas un second. Il le faut, parce qu'une visite nait
-// datee du jour et signee de son auteur : on n'en cree pas en passant voir.
+// ⚠ ILS ÉTAIENT TROIS JUSQU'AU 11/12/2026 : le compte rendu de visite a été
+// retiré à la demande reçue en session (« je ne veux plus de pages visites »).
+// Sa page, sa route et ses liens sont partis avec lui ; ses tables restent en
+// base et son code dans l'historique, si l'écran devait revenir.
+//
+// ⚠ `neuf=1` SUR LA RÉCEPTION, PAS SUR LE RAPPORT. Une mission n'a qu'UN
+// rapport de suivi : l'ouvrir, c'est l'ouvrir. Elle peut en revanche compter
+// plusieurs réceptions — une par lot reçu — et cet écran montre donc une
+// liste, utile quand on vient la consulter depuis le menu de gauche, pas quand
+// on vient d'en choisir une ici.
+//
+// Le marqueur dit D'OÙ L'ON ARRIVE : avec lui, l'écran ouvre un document neuf ;
+// sans lui, il montre la liste. Il ne survit pas au premier dessin
+// (`ecrireAdresse` reconstruit l'adresse sans lui), donc un rechargement n'en
+// crée pas un second — une réception naît datée du jour et signée de son
+// auteur, on n'en crée pas en passant voir.
 export const LIVRABLES_AMO = [
   { cle: 'rapport', icone: '📄', titre: 'Rapport de suivi de mission',
     aide: 'Où en est la mission, phase par phase.',
     hash: (dealId) => `#/btp/amo-rapport?mission=${enc(dealId)}` },
-  { cle: 'visite', icone: '🧭', titre: 'Compte rendu de visite',
-    aide: 'Ce qui a été observé un jour donné sur le chantier.',
-    hash: (dealId) => `#/btp/amo-visite?mission=${enc(dealId)}&neuf=1` },
   { cle: 'reception', icone: '🔑', titre: 'Assistance à la réception',
     aide: 'L’avis du cabinet et les réserves à lever.',
     hash: (dealId) => `#/btp/amo-reception?mission=${enc(dealId)}&neuf=1` },
@@ -79,12 +81,6 @@ export function livrablesDuProjet(dealId) {
       date: r.date_signature, statut: r.statut,
       hash: `#/btp/amo-rapport?mission=${enc(dealId)}`,
     });
-
-    visitesAmo(dealId).forEach(v => out.push({
-      id: v.id, sorte: 'visite', icone: '🧭', titre: 'Compte rendu de visite',
-      date: v.date_visite || v.date_signature, statut: v.statut,
-      hash: `#/btp/amo-visite?mission=${enc(dealId)}&visite=${enc(v.id)}`,
-    }));
 
     receptionsAmo(dealId).forEach(r => out.push({
       id: r.id, sorte: 'reception', icone: '🔑',

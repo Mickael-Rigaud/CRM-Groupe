@@ -112,10 +112,11 @@ export const pages = {
   'btp_expertise-rapport': ecran('./btp-rapport.js', 'btpRapportPage'),
   'btp_amo-checklist': ecran('./btp-amo-checklist.js', 'btpAmoChecklistPage'),
   'btp_amo-rapport': ecran('./btp-amo-rapport.js', 'btpRapportAmoPage'),
-  // Le compte rendu de VISITE AMO (lot 16) : plusieurs par mission, la ou le
-  // rapport ci-dessus est unique et se reedite. Deux ecrans, deux livrables.
-  'btp_amo-visite': ecran('./btp-amo-visite.js', 'btpVisiteAmoPage'),
-  // L'assistance a la reception (lot 17) : le troisieme livrable AMO. Ce
+  // ⚠ 'btp_amo-visite' A ÉTÉ RETIRÉ LE 11/12/2026 : l'écran des comptes
+  // rendus de visite n'existe plus. Une ancienne adresse `#/btp/amo-visite`
+  // retombe alors sur le tableau de bord BTP — mesuré, pas supposé — et non
+  // sur une erreur. Ne pas remettre la clé ici sans remettre la page avec.
+  // L'assistance a la reception (lot 17) : le dernier livrable AMO. Ce
   // n'est PAS le proces-verbal, et l'ecran comme le document le disent.
   'btp_amo-reception': ecran('./btp-amo-reception.js', 'btpReceptionAmoPage'),
   btp_atlas: ecran('./btp-atlas.js', 'btpAtlasPage'),

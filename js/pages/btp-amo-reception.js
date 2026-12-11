@@ -1,7 +1,8 @@
 // Le rapport d'assistance à la réception — BTP Expertise.
 //
-// Troisième et dernier des livrables AMO, après le rapport de suivi
-// (`#/btp/amo-rapport`) et le compte rendu de visite (`#/btp/amo-visite`).
+// Dernier des livrables AMO, après le rapport de suivi
+// (`#/btp/amo-rapport`). Le compte rendu de visite, qui venait entre les deux,
+// a été retiré le 11/12/2026.
 //
 // ⚠ CE N'EST PAS LE PROCÈS-VERBAL DE RÉCEPTION, et l'écran comme le document
 // le disent noir sur blanc. Le PV se signe entre le maître d'ouvrage et
@@ -192,7 +193,7 @@ function vueMission(deal) {
              <span class="small muted">La réception peut être prononcée lot par lot&nbsp;:
              on en ouvre une par lot reçu.</span></div>`}
       <div class="form-actions" style="justify-content:flex-start;margin-top:14px">
-        <a class="btn ghost" href="#/btp/amo-visite?mission=${esc(deal.id)}">Comptes rendus de visite</a>
+        <a class="btn ghost" href="#/btp/amo-checklist?mission=${esc(deal.id)}">Ouvrir la check-list</a>
         <button type="button" class="btn primary" data-nouvelle>Nouvelle réception</button>
       </div>
     </div>`;

@@ -8,11 +8,10 @@
 // C'est la frontière que protège `FRONTIERE_AMO` (`schema.js`) : la franchir
 // ferait basculer la mission dans la responsabilité décennale du constructeur.
 //
-// ⚠ UNE RÉSERVE VIT APRÈS LE DOCUMENT, et c'est ce qui sépare ce livrable du
-// compte rendu de visite (`btp-amo-visite.js`), dont la forme est pourtant
-// presque la même. Une observation de visite ne bouge plus une fois écrite ;
-// une réserve se lève des semaines plus tard, et ce suivi est la phase 6 du
-// référentiel — « Levée des réserves suivie jusqu'au bout ».
+// ⚠ UNE RÉSERVE VIT APRÈS LE DOCUMENT : elle ne s'écrit pas une fois pour
+// toutes, elle se lève des semaines plus tard, et ce suivi est la phase 6 du
+// référentiel — « Levée des réserves suivie jusqu'au bout ». C'est ce qui
+// distinguait ce livrable du compte rendu de visite, retiré le 11/12/2026.
 import { db } from './db.js';
 import { scope } from './scope.js';
 
