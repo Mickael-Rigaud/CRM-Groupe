@@ -75,6 +75,33 @@ function ecrireAdresse(etat) {
 
 const etat = { ...lireAdresse() };
 
+// ⚠ LES TROIS ETATS DE LA CREATION VIVENT HORS DE `etat` : `ecrireAdresse`
+// recopie `etat` dans l'URL, et ces drapeaux n'ont rien a y faire.
+//
+// ⚠ `creationEnCours` EST POSE AVANT L'ATTENTE, et jamais deduit d'une
+// lecture de la table : `dessine` peut repasser pendant l'aller-retour, et un
+// garde qui relirait le cache (pas encore ecrit) lancerait une SECONDE
+// insertion. Un rapport par mission, ce serait deux.
+//
+// `creationFaite` retient qu'une insertion a reussi. Si malgre cela la ligne
+// ne remonte pas, on ne recommence pas : on relit la table. Rien ne supprime
+// un rapport depuis cet ecran, donc ce drapeau n'a pas a etre leve.
+const creationEnCours = new Set();
+const creationFaite = new Set();
+const creationEchouee = new Map();
+
+// ⚠ « relation "public.btp_amo_rapports" does not exist » NE DIT RIEN A QUI
+// OUVRE L'ECRAN. La table s'installe par une migration, et tant qu'elle n'est
+// pas passee le reste du CRM fonctionne (une table absente est chargee vide) :
+// seule la creation du rapport echoue. Elle doit donc nommer la cause au lieu
+// de renvoyer le message de la base.
+const messageCreation = (err) => {
+  const brut = String((err && err.message) || '');
+  return /does not exist|schema cache/i.test(brut)
+    ? "Les rapports AMO ne sont pas encore installés sur cet espace. Prévenez Mickael : la mise à jour de la base n'est pas passée."
+    : (brut || "Le rapport n'a pas pu être ouvert.");
+};
+
 // ------------------------------------------------------ la liste des missions
 
 function vueListe() {
@@ -125,22 +152,40 @@ function vueListe() {
     </div>`;
 }
 
-// L'écran d'une mission dont le rapport n'est pas encore ouvert.
-function vueDemarrer(deal) {
+// ⚠ IL N'Y A PLUS D'ANTICHAMBRE DEVANT LE RAPPORT (11/12/2026, demande reçue en session :
+// « quand je choisis un livrable j'ai cette page qui s'ouvre, tu peux enlever
+// ca, je veux que ce soit le plus direct et simple possible »). L'ecran
+// demandait « voulez-vous ouvrir le rapport ? » alors qu'il n'y a qu'UN
+// rapport par mission et qu'on arrive du menu des livrables de la check-list,
+// ou le choix vient d'etre fait : ce n'etait pas une question, c'etait un clic
+// de plus entre le suivi et le document. Le rapport se cree en arrivant.
+//
+// Le temps de l'aller-retour, cet ecran-ci. Sans lui la page reste blanche une
+// demi-seconde, et un ecran vide se lit comme une panne.
+function vueOuverture(deal) {
   const i = informationsAmo(deal);
-  const e = etatRapportAmo(deal.id);
+  return `
+    <div class="card">
+      <div class="card-head"><h2>Rapport de suivi</h2></div>
+      <div class="empty" style="padding:26px 4px">Ouverture du rapport de
+        <b>${esc(i.maitreOuvrage || deal.title || 'la mission')}</b>…</div>
+    </div>`;
+}
+
+// L'ancien ecran de depart, garde POUR LE SEUL CAS OU IL SERVAIT VRAIMENT : la
+// creation a echoue, et il faut nommer la cause plutot que laisser une page
+// vide. Les liens vers les deux autres livrables restent, ils sont le seul
+// chemin de sortie utile depuis ici.
+function vueEchecRapport(deal, message, dejaCree) {
+  const i = informationsAmo(deal);
   return `
     <div class="card">
       <div class="card-head"><h2>Rapport de suivi</h2></div>
       <div class="empty" style="text-align:left;max-width:620px;margin:0 auto;padding:22px 4px">
         <p style="margin:0 0 10px"><b>${esc(i.maitreOuvrage || deal.title || 'Cette mission')}</b>
           ${i.bien ? `<span class="muted"> — ${esc(i.bien)}</span>` : ''}</p>
-        <p style="margin:0 0 14px">Le suivi compte <b>${e.traites}</b> point${e.traites > 1 ? 's' : ''}
-          traité${e.traites > 1 ? 's' : ''} sur ${e.attendus}${e.vigilances
-            ? ` et <b>${e.vigilances}</b> point${e.vigilances > 1 ? 's' : ''} de vigilance` : ''}.
-          Le rapport les reprendra tels quels&nbsp;: il ne reste à écrire que
-          l'objet, le périmètre et les conclusions.</p>
-        <button type="button" class="btn primary" data-demarrer>Ouvrir le rapport</button>
+        <p style="margin:0 0 14px">${esc(message)}</p>
+        <button type="button" class="btn primary" data-reouvrir>${dejaCree ? 'Relire' : 'Réessayer'}</button>
         <a class="btn ghost" href="#/btp/amo-visite?mission=${esc(deal.id)}">Comptes rendus de visite</a>
         <a class="btn ghost" href="#/btp/amo-reception?mission=${esc(deal.id)}">Assistance à la réception</a>
         <button type="button" class="btn ghost" data-liste>Toutes les missions</button>
@@ -720,22 +765,36 @@ export const btpRapportAmoPage = {
 
       const rap = rapportAmoDe(deal.id);
       if (!rap) {
-        root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Rapport AMO', vueDemarrer(deal));
-        q('[data-demarrer]').forEach(b => b.onclick = async () => {
-          b.disabled = true;
-          try { await creerRapportAmo(deal.id); toast('Rapport ouvert'); dessine(); }
-          catch (err) {
-            b.disabled = false;
-            // ⚠ « relation "public.btp_amo_rapports" does not exist » NE DIT
-            // RIEN À QUI OUVRE L'ÉCRAN. La table s'installe par une migration,
-            // et tant qu'elle n'est pas passée le reste du CRM fonctionne (une
-            // table absente est chargée vide) : seul CE bouton échoue. Il doit
-            // donc nommer la cause au lieu de renvoyer le message de la base.
-            const brut = String(err.message || '');
-            toast(/does not exist|schema cache/i.test(brut)
-              ? "Les rapports AMO ne sont pas encore installés sur cet espace. Prévenez Mickael : la mise à jour de la base n'est pas passée."
-              : brut, 'err');
+        const echec = creationEchouee.get(deal.id);
+        const dejaCree = creationFaite.has(deal.id);
+
+        // Le cas courant : on arrive, il n'y a pas encore de rapport, on
+        // l'ouvre. Aucun toast — entrer dans le document EST la reponse.
+        if (!echec && !dejaCree) {
+          if (!creationEnCours.has(deal.id)) {
+            creationEnCours.add(deal.id);          // avant l'attente, cf. plus haut
+            creerRapportAmo(deal.id)
+              .then(() => { creationFaite.add(deal.id); })
+              .catch((err) => { creationEchouee.set(deal.id, messageCreation(err)); })
+              .finally(() => { creationEnCours.delete(deal.id); dessine(); });
           }
+          root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Rapport AMO', vueOuverture(deal));
+          return;
+        }
+
+        // ⚠ `dejaCree` SANS LIGNE : l'insertion a reussi et le rapport ne
+        // remonte pourtant pas. Surtout ne pas recommencer — on relit la table.
+        root.innerHTML = cadre(HASH_MISSIONS_BTP, 'Rapport AMO', vueEchecRapport(deal,
+          echec || "Le rapport a été créé mais il ne remonte pas sur cet écran. Relisez-le ; si rien n'y fait, prévenez Mickael.",
+          dejaCree));
+        q('[data-reouvrir]').forEach(b => b.onclick = async () => {
+          b.disabled = true;
+          if (creationFaite.has(deal.id)) {
+            try { await db.recharger('btp_amo_rapports'); } catch { /* le dessin le redira */ }
+          } else {
+            creationEchouee.delete(deal.id);
+          }
+          dessine();
         });
         q('[data-liste]').forEach(b => b.onclick = () => { etat.ouvert = null; dessine(); });
         return;
