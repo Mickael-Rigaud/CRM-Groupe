@@ -21,14 +21,14 @@ import { scope } from '../data/scope.js';
 import { esc, eur, toast, openModal, closeModal, contactName } from '../ui.js';
 import {
   CHANNELS, NIVEAUX_BTP, QUALIF_EXPERTISE,
-  FICHE_EXPERTISE, FICHE_AMO, CRITERES_V5, coteBudget, coteDuree, coteLots,
+  FICHE_EXPERTISE, FICHE_AMO, CRITERES_V5, MATRICE_AMO, coteBudget, coteDuree, coteLots,
   tauxSuggere, honorairesAmo, niveauSuggere, controleTaux, cleNiveau,
   tarifExpertise, TVA_TAUX, couleurMission, stagesDe,
   espacesDuBien, espacesDuLot, SANS_PIECES_PROPRES, resumeEspaces, GRAVITES, nombreLu,
   MOIS, anneesApparition, litApparition,
   motifsDeLEspace, DOCUMENTS_MISSION,
 } from '../data/schema.js';
-import { champsHonoraires, resultatsHonoraires } from './btp-amo.js';
+import { champsHonoraires, resultatsHonoraires, questionsComplexite } from './btp-amo.js';
 import { planSvg, DESSINES } from '../data/btp-plan.js';
 import { iconeTravaux } from '../data/icones-travaux.js';
 import { DOC_CATEGORIES, docsOf } from '../documents.js';
@@ -1721,44 +1721,40 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       : controleTaux(sug, taux, v.motif);
     const niv = niveauAmo();
     return `
-    <div class="fp-carte">
-    <div class="mf-bloc-titre">J. Score de complexité</div>
-    <div class="table-wrap"><table class="btp-matrice fa-matrice">
-      <thead><tr><th>Critère</th><th>0 point</th><th>1 point</th><th>2 points</th></tr></thead>
-      <tbody>${CRITERES_V5.map(c => {
-        const cote = coteAmo(c.key);
-        const deduit = (v.cotesAmo[c.key] === null || v.cotesAmo[c.key] === undefined) && cote !== null;
-        return `<tr>
-          <th scope="row">${esc(c.label)}${deduit ? '<em class="fa-deduit">déduit</em>' : ''}
-            ${c.aide ? `<em class="btp-crit-aide">${esc(c.aide)}</em>` : ''}</th>
-          ${c.valeurs.map((lbl, n) => `<td class="choix ${cote === n ? 'on' : ''}" data-crit="${c.key}" data-score="${n}"
-            role="radio" aria-checked="${cote === n}" tabindex="0"><span class="btp-coche"></span>${esc(lbl)}</td>`).join('')}
-        </tr>`;
-      }).join('')}</tbody>
-    </table></div>
-    <p class="mf-aide">${complet ? 'Les cinq critères sont cotés.'
-      : `${CRITERES_V5.length - faites} critère${CRITERES_V5.length - faites > 1 ? 's' : ''} à coter. Budget, lots et durée se déduisent de l’étape précédente.`}</p>
-
-    <div class="btp-score" style="${teinte()}">
-      <div class="btp-score-val ${complet ? 'plein' : ''}"><b>${aucuneCote ? '—' : score}</b><span>${
-        aucuneCote ? 'à coter' : 'points sur 10'}</span></div>
-      <span class="btp-score-fleche" aria-hidden="true">→</span>
-      <div class="btp-score-taux"><b>${aucuneCote ? '—' : sug + ' %'}</b><span>taux suggéré</span></div>
+    <div class="fp-carte fp-mx" style="--vif:var(--m);--vif-encre:var(--m-encre)">
+    <div class="mf-bloc-titre">J. Complexité et honoraires</div>
+    <p class="mx-intro">Répondez aux ${CRITERES_V5.length} questions : le score, le taux et les honoraires se
+      calculent au fur et à mesure. Deux chargés d'affaires doivent arriver au même résultat sur le même dossier.</p>
+    <div class="mx-corps">
+      ${questionsComplexite({
+        criteres: CRITERES_V5,
+        cote: (c) => coteAmo(c.key),
+        // ⚠ « DÉDUIT » N'EST PAS « COTÉ » : budget, lots et durée se lisent de l'étape
+        // précédente tant que personne n'a cliqué. Le dire évite qu'on croie avoir
+        // répondu — et un clic reprend la main sur la déduction, comme avant.
+        deduit: (c) => (v.cotesAmo[c.key] === null || v.cotesAmo[c.key] === undefined) && coteAmo(c.key) !== null,
+        ref: (c) => c.key,
+      })}
+      <aside class="mx-res">
+        <p class="mx-res-lbl">Score de complexité</p>
+        <p class="mx-res-score"><b>${aucuneCote ? '—' : score}</b><span>/ ${CRITERES_V5.length * 2}</span></p>
+        <div class="mx-paliers">${MATRICE_AMO.paliers.map(p => `<div class="${!aucuneCote && sug === p.taux ? 'on' : ''}" style="flex:${p.max - p.min + 1}">
+          <i></i><b>${p.taux} %</b><span>${p.min}–${p.max}</span></div>`).join('')}</div>
+        ${aucuneCote
+          ? '<p class="mx-res-taux vide">Répondez aux questions pour obtenir le taux.</p>'
+          : `<p class="mx-res-taux">Taux suggéré : <b>${sug} %</b></p>`}
+        ${!aucuneCote && !complet ? `<p class="mx-manque">Encore ${CRITERES_V5.length - faites} question${CRITERES_V5.length - faites > 1 ? 's' : ''} : taux provisoire.</p>` : ''}
+        <div class="mx-calc">
+          <p class="mx-res-lbl">Honoraires</p>
+          ${champsHonoraires({ travaux: v.budget_ht, taux, idTravaux: 'fp-travaux2', idTaux: 'fp-taux' })}
+          <div id="fp-hono">${resultatsHonoraires(v.budget_ht, taux, sug)}</div>
+          ${ctrl.ecart ? `
+            <label class="mail-champ plein" style="margin-top:10px"><span>Motif de la dérogation *</span>
+              <input id="fp-motif" value="${esc(v.motif)}" placeholder="Ex. opération importante, décision commerciale validée"></label>` : ''}
+          ${ctrl.validationDirection ? `<p class="mx-manque">Taux inférieur à ${ctrl.plancher} % : validation de la direction obligatoire.</p>` : ''}
+        </div>
+      </aside>
     </div>
-
-    </div>
-
-    <div class="fp-carte">
-    <div class="mf-bloc-titre">Taux retenu et honoraires</div>
-    <div class="fa-taux" style="${teinte()}">
-      ${champsHonoraires({ travaux: v.budget_ht, taux, idTravaux: 'fp-travaux2', idTaux: 'fp-taux' })}
-      <div id="fp-hono">${resultatsHonoraires(v.budget_ht, taux, sug)}</div>
-    </div>
-    ${ctrl.ecart ? `
-      <label class="mail-champ plein" style="margin-bottom:10px"><span>Motif de la dérogation *</span>
-        <input id="fp-motif" value="${esc(v.motif)}" placeholder="Ex. opération importante, décision commerciale validée"></label>` : ''}
-    ${ctrl.validationDirection ? `<p class="mf-aide attention">Taux inférieur à ${ctrl.plancher} % : validation de la direction obligatoire.</p>` : ''}
-
     </div>
 
     <div class="fp-carte">

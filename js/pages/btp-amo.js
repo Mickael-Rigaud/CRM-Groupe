@@ -34,6 +34,57 @@ const CANAUX_COURANTS = ['Recommandation client', 'Ancien client', 'Téléphone 
 
 const TYPES_BIEN = ['Maison', 'Appartement', 'Immeuble', 'Local pro', 'Autre'];
 
+// ------------------------------------------- Les cinq questions de la complexité
+// Elles sont nées dans l'écran du référentiel le 08/12/2026 (Élodie : « alléger
+// cette matrice et faciliter au maximum la compréhension de ce tableau qui est
+// censé être un outil d'aide »). Le 11/12/2026 : « pour la partie complexité et
+// honoraires je veux ce tableau » — la fiche projet les reprend.
+//
+// ⚠ ELLES SONT RENDUES ICI, UNE SEULE FOIS, ET PAS RECOPIÉES DANS LA FICHE. Deux
+// jeux de questions sur le même barème auraient fini par diverger, et c'est tout
+// le contraire du but que l'outil annonce lui-même : « deux chargés d'affaires
+// doivent arriver au même résultat sur le même dossier ».
+//
+// ⚠ LES LIBELLÉS COURTS NE REMPLACENT PAS LE BARÈME. Les critères, leurs valeurs
+// et leurs aides restent ceux de `CRITERES_V5` / `MATRICE_AMO` : le texte complet
+// de la réponse choisie s'affiche sous la question quand il diffère du libellé
+// court, et l'aide du critère reste dans la bulle du « ? ». Un critère ajouté au
+// barème sans libellé court ici s'affiche avec ses textes complets — il ne
+// disparaît pas.
+export const QUESTIONS_COURTES_AMO = {
+  budget: ['Quel budget de travaux ?', ['Moins de 40 k€', '40 à 120 k€', 'Plus de 120 k€']],
+  lots: ['Combien de corps d’état ?', ['1 à 3', '4 à 6', '7 et plus']],
+  duree: ['Combien de temps de chantier ?', ['Moins de 3 mois', '3 à 6 mois', 'Plus de 6 mois']],
+  intensite: ['Quelle présence attend le client ?', ['Aux étapes clés', 'Chaque semaine', 'Très fréquente']],
+  contraintes: ['Le contexte est-il compliqué ?', ['Simple', 'Avec des tiers', 'Très contraint']],
+};
+
+// `cote(c, i)` rend la note du critère ou `null` ; `deduit(c, i)` dit si elle
+// vient de l'étape précédente plutôt que d'un clic ; `ref(c, i)` est ce qu'on
+// écrit dans `data-crit` — l'INDEX pour le référentiel, la CLÉ pour la fiche
+// projet, parce que leurs deux gestionnaires de clic lisent l'un ou l'autre.
+//
+// ⚠ `?? null` RAMÈNE `undefined` À `null`. La fiche garde ses cotations dans un
+// objet où un critère jamais touché est absent : sans ce repli, `undefined === k`
+// étant faux partout, la question se serait affichée non répondue même cochée.
+export function questionsComplexite({ criteres, cote, deduit = () => false, ref = (c, i) => i }) {
+  return `<ol class="mx-questions">${criteres.map((c, i) => {
+    const q = QUESTIONS_COURTES_AMO[c.key];
+    const n = cote(c, i) ?? null;
+    return `<li class="mx-q${n === null ? '' : ' fait'}">
+      <div class="mx-q-tete"><span class="mx-num">${n === null ? i + 1 : '✓'}</span>
+        <b>${esc(q ? q[0] : c.label)}</b>
+        ${deduit(c, i) ? '<em class="mx-deduit">déduit</em>' : ''}
+        ${c.aide ? `<span class="mx-aide bulle-aide" tabindex="0" role="button" aria-label="${esc(c.aide)}" data-aide="${esc(c.aide)}">?</span>` : ''}</div>
+      <div class="mx-choix" role="radiogroup" aria-label="${esc(c.label)}">${c.valeurs.map((val, k) =>
+        `<button type="button" class="${n === k ? 'on' : ''}" data-crit="${esc(ref(c, i))}" data-score="${k}"
+          role="radio" aria-checked="${n === k}" title="${esc(val)}">
+          <span>${esc(q ? q[1][k] : val)}</span><i>${k} pt${k > 1 ? 's' : ''}</i></button>`).join('')}</div>
+      ${n !== null && q && c.valeurs[n] !== q[1][n] ? `<p class="mx-detail">${esc(c.valeurs[n])}</p>` : ''}
+    </li>`;
+  }).join('')}</ol>`;
+}
+
 // ------------------------------------------------------- Le calculateur d'honoraires
 // Deux saisies libres — le montant des travaux TTC et le taux — et trois résultats :
 // honoraires HT, TVA, honoraires TTC. Le taux n'est pas enfermé dans les quatre

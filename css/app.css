@@ -12723,3 +12723,94 @@ button.u-tab { border: 0; background: transparent; }
   .fpq-carte { min-height: 0; }
   .fpq-tete h3 { font-size: 16.5px; }
 }
+
+/* ======================================================================
+   Outil « Évaluer la complexité » : cinq questions et un panneau de résultat
+   ----------------------------------------------------------------------
+   ⚠ CES REGLES VIVAIENT DANS LE <style> DE `btp.js` JUSQU'AU 11/12/2026.
+   Elles en sortent parce que la fiche projet s'en sert maintenant (Elodie :
+   « pour la partie complexite et honoraires je veux ce tableau ») et que la
+   fiche N'EST JAMAIS OUVERTE DEPUIS `btp.js` : elle l'est depuis `deal.js`,
+   `btp-rapport.js`, `btp-amo-rapport.js` et `btp-amo-reception.js`. Un
+   `<style>` pose par une page absente n'habille rien.
+
+   ⚠ `--vif` EST LA COULEUR DU METIER DANS `btp.js`, `--m` DANS LA FICHE.
+   Chaque emploi porte donc son repli : `var(--vif, var(--m, var(--accent)))`.
+   Aucun des deux ecrans n'a eu a changer sa teinte.
+   ====================================================================== */
+/* Outil « Évaluer la complexité » (fiche AMO du référentiel). */
+.mx-intro { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; }
+.mx-corps { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 20px; align-items: start; }
+.mx-questions { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.mx-q { padding: 14px 16px; border-radius: 16px; background: #F7F8FA; transition: background .2s; }
+.mx-q.fait { background: color-mix(in srgb, var(--vif, var(--m, var(--accent))) 7%, #fff); }
+.mx-q-tete { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.mx-q-tete b { font-size: 15px; color: #262C42; }
+.mx-num { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800;
+  background: #fff; color: #262C42; box-shadow: inset 0 0 0 1.5px #D5DAE2; }
+.mx-q.fait .mx-num { background: var(--vif, var(--m, var(--accent))); color: #fff; box-shadow: none; }
+.mx-aide { width: 20px; height: 20px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 11.5px; font-weight: 800; cursor: help;
+  background: #fff; color: var(--muted); box-shadow: inset 0 0 0 1px #D5DAE2; }
+.mx-choix { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mx-choix button { all: unset; box-sizing: border-box; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 8px;
+  border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1.5px #E3E7ED; text-align: center; transition: box-shadow .15s, background .15s, transform .15s; }
+.mx-choix button:hover { box-shadow: inset 0 0 0 1.5px var(--vif, var(--m, var(--accent))); }
+.mx-choix button:focus-visible { outline: 2px solid var(--vif, var(--m, var(--accent))); outline-offset: 2px; }
+.mx-choix button span { font-weight: 700; font-size: 14px; color: #262C42; }
+.mx-choix button i { font-style: normal; font-size: 11.5px; color: var(--muted); }
+.mx-choix button.on { background: var(--vif, var(--m, var(--accent))); box-shadow: none; transform: translateY(-1px); }
+.mx-choix button.on span, .mx-choix button.on i { color: #fff; }
+.mx-detail { margin: 8px 2px 0; font-size: 12.5px; color: var(--vif-encre, var(--m-encre, var(--accent-ink))); }
+.mx-res { position: sticky; top: 80px; padding: 18px; border-radius: 18px; background: #262C42; color: #fff; }
+.mx-res-lbl { margin: 0 0 4px; font-size: 11.5px; letter-spacing: .08em; text-transform: uppercase; opacity: .7; font-weight: 700; }
+.mx-res-score { margin: 0 0 12px; display: flex; align-items: baseline; gap: 6px; }
+.mx-res-score b { font-family: var(--font-display); font-size: 46px; line-height: 1; }
+.mx-res-score span { opacity: .7; }
+.mx-paliers { display: flex; gap: 4px; margin-bottom: 12px; }
+.mx-paliers > div { display: flex; flex-direction: column; gap: 3px; min-width: 0; opacity: .5; transition: opacity .2s; }
+.mx-paliers i { height: 8px; border-radius: 99px; background: rgba(255,255,255,.35); }
+.mx-paliers b { font-size: 13px; } .mx-paliers span { font-size: 10.5px; opacity: .8; }
+.mx-paliers > .on { opacity: 1; } .mx-paliers > .on i { background: var(--vif, var(--m, var(--accent))); }
+.mx-res-taux { margin: 0 0 6px; font-size: 14px; }
+.mx-res-taux b { font-size: 20px; color: var(--vif, var(--m, var(--accent))); }
+.mx-res-taux span { display: block; font-size: 12.5px; opacity: .75; margin-top: 2px; }
+.mx-res-taux.vide { opacity: .7; font-size: 13px; }
+.mx-manque { margin: 0 0 6px; font-size: 12px; color: #FFC27A; }
+.mx-res-niv { margin: 2px 0 6px; font-family: var(--font-display); font-size: 22px; line-height: 1.2; font-weight: 800; color: var(--vif, var(--m, var(--accent))); }
+.mx-votes { display: flex; flex-direction: column; gap: 8px; margin: 14px 0 10px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.15); }
+.mx-votes > div { display: grid; grid-template-columns: 82px 1fr 16px; align-items: center; gap: 8px; font-size: 12.5px; opacity: .6; transition: opacity .2s; }
+.mx-votes > .on { opacity: 1; font-weight: 700; }
+.mx-votes i { height: 8px; border-radius: 99px; background: rgba(255,255,255,.18); overflow: hidden; }
+.mx-votes em { display: block; height: 100%; border-radius: 99px; background: rgba(255,255,255,.55); transition: width .3s; }
+.mx-votes > .on em { background: var(--vif, var(--m, var(--accent))); }
+.mx-votes b { text-align: right; }
+.mx-calc { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.15); }
+.mx-calc .mail-champ span { color: rgba(255,255,255,.75); }
+.mx-calc input { background: #fff; }
+.mx-calc .hono-tab th, .mx-calc .hono-tab td { color: #fff; border-color: rgba(255,255,255,.15); }
+.mx-calc .hono-note { color: rgba(255,255,255,.75); }
+.mx-calc .hono-tab tr.ttc th, .mx-calc .hono-tab tr.ttc td { color: #fff; background: transparent; }
+.mx-calc .hono-tab tr.ttc td { color: var(--vif, var(--m, var(--accent))); font-size: 18px; }
+/* ⚠ LE BOUTON DE SUGGESTION ETAIT INVISIBLE DANS LE PANNEAU (releve le
+   11/12/2026 : contraste 1,00 -- #262C42 sur #262C42, exactement la meme
+   couleur). Il est pourtant un vrai geste : un clic applique le taux que la
+   cotation suggere. Il reprend donc la couleur du metier, lisible sur le
+   fond sombre, et se souligne pour se dire cliquable. */
+.mx-calc .hono-sug { color: var(--vif, var(--m, var(--accent))); text-decoration: underline;
+  text-underline-offset: 2px; }
+@media screen and (max-width: 980px) { .mx-corps { grid-template-columns: 1fr; } .mx-res { position: static; } }
+@media screen and (max-width: 520px) { .mx-choix button span { font-size: 13px; } }
+
+/* La pastille « déduit » d'une question : la note vient de l'étape précédente,
+   pas d'un clic. Elle n'existe que dans la fiche projet — le référentiel, lui,
+   ne déduit rien d'un dossier qu'il n'a pas. */
+.mx-deduit { font-style: normal; padding: 1px 7px; border-radius: 999px; font-size: 9.5px;
+  font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+  background: var(--m-clair, var(--accent-soft)); color: var(--m-encre, var(--accent-ink)); }
+/* Dans la fiche, la carte est déjà blanche et plus étroite que la page du
+   référentiel : le panneau ne colle pas en haut de fenêtre (il est dans une
+   modale qui défile toute seule) et la colonne de résultat se resserre. */
+.fp-mx .mx-corps { grid-template-columns: minmax(0, 1fr) 272px; gap: 16px; }
+.fp-mx .mx-res { position: static; }
+.fp-mx .mx-q { background: #F4F6F9; }
+@media screen and (max-width: 900px) { .fp-mx .mx-corps { grid-template-columns: 1fr; } }
