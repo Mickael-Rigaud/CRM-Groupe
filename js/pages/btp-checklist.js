@@ -208,12 +208,11 @@ export const btpChecklistPage = {
 
     dessine();
 
-    // Aucune visite sur cette affaire : on propose de la creer, l'affaire deja
-    // remplie. APRES `dessine()`, pour que la fenetre s'ouvre par-dessus un
-    // ecran deja peint et qu'annuler laisse quelque chose d'utilisable.
+    // Aucune visite sur cette affaire : on la cree et on l'ouvre, sans
+    // fenetre (voir `ouvrirVisiteDirecte`).
     if (etat.affaire) {
       const cible = etat.affaire; etat.affaire = null;
-      nouvelleVisite(etat, dessine, cible);
+      ouvrirVisiteDirecte(etat, dessine, cible);
     }
     return { refresh: dessine, destroy: coquille.retirer };
   },
@@ -724,6 +723,35 @@ function apresRendu(root, etat) {
 let compteAvant = null;
 
 // ------------------------------------------------------- Les gestes lourds
+// ⚠ DEPUIS UNE FICHE PROJET, LA CHECK-LIST S'OUVRE DIRECTEMENT (11/12/2026,
+// Élodie : « je ne veux plus du formulaire "nouvelle visite" avec le bouton
+// ouvrir la check-list »). La fiche sait déjà de quel dossier il s'agit : la
+// fenêtre ne faisait que redemander le client, déjà rempli, et une date.
+// La date est celle du rendez-vous prévu sur l'affaire (`date_visite`), sinon
+// aujourd'hui ; elle se corrige dans le bandeau (« Visite du »).
+// La fenêtre reste pour « + Nouvelle visite » de la liste, et pour une affaire
+// hors de la liste (périmètre, autre métier) : là, on ne crée rien à l'aveugle.
+// ⚠ UNE SEULE CRÉATION À LA FOIS PAR AFFAIRE : un écran remonté deux fois de
+// suite (rechargement, double toucher) créerait deux visites sur le dossier.
+const visitesEnCreation = new Set();
+async function ouvrirVisiteDirecte(etat, dessine, dealId) {
+  const d = affairesBtp().find(x => x.id === dealId);
+  if (!d) return nouvelleVisite(etat, dessine, dealId);
+  if (visitesEnCreation.has(dealId)) return;
+  visitesEnCreation.add(dealId);
+  try {
+    const prevue = String(d.fields?.date_visite || '').slice(0, 10);
+    const r = releveDeLAffaire(dealId)
+      || await creerReleve(dealId, /^\d{4}-\d{2}-\d{2}$/.test(prevue) ? prevue : undefined);
+    etat.ouvert = r.id; etat.zone = 1; etat.point = null;
+    dessine();
+  } catch (e) {
+    toast('Check-list non ouverte : ' + e.message, 'warn');
+  } finally {
+    visitesEnCreation.delete(dealId);
+  }
+}
+
 async function nouvelleVisite(etat, dessine, affairePrete) {
   const l = affairesBtp();
   if (!l.length) return toast('Aucune affaire BTP \u00e0 laquelle rattacher une visite', 'warn');
