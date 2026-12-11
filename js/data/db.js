@@ -1043,6 +1043,23 @@ export const db = {
     if (!c?.cache || c.uid !== uid) return null;
     this.cache = c.cache;
     for (const t of TABLES) this.cache[t] ||= [];
+    // ⚠ LE CACHE VIENT DE CHANGER : IL FAUT LE DIRE (11/12/2026, « le barème de
+    // l'expertise sur le téléphone n'est pas le même que sur l'ordinateur »).
+    // Des modules se calent sur les données à chaque signal, et pas seulement
+    // les écrans : `tarifs-btp.js` réécrit la grille tarifaire du cabinet dès
+    // que `settings` bouge. Il est chargé AVANT toute donnée (import direct
+    // d'`app.js`), donc il applique d'abord les tarifs d'origine de
+    // `schema.js` ; sans ce signal, la grille enregistrée n'était jamais
+    // appliquée, et l'écran affichait 750 € là où la direction avait mis 500.
+    //
+    // ⚠ ET `rafraichirTout` NE RATTRAPAIT RIEN : il n'émet que si le serveur
+    // dit autre chose que la copie. Une copie DÉJÀ À JOUR ne changeait rien,
+    // donc ne signalait rien, et l'erreur se voyait surtout sur les appareils
+    // qui rouvrent sur leur copie — le téléphone, qu'on ne recharge jamais.
+    //
+    // Rien n'est encore dessiné ici (on est avant `start`) : ce signal ne coûte
+    // aucun redessin, il réveille les modules qui dérivent des données.
+    this.emit();
     return c.profil;
   },
   // Après une ouverture sur la copie : tout recharger, ne redessiner que si
