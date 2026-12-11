@@ -1667,7 +1667,30 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   // redessine tout l'ecran : sans ce drapeau, l'animation d'entree rejouait a
   // chaque clic et la carte clignotait.
   let glisse = false;
-  const allerSousPas = (n) => { sousPas = n; glisse = true; dessine(); };
+  // ⚠ UNE NOUVELLE ETAPE SE LIT DEPUIS SON HAUT (11/12/2026 : « quand je fais
+  // l'etape suivante ca ne remonte pas la page de la fiche projet, ce n'est pas
+  // pratique »). Sur telephone la feuille defile ; on touche « suivant » tout en
+  // bas, l'etape d'apres s'affiche, et le regard reste au bas d'un ecran qu'on
+  // n'a pas encore lu.
+  // ⚠ UN DRAPEAU, PAS UN REMONTE-TOUT DANS `dessine` : la fiche se redessine a
+  // chaque pastille cochee et a chaque champ qui change d'avis. Remonter a
+  // chaque dessin arracherait la page des doigts en pleine saisie. Seuls les
+  // gestes qui CHANGENT D'ECRAN le levent.
+  let remonter = false;
+  // Le conteneur qui defile n'est pas le meme partout : la feuille
+  // (`.modal-body`) sur telephone, le fond de la fenetre (`.modal-backdrop`)
+  // sur ordinateur. On remonte le premier ancetre qui defile pour de bon.
+  const remonterLaFeuille = () => {
+    for (let el = corps.parentElement; el && el !== document.body; el = el.parentElement) {
+      if (/auto|scroll/.test(getComputedStyle(el).overflowY) && el.scrollHeight > el.clientHeight + 1) {
+        el.scrollTop = 0;
+        return;
+      }
+    }
+    window.scrollTo(0, 0);
+  };
+
+  const allerSousPas = (n) => { sousPas = n; glisse = true; remonter = true; dessine(); };
 
   const champsChiffresAmo = () => `
     <div class="mf-grille">
@@ -1895,6 +1918,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // ⚠ DESARME L'ANIMATION : elle ne doit jouer qu'au dessin qui suit un
     // changement de question, pas aux suivants (une pastille cochee redessine).
     glisse = false;
+    // Meme regle pour la remontee, et APRES le dessin : la hauteur du nouvel
+    // ecran decide quel conteneur defile.
+    if (remonter) { remonter = false; remonterLaFeuille(); }
   };
 
   // ⚠ ELLE NE FAIT RIEN HORS DE « Travaux et besoin » : appelee apres chaque
@@ -1914,7 +1940,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     // ne laissaient revenir qu'en arrière ; corriger une adresse depuis la
     // dernière étape obligeait à tout reparcourir.
     corps.querySelectorAll('[data-pas]').forEach(b => b.onclick = () => {
-      v.pas = Number(b.dataset.pas); entreeSousPas(0); dessine();
+      v.pas = Number(b.dataset.pas); entreeSousPas(0); remonter = true; dessine();
     });
     // La jauge des questions, et le rappel des familles sous la carte.
     corps.querySelectorAll('[data-sq]').forEach(b => b.onclick = () => allerSousPas(Number(b.dataset.sq)));
@@ -1924,7 +1950,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       // ⚠ ON REVIENT SUR LA DERNIERE QUESTION, PAS SUR LA PREMIERE : remonter
       // depuis la cotation pour corriger un budget et retomber sur « Quels
       // travaux » aurait redemande quatre clics pour revenir ou l'on etait.
-      entreeSousPas(QUESTIONS_AMO.length - 1); dessine();
+      entreeSousPas(QUESTIONS_AMO.length - 1); remonter = true; dessine();
     });
     corps.querySelector('#fp-suite')?.addEventListener('click', () => {
       // ⚠ PLUS DE CONTRÔLE DU NOM ICI : l'identification est passée en
@@ -1942,7 +1968,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       if (nomEcran() === 'amo-fond' && sousPas < QUESTIONS_AMO.length - 1) {
         return allerSousPas(sousPas + 1);
       }
-      v.pas += 1; entreeSousPas(0); dessine();
+      v.pas += 1; entreeSousPas(0); remonter = true; dessine();
     });
     corps.querySelector('#fp-enregistrer')?.addEventListener('click', () => enregistrer(false));
     corps.querySelector('#fp-creer')?.addEventListener('click', () => enregistrer(true));
