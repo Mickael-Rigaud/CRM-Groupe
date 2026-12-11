@@ -227,6 +227,15 @@ const STYLE_FICHE_BTP = `<style>
 .fpb-val .fpb-resp:focus { outline: 2px solid var(--m, #0BBBF6); outline-offset: 3px; border-radius: 6px; }
 .fpb-fermer { border: 0; background: transparent; font-size: 18px; line-height: 1; color: var(--muted); cursor: pointer; padding: 6px 8px; border-radius: 8px; }
 .fpb-fermer:hover { background: #EEF2F8; }
+/* ⚠ LA CROIX EST AU COIN DE LA FENÊTRE, ORDINATEUR COMME TÉLÉPHONE (11/12/2026,
+   Élodie : « la croix en haut à droite sur le téléphone et l'ordinateur »).
+   Rangée dans l'en-tête, elle passait sur une deuxième ligne, après les
+   onglets, petite et grise. L'en-tête lui laisse sa place à droite. */
+.modal.fpb { position: relative; }
+.modal.fpb .fpb-fermer { position: absolute; top: 14px; right: 14px; z-index: 5; width: 36px; height: 36px; padding: 0;
+  display: grid; place-items: center; border-radius: 50%; background: #EEF2F8; color: var(--text); font-size: 16px; }
+.modal.fpb .fpb-fermer:hover { background: #DDE5F0; }
+.modal.fpb .fpb-tete { padding-right: 46px; }
 /* ⚠ PAS DE CAPITALES : le CRM pose un h3 en majuscules et en lettres
    espacees pour tout le monde, et la maquette retenue le 08/12 porte des
    titres en casse normale. Sans ces deux annulations, « Le client »
@@ -288,10 +297,10 @@ const STYLE_FICHE_BTP = `<style>
    écran du haut. Elle est donc posée au coin de la fenêtre, par-dessus la
    fiche ; c'est le corps qui défile, pas la fenêtre, donc elle y reste. */
 @media screen and (max-width: 980px) {
-  .modal.fpb { position: relative; }
-  .modal.fpb .fpb-fermer { position: absolute; top: 14px; right: 14px; z-index: 5;
-    width: 38px; height: 38px; padding: 0; display: grid; place-items: center; border-radius: 50%;
-    background: rgba(0, 32, 56, .55); color: #fff; font-size: 17px; box-shadow: 0 4px 14px -4px rgba(0,0,0,.45); }
+  /* Elle passe alors par-dessus le bandeau bleu de « L'affaire en bref ». */
+  .modal.fpb .fpb-fermer { width: 38px; height: 38px; font-size: 17px;
+    background: rgba(0, 32, 56, .55); color: #fff; box-shadow: 0 4px 14px -4px rgba(0,0,0,.45); }
+  .modal.fpb .fpb-tete { padding-right: 0; }
   .modal.fpb .fpb-fermer:hover { background: rgba(0, 32, 56, .75); }
 }
 </style>`;
