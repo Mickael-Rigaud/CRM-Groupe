@@ -221,7 +221,10 @@ const STRUCTURES_NOTIF = {
 };
 function structureDuMessage(m) {
   if (STRUCTURES_NOTIF[m.structure]) return m.structure;
-  const h = String(m.url || '').match(/#\/(?:pipeline\/)?(rgd|btp|courtage|propulsion)(?:\/|$)/);
+  // ⚠ `?` AUSSI APRÈS LA STRUCTURE (11/12/2026) : « #/pipeline/btp?fiche=… »,
+  // l'adresse des rendez-vous BTP, n'était pas reconnue et la notification
+  // sortait avec le logo du CRM Groupe au lieu de celui de BTP Expertise.
+  const h = String(m.url || '').match(/#\/(?:pipeline\/)?(rgd|btp|courtage|propulsion)(?:[\/?]|$)/);
   return h ? h[1] : null;
 }
 
