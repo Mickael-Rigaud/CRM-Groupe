@@ -163,16 +163,18 @@ const STYLE_COM_BTP = `<style>
   .cm .com-nav [data-mois="0"] { order: 4; flex: 1 1 100%; justify-content: center; }
 }
 </style>`;
-const bandeauBtp = (corps) => `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_COM_BTP}
+// `titre` et `bouton` : l'écran Analyse le prend aussi (15/12/2026), sans bouton.
+const bandeauBtp = (corps, titre = 'Calendrier réseaux sociaux',
+  bouton = '<button type="button" class="ca-nouveau" data-nouveau="">+ Nouveau contenu</button>') => `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_COM_BTP}
   <div class="bd ca cm">
     <section class="bd-bandeau">
       <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
       <div class="bd-entete">
         <div>
           <p class="bd-sur">BTP Expertise &middot; communication</p>
-          <h1>Calendrier réseaux sociaux</h1>
+          <h1>${esc(titre)}</h1>
         </div>
-        <div class="bd-cmd"><button type="button" class="ca-nouveau" data-nouveau="">+ Nouveau contenu</button></div>
+        ${bouton ? `<div class="bd-cmd">${bouton}</div>` : ''}
       </div>
     </section>
     <div class="bd-corps"><div class="card bd-carte cm-carte">${corps}</div></div>
@@ -986,7 +988,7 @@ export function pageAnalyse(cle) {
             <div class="ana-cartes">${RESEAUX_DE[cle].map(carteReseau).join('')}</div>
             ${blocMetaAds(cle, state.periode)}
             ${blocPosts}`}`;
-        root.innerHTML = cadre(hash, 'Analyse', corps);
+        root.innerHTML = cadre(hash, 'Analyse', cle === 'btp' ? bandeauBtp(corps, 'Analyse', '') : corps);
         lierMetaAds(root);
         root.querySelectorAll('[data-periode]').forEach(b => b.onclick = () => {
           state.periode = Number(b.dataset.periode);
