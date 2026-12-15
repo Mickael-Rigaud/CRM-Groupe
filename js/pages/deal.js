@@ -259,6 +259,16 @@ const STYLE_FICHE_BTP = `<style>
 .fpb-val a:hover { text-decoration: underline; }
 .fpb-val.est-vide { color: var(--muted-2); font-weight: 500; font-style: italic; }
 .fpb-ch.est-large { grid-column: 1 / -1; }
+.fpb-histo { display: flex; flex-direction: column; gap: 6px; }
+.fpb-histo-l { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid #E6ECF3; border-radius: 12px; background: #fff; text-align: left; cursor: pointer; }
+.fpb-histo-l:hover { border-color: var(--m); background: #F8FBFE; }
+.fpb-histo-l > i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--m); }
+.fpb-histo-l.perdue { opacity: .6; }
+.fpb-histo-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fpb-histo-t b { font-size: 13.5px; color: #262C42; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpb-histo-t em, .fpb-histo-d em { font-style: normal; font-size: 12px; color: var(--muted); }
+.fpb-histo-d { flex: none; display: flex; flex-direction: column; align-items: flex-end; }
+.fpb-histo-d b { font-size: 13.5px; color: #262C42; }
 .fpb-rien { margin: 12px 0 0; padding: 10px 13px; border-radius: 12px; font-size: 13px; background: #F5F8FC; color: var(--muted); }
 .fpb-vue { min-width: 0; }
 /* ⚠ UN ATTRIBUT hidden EST UN display:none DE SPECIFICITE NULLE — septieme occurrence
@@ -940,6 +950,30 @@ export function openDeal(id, onChange) {
       const livrablesPossibles = livrablesDuMetier(d);
       const compte = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
+      // ⚠ L'HISTORIQUE DU CLIENT (15/12/2026, Élodie) : ses AUTRES missions au
+      // cabinet — une expertise puis une AMO, deux biens — avec leurs documents,
+      // pour ne plus les chercher à la main. Rapprochées par la FICHE CONTACT
+      // (`contact_id`), pas par le nom : deux homonymes ne se mélangent pas.
+      // Rien ne s'affiche quand il n'y en a pas : la rubrique serait vide sur
+      // presque toutes les fiches.
+      const historiqueClient = () => {
+        if (!d.contact_id) return '';
+        const autres = db.t('deals').filter(x => x.activity === d.activity && x.id !== id && x.contact_id === d.contact_id)
+          .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
+        if (!autres.length) return '';
+        return `<h3 class="fpb-sec"><b>↺</b>Ses autres missions<em>${esc(compte(autres.length, 'mission'))}</em></h3>
+          <div class="fpb-bloc fpb-histo">${autres.map(x => {
+            const t = couleurMission(missionDe(x));
+            const etat = x.status === 'won' ? 'Terminée' : x.status === 'lost' ? 'Perdue' : (stageOf(x.activity, x.stage)?.label || x.stage);
+            const nDocs = docsOf('deals', x.id).length + livrablesDuProjet(x.id).length;
+            return `<button type="button" class="fpb-histo-l${x.status === 'lost' ? ' perdue' : ''}" data-autre="${esc(x.id)}" style="--m:${t.couleur}">
+              <i></i><span class="fpb-histo-t"><b>${esc(x.title)}</b>
+                <em>${esc(missionDe(x) === 'amo' ? 'AMO' : 'Expertise')} · ${esc(etat)} · ${esc(fmtDate(x.created_at))}</em></span>
+              <span class="fpb-histo-d">${x.amount ? `<b>${esc(eur(x.amount))}</b>` : ''}<em>${esc(compte(nDocs, 'document'))}</em></span>
+            </button>`;
+          }).join('')}</div>`;
+      };
+
       // Le metier de l'affaire teinte la fiche : `couleurMission` est la seule
       // source de ces trois couleurs, partagee avec l'ecran Missions.
       const teinte = couleurMission(missionDe(d));
@@ -1060,6 +1094,7 @@ export function openDeal(id, onChange) {
                     </select>`
                   : marqueResponsable(d.owner_id))
               + valsDe(lignesDe('prospect')), 'Aucune coordonnée renseignée.')}
+            ${historiqueClient()}
 
             <h3 class="fpb-sec"><b>2</b>Le bien</h3>
             ${grille(valsDe(projet.filter(l => BIEN_BTP.includes(l.cle))), 'Le bien n’a pas encore été décrit.')}
@@ -1546,6 +1581,8 @@ export function openDeal(id, onChange) {
     // ⚠ UN DOSSIER DE COURTAGE SE MODIFIE PAR SON FORMULAIRE EN ÉTAPES (18/11/2026) :
     // le même que « + Prospect », rempli, qui réécrit le dossier ET son contact.
     // `dealForm` ignorait l'avancement, la durée, les revenus, l'adresse…
+    // Une autre mission du même client s'ouvre à la place de celle-ci.
+    m.querySelectorAll('[data-autre]').forEach(b => b.onclick = () => openDeal(b.dataset.autre, onChange));
     m.querySelector('#d-edit').onclick = d.activity === 'courtage'
       ? async () => {
         const { nouveauProspectCourtage } = await import('./courtage-nouveau.js');
