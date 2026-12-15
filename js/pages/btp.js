@@ -3750,6 +3750,7 @@ function carteMembre({ f, charge, max, amoMax, points, sature }) {
       <span class="ca-etat ${etat[0]}"><i></i>${etat[1]}</span>
     </div>
     <div class="ca-membre-corps">
+      ${joindre(f)}
       ${charge ? `
         <div class="ca-charge"><span class="muted small">Charge structurelle</span>
           <b>${points}<small> / ${max} pts</small></b></div>
@@ -3767,7 +3768,8 @@ function carteMembre({ f, charge, max, amoMax, points, sature }) {
           const n = niveauDe(d);
           return `<button type="button" class="ca-mission" style="${teinteMission(missionDe(d))}" data-deal="${d.id}" title="${esc(d.title)}">
             <i></i><span>${esc(d.title)}</span><em>${n ? n.points + ' pt' + (n.points > 1 ? 's' : '') : 'sans niveau'}</em></button>`;
-        }).join('')}</div>` : '<p class="muted small">Aucune mission en cours.</p>'}`
+        }).join('')}</div>` : '<p class="muted small">Aucune mission en cours.</p>'}
+        ${blocVisites(charge.siennes)}`
       : `<p class="ca-alerte">Pas de compte CRM relié : sa charge n'est pas calculée.</p>`}
       ${scope.isDirection ? `<div class="ca-actions">
         <button type="button" class="ca-mini" data-fiche-ca="${f.id}">✎ Modifier la fiche</button>
@@ -3777,6 +3779,39 @@ function carteMembre({ f, charge, max, amoMax, points, sature }) {
   </section>`;
 }
 const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+// ⚠ CE QUI MANQUAIT À LA CARTE (15/12/2026, Élodie, points 1 et 2 de ma liste) :
+// ses prochaines visites, et le joindre en un geste. La date est celle de la
+// fiche projet (`fields.date_visite`), la seule que le chargé saisit ; les
+// visites passées n'y figurent pas, la carte dit ce qui vient.
+const jourCourt = (iso) => {
+  const t = new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+  return t.charAt(0).toUpperCase() + t.slice(1);
+};
+function blocVisites(siennes) {
+  const auj = new Date(); const ajd = `${auj.getFullYear()}-${String(auj.getMonth() + 1).padStart(2, '0')}-${String(auj.getDate()).padStart(2, '0')}`;
+  const a = siennes
+    .map(d => ({ d, j: String(d.fields?.date_visite || '').slice(0, 10) }))
+    .filter(x => /^\d{4}-\d{2}-\d{2}$/.test(x.j) && x.j >= ajd)
+    .sort((x, y) => x.j.localeCompare(y.j));
+  const sansDate = siennes.filter(d => !/^\d{4}-\d{2}-\d{2}$/.test(String(d.fields?.date_visite || '').slice(0, 10))).length;
+  return `<div class="ca-visites">
+    <span class="ca-visites-t">Prochaines visites</span>
+    ${a.length ? a.slice(0, 3).map(({ d, j }) => `<button type="button" class="ca-visite${j === ajd ? ' auj' : ''}" data-deal="${d.id}" title="${esc(d.title)}">
+        <b>${j === ajd ? 'Aujourd’hui' : esc(jourCourt(j))}</b><span>${esc(d.title)}</span></button>`).join('')
+      + (a.length > 3 ? `<span class="muted small">et ${a.length - 3} autre${a.length - 3 > 1 ? 's' : ''}</span>` : '')
+      : '<span class="muted small">Aucune visite datée à venir.</span>'}
+    ${sansDate ? `<span class="ca-visites-sans">${pluriel(sansDate, 'mission')} sans date de visite</span>` : ''}
+  </div>`;
+}
+function joindre(f) {
+  const tel = String(f.telephone || '').replace(/[^\d+]/g, '');
+  if (!tel && !f.email) return '';
+  return `<div class="ca-joindre">
+    ${tel ? `<a class="ca-mini ca-appel" href="tel:${esc(tel)}">☎ Appeler · ${esc(f.telephone)}</a>` : ''}
+    ${f.email ? `<a class="ca-mini" href="mailto:${esc(f.email)}">✉ Mail</a>` : ''}
+  </div>`;
+}
 
 // ⚠ STYLES DE L'ÉCRAN, ICI ET PAS DANS css/app.css (feuille travaillée en
 // parallèle). Préfixe `ca-` ; le bandeau et les cartes viennent de STYLE_ACCUEIL_BTP.
@@ -3835,6 +3870,16 @@ export const STYLE_CHARGES_BTP = `<style>
 .ca-mission em { font-style: normal; font-weight: 700; opacity: .8; white-space: nowrap; }
 .ca-mission:hover { border-color: var(--m); }
 .ca-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; padding-top: 6px; }
+.ca-joindre { display: flex; flex-wrap: wrap; gap: 8px; }
+.ca-joindre .ca-mini { text-decoration: none; display: inline-flex; align-items: center; gap: 6px; }
+.ca-visites { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: #F3F7FB; }
+.ca-visites-t { font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.ca-visite { display: flex; align-items: baseline; gap: 10px; padding: 6px 8px; border: 0; border-radius: 9px; background: var(--card); text-align: left; cursor: pointer; font-size: 13px; color: var(--text); min-width: 0; }
+.ca-visite b { flex: none; min-width: 88px; color: var(--accent-ink, #004B62); }
+.ca-visite span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ca-visite.auj b { color: #C2410C; }
+.ca-visite:hover { box-shadow: 0 0 0 1px var(--accent-ink, #004B62) inset; }
+.ca-visites-sans { font-size: 12px; font-weight: 600; color: #B45309; }
 .ca-mini { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--card); color: var(--accent-ink, #004B62); font-weight: 600; font-size: 12.5px; cursor: pointer; }
 .ca-mini:hover { border-color: var(--accent-ink, #004B62); }
 .ca-ajout { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 22px; min-height: 260px; border: 2px dashed #C9D6E3; border-radius: 20px; text-align: center; }
