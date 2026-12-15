@@ -5866,6 +5866,33 @@ const FACTU_FORM = [
   { key: 'paiement_date', label: 'Payée le', type: 'date', half: true },
 ];
 
+// Facturation au gabarit des écrans BTP (15/12/2026). Les tuiles du bandeau
+// sont des boutons : elles choisissent la vue, la tuile choisie s'éclaire.
+const STYLE_FACTU_BTP = `<style>
+.fa .fa-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fa .fa-tuile { font: inherit; text-align: left; cursor: pointer; }
+.fa .fa-tuile.on { background: rgba(255,255,255,.3); border-color: #fff; box-shadow: 0 0 0 1px #fff inset; }
+.fa .fa-tuile:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.fa .fa-toutes { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; color: #00729F; background: #EEF6FB; }
+.fa .fa-toutes b { font-size: 12px; opacity: .75; }
+.fa .fa-toutes.on { background: #039BE5; color: #fff; }
+.fa .fa-toutes:focus-visible { outline: 2px solid #039BE5; outline-offset: 2px; }
+.fa .table-wrap { margin: 0; }
+.fa .table-wrap td .retard { color: var(--red); font-weight: 600; }
+@media screen and (max-width: 1100px) { .fa .fa-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* Au téléphone, les trois tuiles restent sur une ligne : empilées, elles
+   prenaient 280 px avant le premier chiffre du tableau. Le sous-titre tombe. */
+@media screen and (max-width: 640px) {
+  .fa .fa-tuiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .fa .fa-tuile { padding: 10px 10px; }
+  .fa .fa-tuile .bd-tuile-lbl { font-size: 9.5px; letter-spacing: .04em; align-items: flex-start; }
+  .fa .fa-tuile .bd-tuile-lbl i { margin-top: 2px; }
+  .fa .fa-tuile b { font-size: 17px; margin-top: 6px; white-space: nowrap; }
+  .fa .fa-tuile .bd-tuile-sous { display: none; }
+}
+</style>`;
+
 const FACTU_VUES = [
   { key: 'a_facturer', label: 'À facturer' },
   { key: 'impayees', label: 'En attente de paiement' },
@@ -5879,6 +5906,7 @@ export const btpFacturationPage = {
     if (guard(root)) return {};
     const coquille = poser(root);
     const state = { vue: 'a_facturer', q: '', focus: null };
+    let premierDessin = true;
 
     const saisir = (d, apres) => {
       const m = openModal(`Facturation — ${d.title}`,
@@ -5912,47 +5940,67 @@ export const btpFacturationPage = {
         .filter(d => hit([d.title, dealParty(d), champ(d, 'facture_num')], terms(state.q)))
         .sort((x, y) => (champ(y, 'facture_date') || y.stage_changed_at || '').localeCompare(champ(x, 'facture_date') || x.stage_changed_at || ''));
 
-      root.innerHTML = cadre('#/btp/facturation', 'Facturation', `
-        <div class="esp-kpis">
-          ${kpi({ label: 'À facturer', valeur: eur(somme(aFacturer)), sous: `${aFacturer.length} mission${aFacturer.length > 1 ? 's' : ''} livrée${aFacturer.length > 1 ? 's' : ''} sans facture`, icone: '🧾', ton: 'accent', href: '#/btp/facturation' })}
-          ${kpi({ label: 'En attente de paiement', valeur: eur(somme(impayees)), sous: `${impayees.length} facture${impayees.length > 1 ? 's' : ''} émise${impayees.length > 1 ? 's' : ''}`, icone: '⏳', ton: 'amber', href: '#/btp/facturation' })}
-          ${kpi({ label: `Encaissé en ${anneeEnCours}`, valeur: eur(encaisse), sous: `${payees.length} mission${payees.length > 1 ? 's' : ''} payée${payees.length > 1 ? 's' : ''} au total`, icone: '✅', ton: 'green', href: '#/btp/facturation' })}
-        </div>
+      // ⚠ L'ÉCRAN PREND LE BANDEAU DES AUTRES ÉCRANS BTP (15/12/2026, Élodie :
+      // « fais l'allure générale »). Même gabarit que la Base de données et
+      // Mails & modèles (`bd ca bb`) : titre et export dans le bandeau, les
+      // trois montants en tuiles dessus, les vues en onglets, une carte
+      // blanche qui le chevauche. Les tuiles CHOISISSENT la vue : avant, trois
+      // cartes de chiffres et quatre boutons de vue disaient deux fois la même
+      // chose, et cliquer un chiffre ne menait nulle part.
+      const tuileFactu = (vue, label, valeur, sous, puce) => `
+        <button type="button" class="bd-tuile fa-tuile${state.vue === vue ? ' on' : ''}" data-vue="${vue}" aria-pressed="${state.vue === vue}">
+          <span class="bd-tuile-lbl"><i style="background:${puce}"></i>${esc(label)}</span>
+          <b>${esc(valeur)}</b>
+          <span class="bd-tuile-sous">${esc(sous)}</span>
+        </button>`;
+      root.innerHTML = cadre('#/btp/facturation', 'Facturation', `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_BASE_BTP}${STYLE_FACTU_BTP}
+        <div class="bd ca bb fa${premierDessin ? ' bd-anim' : ''}">
+          <section class="bd-bandeau">
+            <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+            <div class="bd-entete">
+              <div>
+                <p class="bd-sur">BTP Expertise</p>
+                <h1>Facturation</h1>
+              </div>
+              <div class="bd-cmd"><button type="button" class="btn ghost sm" id="f-export">Export CSV</button></div>
+            </div>
+            <div class="bd-tuiles fa-tuiles">
+              ${tuileFactu('a_facturer', 'À facturer', eur(somme(aFacturer)), `${aFacturer.length} mission${aFacturer.length > 1 ? 's' : ''} livrée${aFacturer.length > 1 ? 's' : ''} sans facture`, '#7FE0FF')}
+              ${tuileFactu('impayees', 'En attente de paiement', eur(somme(impayees)), `${impayees.length} facture${impayees.length > 1 ? 's' : ''} émise${impayees.length > 1 ? 's' : ''}`, '#FFB86B')}
+              ${tuileFactu('payees', `Encaissé en ${anneeEnCours}`, eur(encaisse), `${payees.length} mission${payees.length > 1 ? 's' : ''} payée${payees.length > 1 ? 's' : ''} au total`, '#34D399')}
+            </div>
+          </section>
 
-        <div class="card btp-stripe">
-          <div class="agenda-head"><span class="agenda-ico">💳</span><h2>Stripe</h2><span class="grow"></span><span class="badge-soft">pas encore raccordé</span></div>
-          <p class="small muted" style="margin:0">En attendant, les trois colonnes ci-dessous se remplissent à la main : numéro de facture, date d&rsquo;émission, date de paiement. Une fois Stripe raccordé, elles suivront les factures automatiquement — l&rsquo;écran ne changera pas de forme, il cessera simplement d&rsquo;être tenu à la main.</p>
-        </div>
-
-        <div class="toolbar">
-          <div class="seg">${FACTU_VUES.map(v => `<button data-vue="${v.key}" class="${state.vue === v.key ? 'active' : ''}">${v.label} <span class="cnt">${(listes[v.key] || []).length}</span></button>`).join('')}</div>
-          <span class="grow"></span>
-          <button class="btn ghost sm" id="f-export">Export CSV</button>
-        </div>
-        <div class="toolbar">
-          ${searchInput('f-q', state, 'Rechercher une mission, un client, un n° de facture…')}
-          <span class="muted small">${lignes.length} ligne${lignes.length > 1 ? 's' : ''} · ${eur(somme(lignes))} HT</span>
-        </div>
-
-        <div class="card">
-          <div class="table-wrap"><table>
-            <thead><tr><th>Mission</th><th>Client</th><th>Étape</th><th class="num">Montant HT</th><th>N° facture</th><th>Facturée le</th><th>Payée le</th><th></th></tr></thead>
-            <tbody>${lignes.map(d => {
-              const num = champ(d, 'facture_num'), fait = champ(d, 'facture_date'), paye = champ(d, 'paiement_date');
-              const retard = fait && !paye && daysSince(fait) > 30;
-              return `<tr>
-                <td><b>${esc(d.title)}</b></td>
-                <td>${esc(dealParty(d))}</td>
-                <td>${esc(a.stages.find(s => s.key === d.stage)?.label || d.stage)}</td>
-                <td class="num">${d.amount ? eur(d.amount) : '—'}</td>
-                <td>${num ? esc(num) : '—'}</td>
-                <td>${fait ? fmtDate(fait) : '<span class="muted">à émettre</span>'}</td>
-                <td>${paye ? fmtDate(paye) : (fait ? `<span class="${retard ? 'retard' : 'muted'}">en attente${retard ? ` · ${daysSince(fait)} j` : ''}</span>` : '—')}</td>
-                <td class="num"><button type="button" class="btn ghost sm" data-factu="${d.id}">Saisir</button></td>
-              </tr>`;
-            }).join('') || '<tr><td colspan="8"><div class="empty">Aucune mission dans cette vue.</div></td></tr>'}</tbody>
-          </table></div>
+          <div class="bd-corps">
+            <div class="card bd-carte bb-carte">
+              <div class="bb-barre">
+                ${searchInput('f-q', state, 'Rechercher une mission, un client, un n° de facture…')}
+                <span class="grow"></span>
+                <button type="button" class="fa-toutes${state.vue === 'toutes' ? ' on' : ''}" data-vue="toutes" aria-pressed="${state.vue === 'toutes'}">Toutes les missions <b>${toutes.length}</b></button>
+                <span class="bb-cpt">${lignes.length} ligne${lignes.length > 1 ? 's' : ''} · ${eur(somme(lignes))} HT</span>
+              </div>
+              <p class="bb-note"><b>Stripe n'est pas encore raccordé.</b> En attendant, le numéro de facture, la date d&rsquo;émission et la date de paiement se saisissent à la main avec « Saisir » ; une fois Stripe branché, ils suivront les factures tout seuls.</p>
+              <div class="table-wrap"><table>
+                <thead><tr><th>Mission</th><th>Client</th><th>Étape</th><th class="num">Montant HT</th><th>N° facture</th><th>Facturée le</th><th>Payée le</th><th></th></tr></thead>
+                <tbody>${lignes.map(d => {
+                  const num = champ(d, 'facture_num'), fait = champ(d, 'facture_date'), paye = champ(d, 'paiement_date');
+                  const retard = fait && !paye && daysSince(fait) > 30;
+                  return `<tr>
+                    <td><b>${esc(d.title)}</b></td>
+                    <td>${esc(dealParty(d))}</td>
+                    <td>${esc(a.stages.find(s => s.key === d.stage)?.label || d.stage)}</td>
+                    <td class="num">${d.amount ? eur(d.amount) : '—'}</td>
+                    <td>${num ? esc(num) : '—'}</td>
+                    <td>${fait ? fmtDate(fait) : '<span class="muted">à émettre</span>'}</td>
+                    <td>${paye ? fmtDate(paye) : (fait ? `<span class="${retard ? 'retard' : 'muted'}">en attente${retard ? ` · ${daysSince(fait)} j` : ''}</span>` : '—')}</td>
+                    <td class="num"><button type="button" class="btn ghost sm" data-factu="${d.id}">Saisir</button></td>
+                  </tr>`;
+                }).join('') || '<tr><td colspan="8"><div class="empty">Aucune mission dans cette vue.</div></td></tr>'}</tbody>
+              </table></div>
+            </div>
+          </div>
         </div>`);
+      premierDessin = false;
 
       bindSearch(root, 'f-q', state, draw); restoreFocus(root, state);
       root.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { state.vue = b.dataset.vue; draw(); });
