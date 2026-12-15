@@ -851,6 +851,11 @@ const lireMetier = () => {
   return MISSIONS[v] ? v : 'expertise';
 };
 const garderMetier = (m) => localStorage.setItem(CLE_METIER, m);
+// Le référentiel des Missions, replié ou ouvert : propre à l'appareil, comme le
+// métier. Replié tant que rien n'a été choisi.
+const CLE_REF_OUVERT = 'crm_btp_missions_referentiel';
+const refOuvert = () => { try { return localStorage.getItem(CLE_REF_OUVERT) === '1'; } catch { return false; } };
+const garderRefOuvert = (o) => { try { localStorage.setItem(CLE_REF_OUVERT, o ? '1' : '0'); } catch { /* navigation privée */ } };
 // L'adresse commande quand elle désigne un métier ; sinon c'est le dernier
 // onglet ouvert.
 const metierDuHash = () => Object.keys(MISSIONS)
@@ -2179,8 +2184,18 @@ const pageMissions = () => ({
             ['Quand et à qui passer la main', () => specialistesExpertise()],
           ];
           const k = Math.min(fiches.length - 1, Math.max(0, Number(state.ref[mission]) || 0));
+          // ⚠ LE RÉFÉRENTIEL EST REPLIÉ PAR DÉFAUT (15/12/2026, Élodie, sur la
+          // piste « alléger les écrans métier ») : ouvert, il prenait 710 px sur
+          // 2 330, près d'un tiers de la page, pour une doctrine qu'on relit
+          // rarement. Replié, il tient en une ligne ; l'état ouvert/fermé est
+          // retenu sur l'appareil, pour les deux métiers ensemble.
+          const ouvert = refOuvert();
+          const tete = `<button type="button" class="mi-ref-h" data-ref-basculer aria-expanded="${ouvert}">
+              <h2>Référentiel ${esc(MISSIONS[mission].titre)}</h2><span>${fiches.length} fiches</span>
+              <b class="mi-ref-bascule">${ouvert ? 'Replier' : 'Ouvrir'}<i aria-hidden="true">${ouvert ? '▴' : '▾'}</i></b></button>`;
+          if (!ouvert) return `<section class="mi-ref replie">${tete}</section>`;
           return `<section class="mi-ref">
-            <header class="mi-ref-h"><h2>Référentiel ${esc(MISSIONS[mission].titre)}</h2><span>${fiches.length} fiches</span></header>
+            ${tete}
             <nav class="mi-ref-nav" aria-label="Fiches du référentiel">${fiches.map(([t], i) =>
               `<button type="button" data-ref="${i}" class="${i === k ? 'on' : ''}" aria-pressed="${i === k}"><em>${String(i + 1).padStart(2, '0')}</em><span>${esc(t)}</span></button>`).join('')}</nav>
             <div class="mi-ref-zone">${fiches[k][1]()}</div>
@@ -2207,6 +2222,10 @@ const pageMissions = () => ({
       lierGlisser(root, draw);
       root.querySelectorAll('.mi-ligne[data-deal]').forEach(el => el.onkeydown = (e) => {
         if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
+      });
+      root.querySelector('[data-ref-basculer]')?.addEventListener('click', () => {
+        garderRefOuvert(!refOuvert());
+        draw();
       });
       root.querySelectorAll('[data-ref]').forEach(b => b.onclick = () => {
         state.ref[state.metier] = Number(b.dataset.ref);
@@ -3987,6 +4006,14 @@ const STYLE_MISSIONS_BTP = `<style>
 .mi-ref { display: grid; grid-template-columns: 240px minmax(0, 1fr); background: #fff; border-radius: 20px; border-top: 5px solid var(--vif);
   box-shadow: var(--bd-ombre); overflow: hidden; }
 .mi-ref-h { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; padding: 18px 22px 6px; }
+button.mi-ref-h { all: unset; box-sizing: border-box; grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; padding: 18px 22px 6px; cursor: pointer; }
+.mi-ref.replie { grid-template-columns: 1fr; }
+.mi-ref.replie button.mi-ref-h { padding: 18px 22px; }
+button.mi-ref-h:focus-visible { outline: 2px solid var(--vif); outline-offset: -4px; border-radius: 16px; }
+.mi-ref-bascule { margin-left: auto; align-self: center; display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; color: var(--vif-encre); background: color-mix(in srgb, var(--vif) 10%, #fff); }
+button.mi-ref-h:hover .mi-ref-bascule { background: color-mix(in srgb, var(--vif) 18%, #fff); }
+.mi-ref-bascule i { font-style: normal; font-size: 11px; }
 .mi-ref-h h2 { margin: 0; font-size: 19px; }
 .mi-ref-h span { color: var(--muted); font-size: 13px; }
 .mi-ref-nav { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px 16px; border-right: 1px solid #EEF1F5; }
