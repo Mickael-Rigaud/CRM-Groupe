@@ -17,6 +17,7 @@
 // recopiées : `QUALIF_EXPERTISE`, `CRITERES_V5`, `tauxSuggere`,
 // `honorairesAmo`. Une règle du manuel qui bouge doit bouger d'un seul endroit.
 import { db } from '../data/db.js';
+import { apporteursBtp } from './btp-apporteurs.js';
 import { scope } from '../data/scope.js';
 import { esc, eur, toast, openModal, closeModal, contactName } from '../ui.js';
 import {
@@ -235,6 +236,10 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     cl_ville: contact?.city || (!contact?.address ? f.ville || '' : ''),
     profil: d.profil || f.contexte || '',
     canal: existing?.channel || presets.channel || 'Recommandation client',
+    // L'apporteur nommé (15/12/2026) : une organisation « Partenaire » de BTP,
+    // celle de la base des apporteurs. Il ne se choisit qu'avec l'origine
+    // « Partenaire / apporteur ».
+    apporteur_id: existing?.referrer_org_id || presets.referrer_org_id || '',
 
     type_bien: f.type_bien || '',
     annee: d.annee || '', surface: d.surface || '', pieces: d.pieces || '',
@@ -399,6 +404,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     typeBien: v.type_bien, travaux: v.travaux_montant, desordres: nbDesordres(),
   });
 
+  // L'apporteur n'est gardé qu'avec l'origine « Partenaire / apporteur » :
+  // changer d'origine le retire, sinon l'affaire compterait chez lui en silence.
+  const apporteurRetenu = () => (v.canal === 'Partenaire / apporteur' && v.apporteur_id) ? v.apporteur_id : null;
   const montant = () => {
     if (v.mission === 'amo') return honorairesAmo(v.budget_ht, tauxRetenu()).ht || null;
     const saisi = Number(v.tarif);
@@ -1741,6 +1749,10 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
           ${CANAUX_COURANTS.map(x => `<option ${x === v.canal ? 'selected' : ''}>${esc(x)}</option>`).join('')}
           <optgroup label="Autres canaux">${CHANNELS.filter(x => !CANAUX_COURANTS.includes(x)).map(x => `<option ${x === v.canal ? 'selected' : ''}>${esc(x)}</option>`).join('')}</optgroup>
         </select></label>
+      <label class="mail-champ" id="fp-apporteur-champ"${v.canal === 'Partenaire / apporteur' ? '' : ' hidden'}><span>Apporteur</span>
+        <select id="fp-apporteur"><option value="">— Choisir l’apporteur —</option>
+          ${apporteursBtp().map(o => `<option value="${esc(o.id)}"${o.id === v.apporteur_id ? ' selected' : ''}>${esc(o.name)}${o.partner_job ? ` · ${esc(o.partner_job)}` : ''}</option>`).join('')}
+        </select>${apporteursBtp().length ? '' : '<em class="mf-aide">Aucun apporteur encore : ils se créent dans Prospection › Apporteurs d’affaires.</em>'}</label>
     </div>
     ${/* ⚠ L'ADRESSE DU BIEN SE REPREND D'UN GESTE (15/12/2026, Élodie) : elle
           est déjà saisie à la première étape, et c'est le plus souvent celle
@@ -1987,7 +1999,11 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
     if (ecran === 'identification') {
       poser('#fp-nom', 'nom'); poser('#fp-prenom', 'prenom'); poser('#fp-tel', 'telephone');
       poser('#fp-email', 'email'); poser('#fp-cl-rue', 'cl_adresse'); poser('#fp-cl-cp', 'cl_cp');
-      poser('#fp-cl-ville', 'cl_ville'); choisir('#fp-canal', 'canal');
+      poser('#fp-cl-ville', 'cl_ville'); choisir('#fp-apporteur', 'apporteur_id');
+      corps.querySelector('#fp-canal')?.addEventListener('change', (e) => {
+        v.canal = e.target.value;
+        corps.querySelector('#fp-apporteur-champ').hidden = v.canal !== 'Partenaire / apporteur';
+      });
       corps.querySelector('#fp-meme-adresse')?.addEventListener('click', () => {
         [['#fp-cl-rue', 'cl_adresse', v.adresse], ['#fp-cl-cp', 'cl_cp', v.code_postal], ['#fp-cl-ville', 'cl_ville', v.ville]]
           .forEach(([sel, cle, val]) => { v[cle] = val || ''; const el = corps.querySelector(sel); if (el) el.value = v[cle]; });
@@ -2478,6 +2494,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         // facturation déjà saisie disparaîtrait à chaque enregistrement.
         const courant = db.byId('deals', existing.id);
         const patch = { contact_id: contactId, owner_id: v.owner_id, channel: v.canal,
+          referrer_org_id: apporteurRetenu(),
           amount: montant(), fields: { ...courant.fields, ...fiches } };
         if (v.stage !== courant.stage) {
           Object.assign(patch, { stage: v.stage, stage_changed_at: maintenant,
@@ -2490,6 +2507,7 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
         const deal = await db.insert('deals', {
           title: titre, activity: KEY, stage: v.stage, status: 'open',
           contact_id: contactId, owner_id: v.owner_id, channel: v.canal,
+          referrer_org_id: apporteurRetenu(),
           amount: montant(), fields: fiches,
           stage_history: [{ stage: v.stage, at: maintenant }], stage_changed_at: maintenant,
         });

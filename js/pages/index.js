@@ -94,6 +94,7 @@ export const pages = {
   btp_amo: ecran('./btp.js', 'btpAmoPage'),
   btp_charges: ecran('./btp.js', 'btpChargesPage'),
   btp_vivier: ecran('./btp.js', 'btpVivierPage'),
+  btp_apporteurs: ecran('./btp.js', 'btpApporteursPage'),
   btp_communication: ecran('./communication.js', 'btpCommunicationPage'),
   btp_analyse: ecran('./communication.js', 'btpAnalysePage'),
   btp_base: ecran('./btp.js', 'btpBasePage'),

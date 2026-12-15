@@ -37,6 +37,7 @@ import {
 } from '../data/chiffres.js';
 import { imprimerFicheDeal } from './btp-fiche.js';
 import { vivierBtpPage } from './btp-vivier.js';
+import { apporteursBtpPage } from './btp-apporteurs.js';
 import { ouvrirCorbeilleBtp } from './btp-corbeille.js';
 import { corbeilleBtpEnAttente } from '../data/btp-corbeille.js';
 import { TARIFS_EXPERTISE } from '../data/schema.js';
@@ -109,6 +110,8 @@ const ONGLETS = [
   { label: 'Prospection', sous: [
     { hash: '#/btp/base', label: 'Base de données' },
     { hash: '#/btp/vivier', label: 'Vivier Experts & AMO' },
+    // 15/12/2026 : ceux qui envoient des clients au cabinet, et leur commission.
+    { hash: '#/btp/apporteurs', label: 'Apporteurs d’affaires' },
   ] },
   // ⚠ PAS DE REPLI ICI, CONTRAIREMENT À RGD (demandé le 29/09/2026 : « je veux
   // que documentation soit comme missions, prospection et autres »). Il avait
@@ -204,14 +207,15 @@ const bandeauVueBtp = () => {
 
 // Une entrée qui n'ouvrirait qu'un « réservé à la direction » est une porte
 // peinte au mur : elle sort du menu des autres.
-const RESERVES_DIRECTION_BTP = ['#/btp/communication', '#/btp/analyse'];
+const RESERVES_DIRECTION_BTP = ['#/btp/communication', '#/btp/analyse', '#/btp/apporteurs'];
 const sansDirectionBtp = (liste) => liste
   .filter(o => !RESERVES_DIRECTION_BTP.includes(o.hash))
   .map(o => (o.sous ? { ...o, sous: sansDirectionBtp(o.sous) } : o))
   .filter(o => !o.sous || o.sous.length);
 // Même règle que chez RGD (12/10/2026) : le groupe « Communication » est à la
 // direction et ne porte rien d'un chargé d'affaires, donc pas de vue par personne.
-const SANS_VUE_BTP = ['#/btp/communication', '#/btp/analyse'];
+// Les apporteurs sont ceux du cabinet, pas d'un chargé : pas de vue par personne.
+const SANS_VUE_BTP = ['#/btp/communication', '#/btp/analyse', '#/btp/apporteurs'];
 
 export const cadreBtp = (actif, titre, corps, reglages = {}) => coquilleEspace({
   actif, titre, corps: (SANS_VUE_BTP.includes(actif) ? '' : bandeauVueBtp()) + corps,
@@ -6058,6 +6062,30 @@ export const btpFacturationPage = {
 
     draw();
     return { refresh: draw, destroy: coquille.retirer };
+  },
+};
+
+// ---------------------------------------------------------------- Apporteurs d'affaires
+// L'écran vit dans `btp-apporteurs.js` ; il reçoit d'ici les feuilles du
+// gabarit et les définitions du cabinet (missions visibles, missions engagées,
+// ouverture d'une affaire, nouvelle fiche projet), qu'il ne peut pas importer
+// sans boucler.
+export const btpApporteursPage = {
+  title: () => 'BTP Expertise — Apporteurs d’affaires',
+  render(root) {
+    if (guard(root)) return {};
+    const coquille = poser(root);
+    root.innerHTML = cadre('#/btp/apporteurs', 'Apporteurs d’affaires', '');
+    const vue = apporteursBtpPage.render(root.querySelector('.esp-body'), {
+      styles: `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_BASE_BTP}`,
+      deals, facturables,
+      ouvrirAffaire: (id, apres) => openDeal(id, apres),
+      nouvelleMission: (presets, apres) => dealForm(KEY, null, presets, () => apres?.()),
+    });
+    return {
+      refresh: () => vue.refresh?.(),
+      destroy: () => { vue.destroy?.(); coquille.retirer(); },
+    };
   },
 };
 
