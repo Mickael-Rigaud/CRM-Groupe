@@ -946,6 +946,19 @@ async function route() {
   // La to do list de BTP Expertise a disparu au profit de celle du CRM, commune
   // aux quatre structures : un signet sur l'ancienne adresse y mene.
   if (name === 'btp' && param === 'todo') { location.hash = '#/today'; return; }
+  // ⚠ LE PIPELINE DE BTP EXPERTISE EST DANS « MISSIONS » (15/12/2026, Élodie,
+  // pendant l'alignement de l'allure des écrans BTP). `#/pipeline/btp` dessinait
+  // l'écran générique des pipelines, sans le bandeau ni les couleurs de l'espace,
+  // en double de la carte « Pipeline » de Missions. On n'y arrivait plus que par
+  // la tuile « Nouvelles demandes », les liens des mails et des notifications :
+  // ils mènent désormais à Missions. La requête suit (`?fiche=` ouvre la fiche).
+  if (name === 'pipeline' && param === 'btp') {
+    const requete = (paramEtRequete || '').split('?')[1];
+    // `replace` et non `location.hash =` : le bouton Retour ne doit pas
+    // repasser par l'ancienne adresse, qui le renverrait aussitôt ici.
+    location.replace(location.pathname + location.search + '#/btp/missions' + (requete ? '?' + requete : ''));
+    return;
+  }
   // Un écran fermé à l'ouvrier — y compris l'accueil `#/home` par défaut — le
   // renvoie à l'espace RGD, ou à sa to do list s'il n'a pas RGD.
   if (scope.isOuvrier && !scope.ouvrierPeut(hash)) { location.hash = scope.accueilOuvrier; return; }

@@ -1028,7 +1028,7 @@ export const btpHomePage = {
               <div class="bd-cmd">${selecteurVueBtp()}${raccourciAgenda()}<span class="bd-date">${esc(new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
             </div>
             <div class="bd-tuiles">
-              ${tuile({ label: 'Nouvelles demandes', valeur: nouveaux.length, sous: 'nouveau et RDV tel', puce: '#7FE0FF', href: '#/pipeline/btp' })}
+              ${tuile({ label: 'Nouvelles demandes', valeur: nouveaux.length, sous: 'nouveau et RDV tel', puce: '#7FE0FF', href: '#/btp/missions' })}
               ${tuile({ label: 'Missions en cours', valeur: enCours.length, sous: 'expertise et AMO confondues', puce: couleurMission('amo').couleur, href: '#/btp/expertise' })}
               ${tuile({ label: 'CA prévisionnel', valeur: eur(caAnnee), sous: `${pluriel(engagees.length, 'mission')} engagée${engagees.length > 1 ? 's' : ''} en ${anneeEnCours}`,
                 note: maPartPrev ? `≈ ${eur(maPartPrev)} pour vous, une fois encaissé` : null, puce: '#34D399', href: '#/btp/facturation' })}
