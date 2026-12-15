@@ -502,7 +502,11 @@ function lierGrille(root, ecriture, apres) {
 // La suppression tient donc en DEUX CLICS sur le même bouton, qui se désarme
 // seul au bout de quatre secondes pour qu'un bouton rouge oublié ne piège pas
 // le clic suivant.
-function panneauEvenement(ev, ecriture, apres) {
+// ⚠ EXPORTÉ POUR BTP EXPERTISE (15/12/2026) : le tableau de bord BTP ouvre le
+// MÊME panneau sur ses rendez-vous, plutôt qu'une copie qui divergerait. Les
+// fonctions serveur lisent la structure sur la ligne `agenda_events`. `agenda`
+// remplace l'identifiant brut du calendrier par un nom lisible (« Expertise »).
+export function panneauEvenement(ev, ecriture, apres, { agenda } = {}) {
   const finie = ev.ends_at ? new Date(ev.ends_at) : null;
   const debut = new Date(ev.starts_at);
   // La durée est reportée telle quelle quand on change l'heure de début : on
@@ -520,7 +524,7 @@ function panneauEvenement(ev, ecriture, apres) {
     ['Quand', ev.all_day
       ? `${jourLongAn(ev.day)} — journée entière`
       : `${jourLongAn(ev.day)} · ${hhmm(ev.starts_at)}${finie ? ` → ${hhmm(ev.ends_at)}` : ''}`],
-    ['Agenda', ev.calendar_id || ''],
+    ['Agenda', agenda ?? ev.calendar_id ?? ''],
   ].filter(([, v]) => v);
 
   const blocInvites = () => {

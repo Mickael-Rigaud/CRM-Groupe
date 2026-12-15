@@ -434,6 +434,17 @@ function lierAgenda(root, apres) {
     window.scrollTo({ top: carte.getBoundingClientRect().top + window.scrollY - 12, behavior: 'smooth' });
   });
   root.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { retenirVue(b.dataset.vue); apres(); });
+  // Un rendez-vous ouvre le panneau de l'agenda RGD : modifier, supprimer.
+  // ⚠ IMPORTÉ AU CLIC, pas en tête : le module tire l'espace RGD avec lui, qui
+  // n'a rien à faire dans le chargement de l'espace BTP.
+  root.querySelectorAll('[data-ev]').forEach(b => b.onclick = async () => {
+    const ev = db.t('agenda_events').find(x => x.id === b.dataset.ev);
+    if (!ev) return;
+    const { panneauEvenement } = await import('./rgd-agenda.js');
+    const m = metierDuCalendrier(ev.calendar_id);
+    panneauEvenement(ev, true, async () => { await db.recharger('agenda_events').catch(() => {}); apres(); },
+      { agenda: m ? `BTP Expertise · ${couleurMission(m).label}` : 'BTP Expertise' });
+  });
   root.querySelector('#cal-save')?.addEventListener('click', async () => {
     const v = root.querySelector('#cal-id').value.trim();
     if (!v) return toast("Collez l'identifiant du calendrier", 'warn');
@@ -473,7 +484,7 @@ function lierAgenda(root, apres) {
       + 'S’il n’y est pas encore, il y sera au rafraîchissement suivant.',
     // Sur téléphone il n'y a pas de cadre : on relit la table une fois que le
     // relevé a recopié le nouveau rendez-vous (2 à 3 secondes mesurées).
-    apres: () => { rechargerCadre(root); if (surTelephone()) setTimeout(async () => { if (await db.recharger('agenda_events')) apres(); }, 3500); },
+    apres: () => { setTimeout(async () => { if (await db.recharger('agenda_events')) apres(); }, 3500); },
   }));
 }
 
@@ -574,11 +585,10 @@ function agendaTelephone() {
       <div class="agm-date"><b>${fmt(d, { day: 'numeric' })}</b><span>${fmt(d, { weekday: 'short' })}</span></div>
       <div class="agm-evs">${du_jour.map(e => {
         const m = metierDuCalendrier(e.calendar_id);
-        const lien = e.link ? `href="${esc(e.link)}" target="_blank" rel="noopener"` : '';
-        return `<a class="agm-ev" ${lien} style="${m ? teinteMission(m) : '--m:#0BBBF6;--m-clair:#E3F4FC;--m-encre:#00729F'}">
+        return `<button type="button" class="agm-ev" data-ev="${esc(e.id)}" style="${m ? teinteMission(m) : '--m:#0BBBF6;--m-clair:#E3F4FC;--m-encre:#00729F'}">
           <span class="agm-h">${e.all_day ? 'Journée' : `${heure(e.starts_at)}${e.ends_at ? `<i>${heure(e.ends_at)}</i>` : ''}`}</span>
           <span class="agm-t"><b>${esc(e.title || '(sans titre)')}</b>${e.location ? `<em>${esc(e.location)}</em>` : ''}${m ? `<small>${esc(couleurMission(m).label)}</small>` : ''}</span>
-        </a>`;
+        </button>`;
       }).join('') || '<span class="agm-rien">Aucun rendez-vous aujourd’hui</span>'}</div>
     </div>`;
   }).join('');
@@ -596,7 +606,7 @@ function agendaTelephone() {
     </div>
     ${decalageSemaine ? '<button type="button" class="agm-auj" data-semaine="0">Revenir à cette semaine</button>' : ''}
     <div class="agm-liste">${blocs || '<p class="agm-vide">Aucun rendez-vous cette semaine.</p>'}</div>
-    <p class="muted small">Les rendez-vous des agendas Google du cabinet, relevés par le CRM. Un rendez-vous s’ouvre dans Google Agenda d’un toucher.
+    <p class="muted small">Les rendez-vous des agendas Google du cabinet, relevés par le CRM. Touchez un rendez-vous pour le modifier ou le supprimer.
       <a href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir Google Agenda ↗</a></p>
   </div>
   <style>
@@ -615,7 +625,8 @@ function agendaTelephone() {
   .agm-jour.auj .agm-date b, .agm-jour.auj .agm-date span { color: #fff; }
   .agm-evs { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
   .agm-ev { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 10px; padding: 9px 11px; border-radius: 12px; text-decoration: none; color: inherit;
-    background: var(--m-clair); box-shadow: inset 3px 0 0 var(--m); }
+    background: var(--m-clair); box-shadow: inset 3px 0 0 var(--m); border: 0; width: 100%; text-align: left; font: inherit; cursor: pointer; }
+  .agm-ev:hover { filter: brightness(.97); }
   .agm-h { font-size: 12.5px; font-weight: 800; color: var(--m-encre); display: flex; flex-direction: column; }
   .agm-h i { font-style: normal; font-weight: 600; opacity: .75; }
   .agm-t { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
@@ -656,22 +667,79 @@ function agenda() {
   }
 
   if (surTelephone()) return agendaTelephone();
-  const vue = vueChoisie();
-  return `<div class="card agenda-card">
+  return agendaBureau();
+}
+
+// ---- Sur ordinateur aussi, la semaine dessinée par le CRM (15/12/2026)
+// ⚠ LE CADRE GOOGLE A QUITTÉ LE TABLEAU DE BORD (Élodie : « je voudrais avoir
+// la possibilité de supprimer ou modifier un rendez-vous depuis cet écran »).
+// Un cadre Google ne se laisse ni cliquer ni compléter par le CRM : rien ne
+// pouvait s'y poser. La semaine est donc dessinée depuis `agenda_events`, comme
+// au téléphone, et un rendez-vous ouvre le panneau de l'agenda RGD
+// (`panneauEvenement`) : Modifier, Supprimer, invités prévenus par Google.
+// ⚠ LES VUES MOIS / PROCHAINS RENDEZ-VOUS DISPARAISSENT AVEC LE CADRE : elles
+// étaient celles de Google. « Ouvrir dans Google Agenda » reste pour elles.
+function agendaBureau() {
+  const { jours, evs } = rdvSemaineBtp();
+  const auj = isoDay();
+  const fmt = (d, o) => d.toLocaleDateString('fr-FR', o);
+  const titreSemaine = decalageSemaine === 0 ? 'Cette semaine' : decalageSemaine === 1 ? 'Semaine prochaine' : decalageSemaine === -1 ? 'Semaine dernière'
+    : `Semaine du ${fmt(jours[0], { day: 'numeric', month: 'long' })}`;
+  const colonnes = jours.map(d => {
+    const k = isoDay(d), du_jour = evs.filter(e => jourDe(e) === k);
+    const jour = fmt(d, { weekday: 'short' });
+    return `<div class="agb-col${k === auj ? ' auj' : ''}">
+      <div class="agb-tete"><span>${esc(jour.charAt(0).toUpperCase() + jour.slice(1))}</span><b>${fmt(d, { day: 'numeric' })}</b></div>
+      <div class="agb-evs">${du_jour.map(e => {
+        const m = metierDuCalendrier(e.calendar_id);
+        return `<button type="button" class="agb-ev" data-ev="${esc(e.id)}" title="Modifier ou supprimer" style="${m ? teinteMission(m) : '--m:#0BBBF6;--m-clair:#E3F4FC;--m-encre:#00729F'}">
+          <span class="agb-h">${e.all_day ? 'Journée' : `${heure(e.starts_at)}${e.ends_at ? ` – ${heure(e.ends_at)}` : ''}`}</span>
+          <b>${esc(e.title || '(sans titre)')}</b>
+          ${e.location ? `<em>${esc(e.location)}</em>` : ''}
+        </button>`;
+      }).join('')}</div>
+    </div>`;
+  }).join('');
+  return `<div class="card agenda-card agb">
     <div class="agenda-head">
       <span class="agenda-ico">📅</span>
-      <h2>${TITRES_VUE[vue] || 'Agenda'}</h2>
-      <div class="seg agenda-vues">${VUES_AGENDA.map(([v, l]) => `<button type="button" data-vue="${v}" class="${v === vue ? 'active' : ''}">${l}</button>`).join('')}</div>
+      <h2>Agenda de la semaine</h2>
       <span class="grow"></span>
       <button type="button" class="btn sm" id="cal-nouveau">+ Rendez-vous</button>
       ${scope.isDirection ? '<button type="button" class="btn ghost sm" id="cal-edit">Changer de calendrier</button>' : ''}
       <a class="btn ghost sm" href="https://calendar.google.com/calendar/r/week" target="_blank" rel="noopener">Ouvrir dans Google Agenda ↗</a>
     </div>
-    <div class="agenda-cadre agenda-${vue.toLowerCase()}">
-      <iframe id="cal-cadre" src="${esc(urlAgenda(ids, vue))}" title="Agenda BTP Expertise" loading="lazy"></iframe>
+    <div class="agm-nav agb-nav">
+      <button type="button" class="agm-fl" data-semaine="-1" aria-label="Semaine précédente">‹</button>
+      <div><b>${esc(titreSemaine)}</b><span>${esc(fmt(jours[0], { day: 'numeric', month: 'long' }))} – ${esc(fmt(jours[6], { day: 'numeric', month: 'long', year: 'numeric' }))}</span></div>
+      <button type="button" class="agm-fl" data-semaine="1" aria-label="Semaine suivante">›</button>
     </div>
-    <p class="muted small">Cet agenda est celui de Google : ce qui est modifié là-bas apparaît ici, et inversement. Si le cadre reste vide, votre adresse n&rsquo;a pas encore été ajoutée au partage du calendrier, ou votre navigateur refuse la mémorisation des sites affichés dans un autre site.</p>
-  </div>`;
+    ${decalageSemaine ? '<button type="button" class="agm-auj" data-semaine="0">Revenir à cette semaine</button>' : ''}
+    <div class="agb-grille">${colonnes}</div>
+    <p class="muted small">Les rendez-vous des deux agendas Google du cabinet. Cliquez un rendez-vous pour le modifier ou le supprimer : le changement est fait dans Google, et le client invité est prévenu par Google.</p>
+  </div>
+  <style>
+  .agb-nav { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; }
+  .agb-nav > div { flex: 1; text-align: center; }
+  .agb-nav b { display: block; font-size: 15px; color: var(--text); }
+  .agb-nav span { font-size: 12px; color: var(--muted); }
+  .agb .agm-fl { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--card); font-size: 20px; line-height: 1; color: var(--accent-ink, #004B62); cursor: pointer; }
+  .agb .agm-auj { display: block; margin: 0 auto 12px; padding: 6px 14px; border-radius: 99px; border: 0; background: var(--accent-soft); color: var(--accent-ink, #004B62); font-weight: 700; font-size: 12.5px; cursor: pointer; }
+  .agb-grille { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .agb-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; min-height: 180px; padding: 6px; border-radius: 14px; background: #F7F9FC; }
+  .agb-col.auj { background: var(--accent-soft, #E3F4FC); }
+  .agb-tete { display: flex; align-items: baseline; justify-content: center; gap: 6px; padding: 4px 0 6px; }
+  .agb-tete span { font-size: 11.5px; font-weight: 700; text-transform: uppercase; color: var(--muted); }
+  .agb-tete b { font-family: var(--font-display); font-size: 18px; color: var(--text); }
+  .agb-col.auj .agb-tete b, .agb-col.auj .agb-tete span { color: var(--accent-ink, #004B62); }
+  .agb-evs { display: flex; flex-direction: column; gap: 6px; }
+  .agb-ev { display: flex; flex-direction: column; gap: 2px; width: 100%; min-width: 0; padding: 7px 8px; border: 0; border-radius: 10px; text-align: left; font: inherit; cursor: pointer;
+    background: var(--m-clair); box-shadow: inset 3px 0 0 var(--m); }
+  .agb-ev:hover { filter: brightness(.96); }
+  .agb-h { font-size: 11.5px; font-weight: 800; color: var(--m-encre); }
+  .agb-ev b { font-size: 12.5px; line-height: 1.3; color: var(--text); overflow-wrap: anywhere; }
+  .agb-ev em { font-style: normal; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>`;
 }
 
 // ---------------------------------------------------------------- Champs de l'espace
