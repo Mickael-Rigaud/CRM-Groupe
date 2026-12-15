@@ -482,16 +482,9 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   // ⚠ LES ÉTAPES RESTENT CLIQUABLES DANS LES DEUX SENS (`data-pas`, écouté par
   // `lier`). Elles sont devenues des `<button>` : la frise était faite de
   // `<div>`, inatteignables au clavier.
-  const tuiles = () => {
-    const amo = v.mission === 'amo';
-    const p = laPrestation();
-    return `
-      <div class="fp-tuile"><span>Métier</span><b>${amo ? 'AMO / accompagnement' : 'Expertise'}</b></div>
-      <div class="fp-tuile"><span>Prestation</span><b>${p ? esc(p.label)
-        : (amo ? 'Niveau à l’étape « Complexité »' : 'À choisir')}</b></div>
-      <div class="fp-tuile est-tarif"><span>${amo ? 'Honoraires' : 'Tarif plancher'}</span>
-        <b>${esc(tarifAffiche())}</b></div>`;
-  };
+  // ⚠ PLUS DE TUILES DANS LE BANDEAU (15/12/2026, Élodie). Métier, prestation
+  // et tarif y étaient écrits une seconde fois : la barre du bas porte déjà le
+  // même récapitulatif, et elle, ne s'en va pas quand on descend.
 
   // ⚠ LA SYNTHÈSE SE REDESSINE SEULE, SANS TOUCHER AU RESTE (`majRecap`) : un
   // `dessine()` à chaque frappe aurait remplacé le champ en cours de saisie, et
@@ -511,7 +504,6 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
   };
 
   const majRecap = () => {
-    const t = corps.querySelector('.fp-tuiles'); if (t) t.innerHTML = tuiles();
     const s = corps.querySelector('.fp-barre-synthese'); if (s) s.innerHTML = synthese();
   };
 
@@ -531,7 +523,6 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
             </button>`).join('')}
         </div>
       </div>
-      <div class="fp-tuiles">${tuiles()}</div>
     </div>`;
   };
 
@@ -1751,6 +1742,11 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
           <optgroup label="Autres canaux">${CHANNELS.filter(x => !CANAUX_COURANTS.includes(x)).map(x => `<option ${x === v.canal ? 'selected' : ''}>${esc(x)}</option>`).join('')}</optgroup>
         </select></label>
     </div>
+    ${/* ⚠ L'ADRESSE DU BIEN SE REPREND D'UN GESTE (15/12/2026, Élodie) : elle
+          est déjà saisie à la première étape, et c'est le plus souvent celle
+          du client. Le bouton recopie, il ne lie pas : les trois champs restent
+          à modifier pour un bailleur ou un acquéreur qui habite ailleurs. */
+       (v.adresse || v.ville) ? `<button type="button" class="btn ghost sm fp-meme-adresse" id="fp-meme-adresse" style="margin: 4px 0 14px">Même adresse que le bien · ${esc([v.adresse, [v.code_postal, v.ville].filter(Boolean).join(' ')].filter(Boolean).join(', '))}</button>` : ''}
     ${adresse('fp-cl', 'Adresse du client', v.cl_adresse, v.cl_cp, v.cl_ville)}
     ${v.contact_id ? `<p class="mf-aide">Rattaché à la fiche contact de <b>${esc(contactName(db.byId('contacts', v.contact_id) || {}))}</b> — ce qui est corrigé ici y est reporté.</p>` : ''}
 
@@ -1992,6 +1988,10 @@ export function ficheProjet(existing = null, presets = {}, apres = null, onClose
       poser('#fp-nom', 'nom'); poser('#fp-prenom', 'prenom'); poser('#fp-tel', 'telephone');
       poser('#fp-email', 'email'); poser('#fp-cl-rue', 'cl_adresse'); poser('#fp-cl-cp', 'cl_cp');
       poser('#fp-cl-ville', 'cl_ville'); choisir('#fp-canal', 'canal');
+      corps.querySelector('#fp-meme-adresse')?.addEventListener('click', () => {
+        [['#fp-cl-rue', 'cl_adresse', v.adresse], ['#fp-cl-cp', 'cl_cp', v.code_postal], ['#fp-cl-ville', 'cl_ville', v.ville]]
+          .forEach(([sel, cle, val]) => { v[cle] = val || ''; const el = corps.querySelector(sel); if (el) el.value = v[cle]; });
+      });
       return;
     }
 
