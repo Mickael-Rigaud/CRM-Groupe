@@ -32,7 +32,7 @@ import { cadreCourtage } from './courtage.js';
 import { esc, toast, openModal, closeModal, armerCroix } from '../ui.js';
 import { poserEspace } from './espace.js';
 import { cadre as cadreRgd } from './rgd-espace.js';
-import { cadreBtp } from './btp.js';
+import { cadreBtp, STYLE_ACCUEIL_BTP, STYLE_CHARGES_BTP } from './btp.js';
 import {
   RESEAUX, RESEAUX_DE, STATUTS, FORMATS, LIMITE_TEXTE, PUBLICATION_AUTO,
   contenusDe, creerContenu, majContenu, supprimerContenu, deposerVisuel,
@@ -143,6 +143,40 @@ const caseStory = (c, passee) => {
     <span class="com-story-bas">${esc(String(Number(c.date_prevue.slice(8))))}/${esc(c.date_prevue.slice(5, 7))}${c.heure ? ` · ${esc(c.heure)}` : ''}</span>
   </button>`;
 };
+
+// ⚠ BTP EXPERTISE SEULEMENT : LE BANDEAU DES ÉCRANS DE L'ESPACE (15/12/2026,
+// Élodie, « fais l'allure générale »). Le calendrier est commun aux trois
+// structures ; RGD et La Référence Courtage gardent leur présentation. Côté BTP
+// il prend le gabarit des autres écrans (`bd ca`) : titre et « + Nouveau
+// contenu » dans le bandeau, le calendrier dans une carte blanche qui le
+// chevauche. Le bouton de la barre disparaît, il ferait doublon.
+const STYLE_COM_BTP = `<style>
+.cm .cm-carte { padding: 18px 20px 20px; }
+.cm .com-filtres > .btn[data-nouveau] { display: none; }
+.cm .com-barre { margin-top: 0; }
+/* Au téléphone, la carte rend sa marge à la barre du mois, et « Aujourd'hui »
+   passe dessous : à côté des flèches, « Décembre 2026 » se coupait en deux. */
+@media screen and (max-width: 640px) {
+  .cm .cm-carte { padding: 6px 4px 12px; }
+  .cm .com-nav { gap: 6px; }
+  .cm .com-nav h2 { font-size: 17px; white-space: nowrap; }
+  .cm .com-nav [data-mois="0"] { order: 4; flex: 1 1 100%; justify-content: center; }
+}
+</style>`;
+const bandeauBtp = (corps) => `${STYLE_ACCUEIL_BTP}${STYLE_CHARGES_BTP}${STYLE_COM_BTP}
+  <div class="bd ca cm">
+    <section class="bd-bandeau">
+      <i class="bd-halo bd-halo-1" aria-hidden="true"></i><i class="bd-halo bd-halo-2" aria-hidden="true"></i>
+      <div class="bd-entete">
+        <div>
+          <p class="bd-sur">BTP Expertise &middot; communication</p>
+          <h1>Calendrier réseaux sociaux</h1>
+        </div>
+        <div class="bd-cmd"><button type="button" class="ca-nouveau" data-nouveau="">+ Nouveau contenu</button></div>
+      </div>
+    </section>
+    <div class="bd-corps"><div class="card bd-carte cm-carte">${corps}</div></div>
+  </div>`;
 
 export function pageCommunication(cle) {
   const hash = `#/${cle}/communication`;
@@ -342,7 +376,7 @@ export function pageCommunication(cle) {
             </aside>
           </div>`}`;
 
-        root.innerHTML = cadre(hash, 'Calendrier réseaux sociaux', corps);
+        root.innerHTML = cadre(hash, 'Calendrier réseaux sociaux', cle === 'btp' ? bandeauBtp(corps) : corps);
 
         root.querySelectorAll('[data-mois]').forEach(b => b.onclick = () => {
           const pas = Number(b.dataset.mois);
