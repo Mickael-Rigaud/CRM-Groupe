@@ -1982,6 +1982,69 @@ function modaleObjectifs(apres) {
 // fabriquée deux fois par la même fonction, le métier étant la seule
 // différence : il passe donc de la fermeture à l'état, et `draw()` le relit à
 // chaque dessin. Rien d'autre n'a bougé dans le corps de l'écran.
+// ⚠ LES MISSIONS À RELANCER (15/12/2026, Élodie). Une proposition envoyée et
+// pas signée : l'étape « Lettre de mission » en Expertise, « Rédaction mission
+// AMO » en AMO — ses deux choix, pas une déduction. Elle apparaît après
+// SEPT JOURS sans mouvement, comptés depuis le dernier changement d'étape ou
+// la dernière relance notée (`fields.relance_le`). Ce n'est PAS une alerte
+// (refusée le même jour) : une liste qu'on lit en ouvrant Missions.
+//
+// « Relancer » note la relance (date + compte, `fields.relances`), puis ouvre
+// Mails & modèles sur LEUR modèle et LE dossier, destinataire rempli :
+// « Relance devis J+3 » / « Relance proposition AMO J+3 » la première fois,
+// « Dernière relance … J+7 » ensuite. La relance est notée dès le clic, même
+// si le mail n'est finalement pas envoyé : la mission revient dans 7 jours.
+const DELAI_RELANCE = 7;
+const ETAPE_RELANCE = { expertise: 'proposition', amo: 'amo_cadrage' };
+const MODELES_RELANCE = {
+  expertise: ['Relance devis J+3', 'Dernière relance devis J+7'],
+  amo: ['Relance proposition AMO J+3', 'Dernière relance AMO J+7'],
+};
+const joursDepuis = (iso) => {
+  const t = Date.parse(iso || ''); if (!t) return null;
+  return Math.floor((Date.now() - t) / 86400000);
+};
+const aRelancer = (mission) => deals()
+  .filter(d => d.status === 'open' && d.stage === ETAPE_RELANCE[mission])
+  .map(d => {
+    const relance = champ(d, 'relance_le');
+    const depuis = [d.stage_changed_at, relance].filter(Boolean).sort().pop() || d.created_at;
+    return { d, jours: joursDepuis(depuis), relance, n: Number((d.fields || {}).relances) || 0 };
+  })
+  .filter(x => x.jours != null && x.jours >= DELAI_RELANCE)
+  .sort((a, b) => b.jours - a.jours);
+function blocARelancer(mission) {
+  const l = aRelancer(mission);
+  if (!l.length) return '';
+  return `<section class="card mi-relances">
+    <div class="card-head"><h2>À relancer <span class="mi-relances-n">${l.length}</span></h2>
+      <span class="muted small">${esc(MISSIONS[mission].titre)} · proposition envoyée, sans réponse depuis ${DELAI_RELANCE} jours ou plus</span></div>
+    <div class="mi-relances-l">${l.map(({ d, jours, relance, n }) => `
+      <div class="mi-relance">
+        <button type="button" class="mi-relance-nom" data-deal="${d.id}"><b>${esc(d.title)}</b>
+          <span>${esc(dealParty(d) || '')}${d.amount ? ` · ${esc(eur(d.amount))} HT` : ''}</span></button>
+        <span class="mi-relance-j"><b>${jours} j</b>${n ? `${n} relance${n > 1 ? 's' : ''} · dernière le ${esc(fmtDate(relance))}` : 'jamais relancée'}</span>
+        <button type="button" class="btn sm" data-relancer="${d.id}" data-mission="${mission}">✉ Relancer</button>
+      </div>`).join('')}</div>
+  </section>`;
+}
+function lierRelances(root) {
+  root.querySelectorAll('[data-relancer]').forEach(b => b.onclick = async () => {
+    const d = db.byId('deals', b.dataset.relancer); if (!d) return;
+    const n = Number((d.fields || {}).relances) || 0;
+    const t = new Date(); const ajd = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+    b.disabled = true;
+    try {
+      await db.update('deals', d.id, { fields: { ...(d.fields || {}), relance_le: ajd, relances: n + 1 } });
+    } catch (err) { b.disabled = false; return toast(err.message, 'err'); }
+    const titres = MODELES_RELANCE[b.dataset.mission] || [];
+    const voulu = titres[Math.min(n, titres.length - 1)];
+    const modele = db.t('mail_templates').find(m => m.activity === KEY && m.title === voulu);
+    if (!modele) toast(`Relance notée. Modèle « ${voulu} » introuvable : choisissez-en un.`, 'warn');
+    location.hash = `#/btp/mails?dossier=${encodeURIComponent(d.id)}${modele ? `&modele=${encodeURIComponent(modele.id)}` : ''}`;
+  });
+}
+
 const pageMissions = () => ({
   title: () => `BTP Expertise — ${MISSIONS[metierDuHash() || lireMetier()].titre}`,
   render(root) {
@@ -2082,6 +2145,7 @@ const pageMissions = () => ({
               Élodie : « je voudrais retrouver ces boutons en haut entre fiche
               projet et le dossier ». Ne pas les remettre là : un bouton qui
               dépend d'un dossier n'a rien à faire au-dessus de tous. */ ''}
+        ${blocARelancer(mission)}
         <div class="card">
           <div class="card-head"><h2>Pipeline ${esc(MISSIONS[mission].titre)}</h2>
             <span class="btp-tete-outils">
@@ -2223,6 +2287,7 @@ const pageMissions = () => ({
       bindSearch(root, 'm-q', state, draw); restoreFocus(root, state);
       root.querySelector('#m-corbeille')?.addEventListener('click', () => ouvrirCorbeilleBtp(draw));
       lierAffaires(root, draw);
+      lierRelances(root);
       lierGlisser(root, draw);
       root.querySelectorAll('.mi-ligne[data-deal]').forEach(el => el.onkeydown = (e) => {
         if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); el.click(); }
@@ -3910,6 +3975,17 @@ export const STYLE_CHARGES_BTP = `<style>
 .ca-visite.auj b { color: #C2410C; }
 .ca-visite:hover { box-shadow: 0 0 0 1px var(--accent-ink, #004B62) inset; }
 .ca-visites-sans { font-size: 12px; font-weight: 600; color: #B45309; }
+.mi-relances { border-left: 4px solid #F59E0B; }
+.mi-relances .card-head { flex-wrap: wrap; gap: 4px 12px; }
+.mi-relances-n { display: inline-grid; place-items: center; min-width: 24px; height: 24px; padding: 0 7px; margin-left: 6px; border-radius: 99px; background: #FEF1E2; color: #B45309; font-size: 13px; vertical-align: 2px; }
+.mi-relances-l { display: flex; flex-direction: column; }
+.mi-relance { display: flex; align-items: center; gap: 14px; padding: 10px 2px; border-top: 1px solid #EEF1F5; flex-wrap: wrap; }
+.mi-relance-nom { flex: 1 1 240px; min-width: 0; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; }
+.mi-relance-nom b { display: block; font-size: 14px; color: #262C42; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mi-relance-nom span { font-size: 12.5px; color: var(--muted); }
+.mi-relance-nom:hover b { text-decoration: underline; }
+.mi-relance-j { display: flex; flex-direction: column; font-size: 12px; color: var(--muted); min-width: 150px; }
+.mi-relance-j b { font-family: var(--font-display); font-size: 17px; color: #B45309; }
 .ca-bilan { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid #E6ECF3; }
 .ca-bilan-l { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .ca-bilan-l div { min-width: 0; display: flex; flex-direction: column; }
@@ -5544,6 +5620,17 @@ export const btpMailsPage = {
     if (guard(root)) return {};
     const coquille = poser(root);
     const state = { seq: MOMENTS_MAIL[0].key, q: '', modele: null, focus: null, dossier: null, dest: '', saisie: {} };
+    // Ouvert depuis « Relancer » (Missions) : le modèle et le dossier arrivent
+    // dans l'adresse, le destinataire se tire du dossier comme au choix manuel.
+    {
+      const p = new URLSearchParams(location.hash.split('?')[1] || '');
+      const dossier = p.get('dossier'), modele = p.get('modele');
+      if (dossier && db.byId('deals', dossier)) { state.dossier = dossier; state.dest = emailDu(db.byId('deals', dossier)) || ''; }
+      if (modele && db.byId('mail_templates', modele)) {
+        state.modele = modele;
+        state.seq = db.byId('mail_templates', modele).theme || state.seq;
+      }
+    }
 
     const editer = (m0, apres) => {
       const m = openModal(m0 ? `${m0.ref ? m0.ref + ' — ' : ''}${m0.title}` : 'Nouveau modèle',
