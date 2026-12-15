@@ -3773,7 +3773,8 @@ function carteMembre({ f, charge, max, amoMax, points, sature }) {
           return `<button type="button" class="ca-mission" style="${teinteMission(missionDe(d))}" data-deal="${d.id}" title="${esc(d.title)}">
             <i></i><span>${esc(d.title)}</span><em>${n ? n.points + ' pt' + (n.points > 1 ? 's' : '') : 'sans niveau'}</em></button>`;
         }).join('')}</div>` : '<p class="muted small">Aucune mission en cours.</p>'}
-        ${blocVisites(charge.siennes)}`
+        ${blocVisites(charge.siennes)}
+        ${blocBilan(f.profile_id)}`
       : `<p class="ca-alerte">Pas de compte CRM relié : sa charge n'est pas calculée.</p>`}
       ${scope.isDirection ? `<div class="ca-actions">
         <button type="button" class="ca-mini" data-fiche-ca="${f.id}">✎ Modifier la fiche</button>
@@ -3806,6 +3807,31 @@ function blocVisites(siennes) {
       + (a.length > 3 ? `<span class="muted small">et ${a.length - 3} autre${a.length - 3 > 1 ? 's' : ''}</span>` : '')
       : '<span class="muted small">Aucune visite datée à venir.</span>'}
     ${sansDate ? `<span class="ca-visites-sans">${pluriel(sansDate, 'mission')} sans date de visite</span>` : ''}
+  </div>`;
+}
+// ⚠ LE BILAN DE L'ANNÉE (15/12/2026, Élodie) : ce que le chargé a FAIT cette
+// année, à côté de la charge qui dit ce qu'il PORTE aujourd'hui. Trois mesures,
+// chacune datée par son propre événement :
+//   - reçues    : missions créées cette année (`created_at`) ;
+//   - terminées : missions gagnées cette année (`won_at`, à défaut la date du
+//                 dernier changement d'étape), Expertise et AMO séparées ;
+//   - encaissé  : montant HT des missions payées cette année (`paiement_date`,
+//                 la même date que l'écran Facturation).
+function blocBilan(userId) {
+  const annee = String(new Date().getFullYear());
+  const siennes = deals().filter(d => d.owner_id === userId);
+  const recues = siennes.filter(d => String(d.created_at || '').startsWith(annee)).length;
+  const finies = siennes.filter(d => d.status === 'won' && String(d.won_at || d.stage_changed_at || '').startsWith(annee));
+  const exp = finies.filter(d => missionDe(d) === 'expertise').length;
+  const amo = finies.filter(d => missionDe(d) === 'amo').length;
+  const encaisse = sommeMontants(siennes.filter(d => d.status !== 'lost' && champ(d, 'paiement_date').startsWith(annee)));
+  return `<div class="ca-bilan">
+    <span class="ca-visites-t">Bilan ${annee}</span>
+    <div class="ca-bilan-l">
+      <div><b>${recues}</b><span>reçue${recues > 1 ? 's' : ''}</span></div>
+      <div><b>${finies.length}</b><span>terminée${finies.length > 1 ? 's' : ''}</span><em>${exp} exp. · ${amo} AMO</em></div>
+      <div><b>${encaisse ? eur(encaisse) : '—'}</b><span>encaissé HT</span></div>
+    </div>
   </div>`;
 }
 function joindre(f) {
@@ -3884,6 +3910,12 @@ export const STYLE_CHARGES_BTP = `<style>
 .ca-visite.auj b { color: #C2410C; }
 .ca-visite:hover { box-shadow: 0 0 0 1px var(--accent-ink, #004B62) inset; }
 .ca-visites-sans { font-size: 12px; font-weight: 600; color: #B45309; }
+.ca-bilan { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 14px; border: 1px solid #E6ECF3; }
+.ca-bilan-l { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.ca-bilan-l div { min-width: 0; display: flex; flex-direction: column; }
+.ca-bilan-l b { font-family: var(--font-display); font-size: 19px; line-height: 1.15; color: #262C42; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ca-bilan-l span { font-size: 12px; font-weight: 600; color: var(--muted); }
+.ca-bilan-l em { font-style: normal; font-size: 11.5px; color: #9AA3B2; }
 .ca-mini { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--line-strong); background: var(--card); color: var(--accent-ink, #004B62); font-weight: 600; font-size: 12.5px; cursor: pointer; }
 .ca-mini:hover { border-color: var(--accent-ink, #004B62); }
 .ca-ajout { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 22px; min-height: 260px; border: 2px dashed #C9D6E3; border-radius: 20px; text-align: center; }
