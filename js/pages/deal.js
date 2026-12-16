@@ -7,6 +7,7 @@ import { esc, eur, openModal, closeModal, renderForm, readForm, refField, bindRe
 import { livrablesDuProjet, livrablesDuMetier, estFinalise } from '../data/btp-documents.js';
 import { documentsSection, bindDocuments, docsOf } from '../documents.js';
 import { estAmoHenrri, blocHenrri, lierHenrri, etatHenrri } from '../henrri.js';
+import { blocFacturesBtp, lierFacturesBtp } from './btp-factures.js';
 // ⚠ LA PRÉSENTATION EST CELLE DE LA FICHE CLIENT RGD, empruntée et non
 // recopiée (25/09/2026, demandé par Mickael : « je veux la même présentation
 // que les fiches client de RGD Renova »). `initiales`, `tuile` et `info`
@@ -767,7 +768,12 @@ export function openDeal(id, onChange) {
     // annoncé ; après, ce qu'on lui a facturé — le budget n'a plus d'usage.
     // Les champs de facturation de l'activite, plus le montant de l'affaire qui
     // est une COLONNE et non un champ libre : il s'enregistre a part.
-    const champsFacture = [...act.fields.filter(f => f.ongletFacture),
+    // ⚠ BTP : LE NUMÉRO, LA DATE ET LE PAIEMENT NE SE SAISISSENT PLUS (15/12/2026).
+    // Ils viennent des factures émises par le CRM (`btp-factures.js`), que la base
+    // recopie sur l'affaire ; les laisser saisissables ferait deux vérités.
+    const sansFactureManuelle = (f) => d.activity !== 'btp'
+      || !['facture_num', 'facture_date', 'paiement_date'].includes(f.key);
+    const champsFacture = [...act.fields.filter(f => f.ongletFacture && sansFactureManuelle(f)),
       { key: 'amount', label: act.amountLabel, type: 'number', step: '1', half: true }];
 
     const rdvs = rendezVousDeLAffaire(d, contact);
@@ -877,7 +883,10 @@ export function openDeal(id, onChange) {
               ${renderForm(champsFacture, { ...d.fields, amount: d.amount })}
               <div class="form-actions"><button class="btn primary sm" type="submit">Enregistrer</button></div>
             </form>`;
-    const blocFactureHenrri = estAmoHenrri(d) ? blocHenrri(d, etatCourant) : '';
+    // BTP : les factures du CRM (expertise et AMO) remplacent le bloc Henrri,
+    // qui n'a jamais émis de facture (choix d'Élodie, 15/12/2026).
+    const blocFactureHenrri = d.activity === 'btp' ? blocFacturesBtp()
+      : estAmoHenrri(d) ? blocHenrri(d, etatCourant) : '';
 
     const blocSi = (titre, dedans, vide) => dedans || vide
       ? `<section class="rgdf-bloc"><h3>${esc(titre)}</h3>${dedans || `<p class="rgdf-rien">${esc(vide)}</p>`}</section>`
@@ -1650,7 +1659,8 @@ export function openDeal(id, onChange) {
 
     // Henrri, pour les seules missions AMO. La lecture est gratuite chez eux,
     // donc on relit à chaque ouverture ; l'écriture, elle, part d'un clic.
-    if (estAmoHenrri(d)) {
+    if (d.activity === 'btp') lierFacturesBtp(m, d);
+    else if (estAmoHenrri(d)) {
       lierHenrri(m, d, () => { etatCourant = null; render(); });
       if (!etatCourant) {
         etatHenrri(id)

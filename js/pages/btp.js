@@ -21,6 +21,7 @@ import {
 // Le formulaire de rendez-vous est celui de l'écran Agenda de RGD : il en a été
 // SORTI le 30/09/2026 pour servir ici aussi, jamais recopié.
 import { formulaireEvenement } from './evenement-form.js';
+import { formulaireEmetteur, enregistrerEmetteur } from './btp-factures.js';
 import { openDeal, dealForm, moveStage, assignerResponsable, candidatsResponsable, ficheAJour } from './deal.js';
 import { contactForm, openContact } from './contacts.js';
 import { orgForm, openOrg } from './organisations.js';
@@ -6198,7 +6199,7 @@ export const btpFacturationPage = {
                 <p class="bd-sur">BTP Expertise</p>
                 <h1>Facturation</h1>
               </div>
-              <div class="bd-cmd"><button type="button" class="btn ghost sm" id="f-export">Export CSV</button></div>
+              <div class="bd-cmd">${scope.isDirection ? '<button type="button" class="btn ghost sm" id="f-reglages">Réglages des factures</button>' : ''}<button type="button" class="btn ghost sm" id="f-export">Export CSV</button></div>
             </div>
             <div class="bd-tuiles fa-tuiles">
               ${tuileFactu('a_facturer', 'À facturer', eur(somme(aFacturer)), `${aFacturer.length} mission${aFacturer.length > 1 ? 's' : ''} livrée${aFacturer.length > 1 ? 's' : ''} sans facture`, '#7FE0FF')}
@@ -6215,7 +6216,7 @@ export const btpFacturationPage = {
                 <button type="button" class="fa-toutes${state.vue === 'toutes' ? ' on' : ''}" data-vue="toutes" aria-pressed="${state.vue === 'toutes'}">Toutes les missions <b>${toutes.length}</b></button>
                 <span class="bb-cpt">${lignes.length} ligne${lignes.length > 1 ? 's' : ''} · ${eur(somme(lignes))} HT</span>
               </div>
-              <p class="bb-note"><b>Stripe n'est pas encore raccordé.</b> En attendant, le numéro de facture, la date d&rsquo;émission et la date de paiement se saisissent à la main avec « Saisir » ; une fois Stripe branché, ils suivront les factures tout seuls.</p>
+              <p class="bb-note"><b>Les factures s’émettent depuis la fiche de la mission</b>, onglet Facturation : numéro automatique (2026-001…), PDF à envoyer au client, puis « Marquer payée ». Les colonnes ci-dessous suivent toutes seules.</p>
               <div class="table-wrap"><table>
                 <thead><tr><th>Mission</th><th>Client</th><th>Étape</th><th class="num">Montant HT</th><th>N° facture</th><th>Facturée le</th><th>Payée le</th><th></th></tr></thead>
                 <tbody>${lignes.map(d => {
@@ -6229,7 +6230,7 @@ export const btpFacturationPage = {
                     <td>${num ? esc(num) : '—'}</td>
                     <td>${fait ? fmtDate(fait) : '<span class="muted">à émettre</span>'}</td>
                     <td>${paye ? fmtDate(paye) : (fait ? `<span class="${retard ? 'retard' : 'muted'}">en attente${retard ? ` · ${daysSince(fait)} j` : ''}</span>` : '—')}</td>
-                    <td class="num"><button type="button" class="btn ghost sm" data-factu="${d.id}">Saisir</button></td>
+                    <td class="num"><button type="button" class="btn ghost sm" data-factu="${d.id}">${fait ? 'Ouvrir' : 'Facturer'}</button></td>
                   </tr>`;
                 }).join('') || '<tr><td colspan="8"><div class="empty">Aucune mission dans cette vue.</div></td></tr>'}</tbody>
               </table></div>
@@ -6240,7 +6241,17 @@ export const btpFacturationPage = {
 
       bindSearch(root, 'f-q', state, draw); restoreFocus(root, state);
       root.querySelectorAll('[data-vue]').forEach(b => b.onclick = () => { state.vue = b.dataset.vue; draw(); });
-      root.querySelectorAll('[data-factu]').forEach(b => b.onclick = () => saisir(db.byId('deals', b.dataset.factu), draw));
+      // ⚠ PLUS DE SAISIE ICI (15/12/2026) : la facture s'émet sur la fiche, qui
+      // tient le numéro et le PDF. `saisir` reste pour mémoire, sans appelant.
+      root.querySelectorAll('[data-factu]').forEach(b => b.onclick = () => openDeal(b.dataset.factu, draw));
+      root.querySelector('#f-reglages')?.addEventListener('click', () => {
+        const m = openModal('Réglages des factures', formulaireEmetteur(), { wide: true });
+        m.querySelector('#bf-reglages').onsubmit = async (e) => {
+          e.preventDefault();
+          try { await enregistrerEmetteur(e.target); closeModal(true); toast('Réglages enregistrés'); draw(); }
+          catch (err) { toast(err.message, 'err'); }
+        };
+      });
       root.querySelector('#f-export').onclick = () => csvDownload('btp-facturation.csv', lignes.map(d => ({
         mission: d.title, client: dealParty(d), etape: a.stages.find(s => s.key === d.stage)?.label,
         montant_ht: d.amount, n_facture: champ(d, 'facture_num'), facturee_le: champ(d, 'facture_date'), payee_le: champ(d, 'paiement_date'),
