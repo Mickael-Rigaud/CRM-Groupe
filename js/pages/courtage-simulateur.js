@@ -269,6 +269,46 @@ const calculsDe = (f) => {
   ].filter(([, v]) => v);
 };
 
+// ------------------------------------------------ a reporter dans Apollo
+// ⚠ APOLLO NE RECOIT QUE LE CONTACT (21/12/2026). Son formulaire public ne
+// porte que prenom, nom, e-mail et telephone — verifie champ par champ. La
+// carte « Projet » d'une fiche Apollo nait donc vide : le « Achat », le
+// « Residence principale » et le « 0,00 € » qu'on y lit sont SES valeurs par
+// defaut, pas les notres. Ce bloc range ce que le client a declare DANS
+// L'ORDRE DES CHAMPS D'APOLLO, pour que le report se fasse de haut en bas.
+//
+// ⚠ ET IL NE TRADUIT RIEN, EXPRES. « Une maison » ne dit pas si le bien est
+// neuf ou ancien ; « Achat residence principale » decide a lui seul deux
+// champs d'Apollo. Choisir a la place du courtier ecrirait dans son outil un
+// fait que personne n'a declare. Les lignes qui ne sont pas tranchees portent
+// les mots du client precedes de « d'apres » : c'est lui qui conclut.
+export function blocApollo(d) {
+  const f = d.fields || {};
+  const dapres = (v) => v ? `d’après : ${v}` : '';
+  const projet = f.projet || f.objectif;
+  const lignes = [
+    ['Type de projet', dapres(projet)],
+    ['Utilisation', dapres(projet)],
+    ['Localisation', [f.ville, f.region].filter(Boolean).join(' · ')],
+    ['Type de bien', dapres(f.type_bien)],
+    ['Prix du bien', f.budget || euros(f.montant_projet)],
+    ['Apport', euros(f.apport) || f.apport],
+  ];
+  // ⚠ LE BLOC NE S'AFFICHE QUE S'IL FAIT GAGNER UNE SAISIE. Les deux
+  // premieres lignes viennent toutes deux de `projet` : sur un regroupement de
+  // credits, elles sont remplies et les quatre autres vides, ce qui donnerait
+  // cinq tirets pour un dossier qui n'est meme pas un achat. On exige donc
+  // qu'au moins un des quatre champs PROPRES soit connu.
+  const propres = lignes.slice(2).filter(([, v]) => v).length;
+  if (!propres) return '';
+  return `
+    <section class="rgdf-bloc cts-fiche">
+      <h3>À reporter dans Apollo <span class="cts-source">carte « Projet »</span></h3>
+      <div class="cts-lignes">${lignes.map(([k, v]) =>
+        `<div class="cts-ligne"><span>${esc(k)}</span><b>${v ? esc(v) : '—'}</b></div>`).join('')}</div>
+    </section>`;
+}
+
 // ---------------------------------------------------------------- la fiche
 // Le bloc « Le simulateur » de la fiche d'une affaire. Rien si l'affaire n'en vient pas.
 export function blocSimulateurFiche(d, { toujours = false, contact = null } = {}) {
@@ -303,7 +343,8 @@ export function blocSimulateurFiche(d, { toujours = false, contact = null } = {}
       <div class="cts-chiffres">${calculsDe(f).map(([k, x]) =>
         `<div><b>${esc(x)}</b><span>${esc(k)}</span></div>`).join('')}</div>
       <div class="cts-lignes">${lignesChiffres(f).map(([k, x]) => ligne(k, x)).join('')}</div>
-    </section>`;
+    </section>
+    ${blocApollo(d)}`;
   }
   return `
     <section class="rgdf-bloc cts-fiche ${F ? F.classe : ''}">
@@ -350,7 +391,7 @@ export function blocSimulateurFiche(d, { toujours = false, contact = null } = {}
         ${ligne('Assurance estimée', f.assurance)}
         ${ligne('Prêt à taux zéro', ptz)}
       </div>
-    </section>${complements}`;
+    </section>${blocApollo(d)}${complements}`;
 }
 
 // ---------------------------------------------------------------- l'accueil
