@@ -159,6 +159,17 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
       pCa: caTot ? ca / caTot * 100 : 0, pCli: connus.length ? ls.length / connus.length * 100 : 0 };
   });
   const premier = [...parB].sort((a, b) => b.ca - a.ca)[0];
+  const premierCli = [...parB].sort((a, b) => b.n - a.n || b.ca - a.ca)[0];
+  // ⚠ DEUX ONGLETS, UNE FORME À LA FOIS (21/12/2026, Élodie : « deux onglets
+  // où l'on peut voir soit le chiffre signé soit les chantiers pour que ce
+  // soit plus clair visuellement »). Les deux formes restent dessinées : un
+  // bouton radio + `:has()` cache l'autre, sans redessiner. Le choix est
+  // retenu dans la page (`__toileVue`) : l'écran Sources redessine la carte à
+  // chaque source choisie, et l'onglet ne doit pas revenir à « Chiffre ».
+  // ⚠ L'ÉCHELLE RESTE COMMUNE aux deux onglets : passer de l'un à l'autre
+  // compare les deux formes à la même mesure.
+  const vue = globalThis.__toileVue === 'cli' ? 'cli' : 'ca';
+  const nomOnglet = 'toileVue' + Math.random().toString(36).slice(2, 8);
   const max = Math.max(10, Math.ceil(Math.max(...parB.map(b => Math.max(b.pCa, b.pCli))) / 10) * 10);
   const W = 420, H = 310, cx = W / 2, cy = H / 2 + 2, R = 102;
   const ang = (i) => -Math.PI / 2 + i * 2 * Math.PI / branches.length;
@@ -166,7 +177,7 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
   const f = (n) => n.toFixed(1);
   const anneau = (fr) => branches.map((_, i) => pt(i, max * fr).map(f).join(',')).join(' ');
   const forme = (cle, deg, coul, nom) => connus.length ? `
-    <g class="toile-forme${cle === 'pCa' ? ' t-ca' : ' t-cli'}"><polygon points="${parB.map((b, i) => pt(i, b[cle]).map(f).join(',')).join(' ')}"
+    <g class="toile-forme${cle === 'pCa' ? ' t-ca v-ca' : ' t-cli v-cli'}"><polygon points="${parB.map((b, i) => pt(i, b[cle]).map(f).join(',')).join(' ')}"
       fill="url(#${deg})" fill-opacity="${cle === 'pCa' ? '.34' : '.24'}" stroke="url(#${deg})" stroke-width="2.6"
       stroke-linejoin="round" filter="url(#tlHalo)"/>
     ${parB.map((b, i) => b[cle] > 0 ? `<circle class="toile-point" cx="${f(pt(i, b[cle])[0])}" cy="${f(pt(i, b[cle])[1])}" r="4.6"
@@ -174,7 +185,10 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
       <title>${esc(b.court)} · ${nom} : ${Math.round(b[cle])} %${cle === 'pCa' ? ` (${esc(eur(b.ca))})` : ` (${b.n} chantier${b.n > 1 ? 's' : ''})`}</title></circle>` : '').join('')}</g>` : '';
   const iPremier = premier?.ca ? parB.indexOf(premier) : -1;
   const pouls = iPremier >= 0 ? (() => { const [x, y] = pt(iPremier, premier.pCa);
-    return `<circle class="toile-pouls" cx="${f(x)}" cy="${f(y)}" r="5" fill="none" stroke="${C_CA}" stroke-width="2"/>`; })() : '';
+    return `<circle class="toile-pouls v-ca" cx="${f(x)}" cy="${f(y)}" r="5" fill="none" stroke="${C_CA}" stroke-width="2"/>`; })() : '';
+  const iPremierCli = premierCli?.n ? parB.indexOf(premierCli) : -1;
+  const poulsCli = iPremierCli >= 0 ? (() => { const [x, y] = pt(iPremierCli, premierCli.pCli);
+    return `<circle class="toile-pouls v-cli" cx="${f(x)}" cy="${f(y)}" r="5" fill="none" stroke="#5B52F0" stroke-width="2"/>`; })() : '';
   const etiquette = (b, i) => {
     const [x, y] = pt(i, max * 1.2);
     const c = Math.cos(ang(i));
@@ -182,8 +196,10 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
     const dy = b.n ? -6 : 0;
     return `<text x="${f(x)}" y="${f(y + dy)}" text-anchor="${ancre}" dominant-baseline="middle"
       style="font-size:11px;fill:${b.n ? 'var(--text)' : 'var(--muted-2, #9AA0B4)'};font-weight:${b.n ? 700 : 500}">${esc(b.court)}</text>
-      ${b.n ? `<text x="${f(x)}" y="${f(y + 8)}" text-anchor="${ancre}" dominant-baseline="middle"
-        style="font-size:10.5px;font-weight:800;fill:${C_CA}">${Math.round(b.pCa)} %</text>` : ''}`;
+      ${b.n ? `<text class="v-ca" x="${f(x)}" y="${f(y + 8)}" text-anchor="${ancre}" dominant-baseline="middle"
+        style="font-size:10.5px;font-weight:800;fill:${C_CA}">${Math.round(b.pCa)} %</text>
+        <text class="v-cli" x="${f(x)}" y="${f(y + 8)}" text-anchor="${ancre}" dominant-baseline="middle"
+        style="font-size:10.5px;font-weight:800;fill:#5B52F0">${b.n} · ${Math.round(b.pCli)} %</text>` : ''}`;
   };
   return `
     <section class="card rgd-toile toile-vive${lien ? ' toile-anime' : ''}${classe ? ' ' + classe : ''}">
@@ -195,8 +211,16 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
             chantiers signés, du premier devis (novembre 2023) à aujourd'hui,
             alors qu'elle voisine avec des objectifs du mois. */ ''}
       <p class="toile-depuis">Depuis la création de RGD Renova, en 2023</p>
-      ${premier?.ca ? `<div class="toile-un"><span class="toile-un-lb">N°1</span><b>${esc(premier.court)}</b>
+      <div class="toile-onglets" role="radiogroup" aria-label="Mesure affichée">
+        <label><input type="radio" name="${nomOnglet}" value="ca"${vue === 'ca' ? ' checked' : ''}
+          onchange="globalThis.__toileVue=this.value"><span>Chiffre signé</span></label>
+        <label><input type="radio" name="${nomOnglet}" value="cli"${vue === 'cli' ? ' checked' : ''}
+          onchange="globalThis.__toileVue=this.value"><span>Chantiers</span></label>
+      </div>
+      ${premier?.ca ? `<div class="toile-un v-ca"><span class="toile-un-lb">N°1</span><b>${esc(premier.court)}</b>
         <span>${Math.round(premier.pCa)} % du chiffre signé · ${esc(eur(premier.ca))}</span></div>` : ''}
+      ${premierCli?.n ? `<div class="toile-un v-cli"><span class="toile-un-lb t-lb-cli">N°1</span><b>${esc(premierCli.court)}</b>
+        <span>${Math.round(premierCli.pCli)} % des chantiers · ${premierCli.n} chantier${premierCli.n > 1 ? 's' : ''}</span></div>` : ''}
       <svg viewBox="0 0 ${W} ${H}" role="img" style="width:100%;max-width:440px;height:auto;display:block;margin:0 auto;overflow:visible"
         aria-label="Part du chiffre signé et des chantiers par source">
         <defs>
@@ -217,14 +241,14 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
               demande d'Élodie. La part de chaque branche est écrite sous son nom. */ ''}
         ${forme('pCli', 'tlCli', '#5B52F0', 'chantiers')}
         ${forme('pCa', 'tlCa', C_CA, 'chiffre signé')}
-        ${pouls}
+        ${pouls}${poulsCli}
         ${parB.map(etiquette).join('')}
         ${connus.length ? '' : `<text x="${cx}" y="${cy}" text-anchor="middle" dominant-baseline="middle"
           style="font-size:12px;fill:var(--muted)">Aucune source renseignée</text>`}
       </svg>
       <div class="toile-legende">
-        <span><i style="background:linear-gradient(90deg,#FF7A2D,#FF4D8D)"></i>Chiffre signé <b>${esc(eur(caTot))}</b></span>
-        <span><i style="background:linear-gradient(90deg,#5B52F0,#22B8E0)"></i>Chantiers <b>${connus.length}</b></span>
+        <span class="v-ca"><i style="background:linear-gradient(90deg,#FF7A2D,#FF4D8D)"></i>Chiffre signé <b>${esc(eur(caTot))}</b></span>
+        <span class="v-cli"><i style="background:linear-gradient(90deg,#5B52F0,#22B8E0)"></i>Chantiers <b>${connus.length}</b></span>
       </div>
       ${inconnus.length ? `<p class="small muted" style="margin:10px 0 0;text-align:center">
         ${inconnus.length} chantier${inconnus.length > 1 ? 's' : ''} sur ${tous.length}
@@ -239,6 +263,18 @@ export function carteToileSources({ lien = true, classe = '' } = {}) {
           background: linear-gradient(100deg, #FF7A2D, #FF4D8D); align-self: center; }
         .toile-un b { font-family: var(--font-display); font-size: 17px; font-weight: 800; letter-spacing: -.03em;
           background: linear-gradient(100deg, #5B52F0, #FF4D8D 60%, #FF7A2D); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .toile-onglets { display: inline-flex; gap: 4px; padding: 4px; margin: 4px 0 8px; border-radius: 999px;
+          background: rgba(91,82,240,.07); border: 1px solid var(--line); }
+        .toile-onglets label { cursor: pointer; }
+        .toile-onglets input { position: absolute; opacity: 0; pointer-events: none; }
+        .toile-onglets span { display: block; padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+          color: var(--muted); transition: background .2s, color .2s; }
+        .toile-onglets input:focus-visible + span { outline: 2px solid #5B52F0; outline-offset: 1px; }
+        .toile-onglets input[value="ca"]:checked + span { color: #fff; background: linear-gradient(100deg, #FF7A2D, #FF4D8D); }
+        .toile-onglets input[value="cli"]:checked + span { color: #fff; background: linear-gradient(100deg, #5B52F0, #22B8E0); }
+        .toile-vive:has(.toile-onglets input[value="ca"]:checked) .v-cli,
+        .toile-vive:has(.toile-onglets input[value="cli"]:checked) .v-ca { display: none; }
+        .toile-un-lb.t-lb-cli { background: linear-gradient(100deg, #5B52F0, #22B8E0); }
         .toile-legende { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-top: 4px; }
         .toile-legende span { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted);
           background: rgba(255,255,255,.8); border: 1px solid var(--line); border-radius: 999px; padding: 4px 11px; }
