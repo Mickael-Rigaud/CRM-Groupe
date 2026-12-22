@@ -53,7 +53,13 @@ export const DEPS_FREQUENTS = ['06', '83', 'IDF', '60'];
 
 // Une région prise comme une seule zone : ses communes sont celles de tous ses
 // départements, pour qu'un rayon autour de Paris ne s'arrête pas au périphérique.
-export const REGIONS = { IDF: ['75', '77', '78', '91', '92', '93', '94', '95'] };
+// ⚠ L'ÎLE-DE-FRANCE N'EN COMPTE QUE QUATRE DEPUIS LE 22/12/2026, comme le site du
+// cabinet depuis le 11/12 et comme le vivier (DEPS_IDF de vivier-btp.js) : deux
+// listes du même secteur qui divergent finissent par se contredire. Conséquence
+// assumée : « Île-de-France entière » (mode « tout ») veut dire quatre
+// départements, pas huit — la ligne enregistrée ne change pas, c'est la
+// définition qu'elle lit qui se resserre.
+export const REGIONS = { IDF: ['75', '92', '93', '95'] };
 // Les départements dont une zone est faite (elle-même, ou ceux de la région).
 export const propresDe = (dep) => new Set(REGIONS[dep] || [dep]);
 
@@ -63,7 +69,10 @@ const VOISINS = {
   '06': ['83', '04'], '83': ['06', '13', '04', '84'], '04': ['06', '83', '84', '05', '13'],
   '13': ['83', '84', '30', '04'],
   '60': ['95', '77', '02', '80', '76', '27'],
-  IDF: ['60', '27', '28', '45', '89', '10', '51', '02'],
+  // Le 77, le 78, le 91 et le 94 ont quitté la région le 22/12 : ils la BORDENT
+  // désormais, et doivent rester ici pour qu'un rayon autour de Paris continue de
+  // compter leurs communes — sinon il s'arrêterait net à la limite des quatre.
+  IDF: ['77', '78', '91', '94', '60', '27', '28', '45', '89', '10', '51', '02'],
   '75': ['92', '93', '94'], '92': ['75', '78', '95', '93', '94', '91'], '93': ['75', '92', '94', '95', '77'],
   '94': ['75', '92', '93', '91', '77'], '77': ['93', '94', '91', '95', '60', '02', '51', '10', '89', '45'],
   '78': ['92', '95', '91', '27', '28'], '91': ['92', '94', '77', '78', '28', '45'], '95': ['92', '93', '77', '78', '60', '27'],

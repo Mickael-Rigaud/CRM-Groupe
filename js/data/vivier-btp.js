@@ -64,12 +64,18 @@ export const STATUTS_PRO = {
 
 // Monaco retiré le 08/12/2026 à la demande d'Élodie ; ses 3 profils sont passés dans le 06.
 // 08/12/2026 : le vivier s'élargit à l'Île-de-France et à l'Oise (Élodie). Un
-// profil porte toujours UN département ; l'Île-de-France se lit par ses huit.
+// profil porte toujours UN département.
+// 22/12/2026 : l'Île-de-France s'arrête à QUATRE départements. Le site du cabinet
+// les avait réduits le 11/12 (« pas les huit départements annoncés », commit
+// 377c534 de site-btp-expertise) et le vivier était resté sur huit : on recrutait
+// donc dans le 77, le 78, le 91 et le 94, où le cabinet n'intervient plus.
+// ⚠ MESURÉ AVANT DE RETIRER : aucune fiche hors 06 et 83 (127 et 20), donc aucune
+// n'a changé de secteur. Une fiche saisie dans l'un des quatre retirés tombe
+// désormais dans « Ailleurs » et sa proximité vaut 1 — c'est voulu, pas un défaut.
 export const DEPS = [['06', '06 · Alpes-Maritimes'], ['83', '83 · Var'],
-  ['75', '75 · Paris'], ['77', '77 · Seine-et-Marne'], ['78', '78 · Yvelines'], ['91', '91 · Essonne'],
-  ['92', '92 · Hauts-de-Seine'], ['93', '93 · Seine-Saint-Denis'], ['94', '94 · Val-de-Marne'], ['95', '95 · Val-d’Oise'],
+  ['75', '75 · Paris'], ['92', '92 · Hauts-de-Seine'], ['93', '93 · Seine-Saint-Denis'], ['95', '95 · Val-d’Oise'],
   ['60', '60 · Oise'], ['autre', 'Autre']];
-export const DEPS_IDF = ['75', '77', '78', '91', '92', '93', '94', '95'];
+export const DEPS_IDF = ['75', '92', '93', '95'];
 export const CERTS = { certain: 'Certain', probable: 'Probable', a_verifier: 'À vérifier' };
 export const SOURCES = {
   linkedin: 'LinkedIn', google: 'Google', maps: 'Google Maps', site: 'Site entreprise', annuaire: 'Annuaire professionnel',
@@ -179,7 +185,8 @@ export function proximite(ville, dep) {
   const v = normv(ville);
   if (dep === '06') return COEUR_06.some(c => v.includes(c)) ? 5 : 4;
   if (dep === '83') return 3;
-  // Île-de-France et Oise : secteurs du cabinet depuis le 08/12, comptés comme la périphérie du 06.
+  // Île-de-France (ses quatre départements depuis le 22/12) et Oise : secteurs du
+  // cabinet depuis le 08/12, comptés comme la périphérie du 06.
   if (DEPS_IDF.includes(dep) || dep === '60') return 4;
   return 1;
 }

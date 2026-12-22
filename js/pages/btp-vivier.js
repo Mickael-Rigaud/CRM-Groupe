@@ -430,7 +430,7 @@ const STYLE_VIVIER = `<style>
 // La page s'ouvre sur la carte ; un clic sur un département, ou sur une ligne de
 // la colonne des secteurs, ouvre la liste réduite à ce secteur. Les chiffres
 // suivent la tuile d'étape choisie dans le bandeau (pipeline actif par défaut).
-// Une zone : un code de département, 'IDF' (ses huit), 'autre' (hors secteurs du
+// Une zone : un code de département, 'IDF' (ses quatre), 'autre' (hors secteurs du
 // cabinet) ou 'tous'.
 const CONNUS = new Set(DEPS.map(([d]) => d).filter(d => d !== 'autre'));
 const dansZone = (z) => (r) => z === 'tous' ? true : z === 'IDF' ? DEPS_IDF.includes(r.dep) : z === 'autre' ? !CONNUS.has(r.dep) : r.dep === z;
