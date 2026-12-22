@@ -1593,11 +1593,11 @@ const modeleRemuneration = () => {
     <div class="ca-cles${memeTaux ? ' est-une' : ''}">${o.map(x => `<div class="ca-cle">
       <span class="ca-cle-t">${esc(x.label)}</span>
       <div class="ca-split" data-split><i style="width:${x.independant}%">${x.independant} % indépendant</i><em>${x.cabinet} % cabinet</em></div>
+      ${x.memeTaux && scope.isDirection ? curseurRemuneration(x.independant) : ''}
       <p>${x.memeTaux ? "L'origine du dossier ne change pas le partage : la même clé s'applique à tous les dossiers, apportés comme reçus."
         : x.canaux ? `Origine du lead : ${x.canaux.map(c => esc(c)).join(' ou ')}.`
         : 'Toutes les autres origines : site, publicité, partenaire, appel entrant, ancien client.'}</p>
     </div>`).join('')}</div>
-    ${scope.isDirection && memeTaux ? curseurRemuneration(o[0].independant) : ''}
     <div class="ca-simu">
       <b>Simulateur</b>
       <label><span class="muted small">Honoraires HT</span>
@@ -1629,9 +1629,10 @@ const modeleRemuneration = () => {
 // N'APPARAÎT QUE TANT QUE LES DEUX CLÉS SE VALENT : il pose UN taux pour
 // toutes les origines, et le faire glisser sur deux clés différentes les
 // aurait fusionnées sans qu'on l'ait demandé.
+// ⚠ IL VIT DANS LA CARTE « TOUTES ORIGINES », SOUS SA BARRE (22/12/2026,
+// Élodie) : c'est cette barre qu'il fait bouger, il n'a pas à se chercher
+// dans un encadré à part.
 const curseurRemuneration = (part) => `<div class="ca-reglage">
-    <label for="ca-part"><b>Régler le partage</b>
-      <span class="muted small">Part de l'indépendant, enregistrée pour tous les dossiers</span></label>
     <input type="range" id="ca-part" min="0" max="100" step="1" value="${part}" aria-label="Part de l'indépendant, en pourcentage">
     <output id="ca-part-val">${part} % / ${100 - part} %</output>
     ${part !== REMUNERATION_DEFAUT ? `<button type="button" class="btn ghost sm" id="ca-part-raz">Revenir à ${REMUNERATION_DEFAUT} / ${100 - REMUNERATION_DEFAUT}</button>` : ''}
@@ -4142,10 +4143,9 @@ export const STYLE_CHARGES_BTP = `<style>
 .ca-split i { display: flex; align-items: center; padding: 0 14px; font-style: normal; font-weight: 700; color: #fff; white-space: nowrap; background: linear-gradient(90deg, var(--accent-ink, #004B62), #0092B8); }
 .ca-split em { flex: 1; display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; font-style: normal; font-weight: 700; color: var(--accent-ink, #004B62); white-space: nowrap; }
 .ca-cle p { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
-.ca-reglage { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; border-radius: 16px; border: 1px dashed #9CCFE3; margin: 14px 0; }
-.ca-reglage label { display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
+.ca-reglage { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 10px 0 2px; }
 .ca-reglage input[type=range] { flex: 1; min-width: 180px; accent-color: #004B62; }
-.ca-reglage output { font-family: var(--font-display); font-size: 20px; font-weight: 700; min-width: 110px; color: var(--accent-ink, #004B62); }
+.ca-reglage output { font-family: var(--font-display); font-size: 18px; font-weight: 700; min-width: 100px; color: var(--accent-ink, #004B62); }
 .ca-simu { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; border-radius: 16px; background: var(--card-2); margin-bottom: 14px; }
 .ca-simu label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; }
 .ca-simu input[type=range] { flex: 1; accent-color: #0092B8; }

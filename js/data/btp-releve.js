@@ -61,6 +61,24 @@ export const releveDeLAffaire = (dealId) =>
 export const reponsesDe = (releveId) =>
   db.t('btp_releve_reponses').filter(r => r.releve_id === releveId);
 
+// ⚠ LES DÉSORDRES AJOUTÉS À LA MAIN (22/12/2026, Élodie) VIVENT DANS LA MÊME
+// TABLE que les réponses, SANS POINT : `point_id` vide, la zone dans
+// `zone_rang`, l'intitulé dans `libelle`, l'état toujours « anomalie ». Ils
+// suivent donc le même droit d'accès, le même seau de photos et le même
+// chemin jusqu'au rapport, qui les range dans leur zone. Une table à part
+// aurait demandé de tout refaire en double.
+export const libresDe = (releveId, zoneRang) => reponsesDe(releveId)
+  .filter(r => r.point_id == null && (zoneRang === undefined || r.zone_rang === zoneRang))
+  .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+
+export const ajouterDesordreLibre = (releveId, zoneRang, libelle, note) =>
+  db.insert('btp_releve_reponses', {
+    releve_id: releveId, point_id: null, zone_rang: zoneRang,
+    libelle, note: note || null, etat: 'anomalie', photos: [],
+  });
+
+export const majReponse = (id, champs) => db.update('btp_releve_reponses', id, champs);
+
 // ⚠ L'AVANCEMENT SE COMPTE SUR LES LIGNES EXISTANTES, jamais sur une valeur
 // « pas encore vu » : un point sans ligne est un point qu'on n'a pas encore
 // regardé, et l'absence le dit déjà. Créer les 54 lignes d'avance obligerait
@@ -69,7 +87,9 @@ export function bilan(releveId) {
   const rep = reponsesDe(releveId);
   const par = (e) => rep.filter(r => r.etat === e).length;
   return {
-    repondus: rep.length,
+    // ⚠ UN DÉSORDRE AJOUTÉ N'EST PAS UN POINT RELEVÉ : le compter ici ferait
+    // dire « 0 point restant » à une visite qui en a encore.
+    repondus: rep.filter(r => r.point_id != null).length,
     total: tousLesPoints().length,
     ok: par('ok'), anomalies: par('anomalie'), nv: par('nv'),
     photos: rep.reduce((n, r) => n + (r.photos?.length || 0), 0),

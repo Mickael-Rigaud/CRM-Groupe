@@ -38,6 +38,7 @@ import { informations } from '../data/btp-rapport.js';
 import {
   ETATS, SEAU_RELEVES, zones, pointsDe, tousLesPoints,
   releves, releveDeLAffaire, reponsesDe, bilan, creerReleve, majReleve, repondre, deposerPhoto,
+  libresDe, ajouterDesordreLibre, majReponse,
 } from '../data/btp-releve.js';
 
 const KEY = 'btp';
@@ -281,7 +282,8 @@ function vueListe() {
 function vueReleve(r, etat) {
   const zs = zones();
   const b = bilan(r.id);
-  const parPoint = new Map(reponsesDe(r.id).map(x => [x.point_id, x]));
+  const parPoint = new Map(reponsesDe(r.id).filter(x => x.point_id != null).map(x => [x.point_id, x]));
+  const libres = zone0 => (zone0 ? libresDe(r.id, zone0.rang) : []);
   // La zone montrée : celle de l'adresse si elle existe encore, la première
   // sinon — un rang disparu à l'import ne doit pas vider l'écran.
   const zone = zs.find(z => z.rang === etat.zone) || zs[0] || null;
@@ -300,6 +302,9 @@ function vueReleve(r, etat) {
         ${pts.length
           ? pts.map(p => unPoint(p, parPoint.get(p.id), etat)).join('')
           : '<div class="empty">Cette zone ne porte aucun point de contrôle.</div>'}
+        ${libres(zone).map(unLibre).join('')}
+        ${zone ? `<button type="button" class="cl-ajout-libre" data-libre-zone="${zone.rang}">
+          <span aria-hidden="true">+</span> Ajouter un désordre dans cette zone</button>` : ''}
         ${zone?.photos_a_prendre ? `
           <!-- ⚠ LES PHOTOS À PRENDRE SONT EN PIED DE ZONE, pas en tête : on
                les lit au moment de quitter la zone, quand il est encore temps
@@ -399,6 +404,7 @@ function sommaireZones(zs, parPoint, etat, zone) {
         <span class="cl-som-voir">${etat.somOuvert ? 'replier ▴' : 'tout voir ▾'}</span>
       </button>
       <div class="cl-som-liste">${zs.map(z => chipZone(z, parPoint, etat)).join('')}</div>
+      ${STYLE_LIBRES}
     </div>`;
 }
 
@@ -407,7 +413,8 @@ function sommaireZones(zs, parPoint, etat, zone) {
 function chipZone(z, parPoint, etat) {
   const pts = pointsDe(z.rang);
   const faits = pts.filter(p => parPoint.has(p.id)).length;
-  const anos = pts.filter(p => parPoint.get(p.id)?.etat === 'anomalie').length;
+  const anos = pts.filter(p => parPoint.get(p.id)?.etat === 'anomalie').length
+    + (etat.ouvert ? libresDe(etat.ouvert, z.rang).length : 0);
   const finie = pts.length > 0 && faits === pts.length;
   const pct = pts.length ? Math.round(faits / pts.length * 100) : 0;
   return `
@@ -530,6 +537,149 @@ function unPoint(p, rep, etat) {
         </div>
       </div></div></div>
     </article>`;
+}
+
+// ------------------------------------------------------- Un désordre ajouté
+//
+// ⚠ PAS DE TROIS BOUTONS : on ne l'ajoute que parce qu'on l'a vu, c'est une
+// anomalie par nature. Le tiroir est toujours ouvert — l'intitulé, le constat
+// et les photos sont toute sa raison d'être.
+// ⚠ SES STYLES SONT ICI, PAS DANS css/app.css (feuille partagée) ; il
+// reprend la carte d'un point (`cl-point est-anomalie`) et n'ajoute que ce qui
+// lui est propre.
+const STYLE_LIBRES = `<style>
+  .cl-point.est-libre .cl-libre-titre { width: 100%; font: inherit; font-size: 15px; font-weight: 700;
+    border: 1px solid transparent; border-radius: 8px; padding: 4px 6px; margin-left: -6px; background: transparent; color: inherit; }
+  .cl-point.est-libre .cl-libre-titre:hover, .cl-point.est-libre .cl-libre-titre:focus { border-color: var(--line-strong); background: var(--card); outline: none; }
+  .cl-libre-marque { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: #fbe9e6; color: #c8483c; }
+  .cl-libre-suppr { border: 0; background: none; color: var(--muted); font: inherit; font-size: 12.5px; cursor: pointer; text-decoration: underline; }
+  .cl-libre-suppr:hover { color: var(--red); }
+  .cl-ajout-libre { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    padding: 14px; border: 1.5px dashed var(--line-strong); border-radius: 14px; background: transparent;
+    font: inherit; font-weight: 700; color: var(--accent-ink, var(--text)); cursor: pointer; }
+  .cl-ajout-libre span { font-size: 18px; line-height: 1; }
+  .cl-ajout-libre:hover { border-color: var(--accent); background: var(--card); }
+</style>`;
+
+function unLibre(rep) {
+  const id = esc(rep.id);
+  return `
+    <article class="cl-point est-anomalie est-libre" data-pt="l-${id}">
+      <div class="cl-point-haut">
+        <div class="cl-point-t">
+          <input class="cl-libre-titre" data-libre-titre="${id}" value="${esc(rep.libelle || '')}"
+                 aria-label="Intitulé du désordre" maxlength="160">
+          <div class="cl-point-bas">
+            <span class="cl-libre-marque">Ajouté à la main</span>
+            ${rep.photos?.length ? `<span class="cl-a-note">${rep.photos.length} photo${rep.photos.length > 1 ? 's' : ''}</span>` : ''}
+            <button type="button" class="cl-libre-suppr" data-libre-suppr="${id}">Supprimer</button>
+          </div>
+        </div>
+      </div>
+      <div class="cl-detail est-ouvert"><div><div class="cl-detail-c">
+        <p class="cl-lbl">Ce que vous constatez</p>
+        <textarea class="cl-note" data-libre-note="${id}" rows="2"
+          placeholder="Ce qu'on a mesuré, où exactement, depuis quand…">${esc(rep.note || '')}</textarea>
+        <div class="cl-photos">
+          ${(rep.photos || []).map((c, i) => `
+            <figure class="cl-vignette" data-photo="${esc(c)}" data-rang="${i}">
+              <div class="cl-vignette-img">Chargement…</div>
+              <button type="button" class="cl-retirer" data-libre-retirer="${id}" data-rang="${i}"
+                title="Retirer cette photo">×</button>
+            </figure>`).join('')}
+          <label class="cl-ajout" title="Ajouter une photo">
+            <span aria-hidden="true">+</span>
+            <input type="file" accept="image/*" capture="environment" multiple hidden
+                   data-libre-ajout="${id}">
+          </label>
+        </div>
+      </div></div></div>
+    </article>`;
+}
+
+// Le désordre ajouté : intitulé obligatoire, constat facultatif. Les photos se
+// posent ensuite sur sa carte, comme sur un point.
+function nouveauLibre(etat, zoneRang, dessine) {
+  const z = zones().find(x => x.rang === zoneRang);
+  openModal('Ajouter un désordre', `
+    <form id="cl-libre">
+      <p class="muted small" style="margin-top:0">Zone ${zoneRang}${z ? ` · ${esc(z.titre)}` : ''}</p>
+      <div class="field">
+        <label>Le désordre *</label>
+        <input id="cl-libre-t" required maxlength="160" placeholder="Ex. : fissure en escalier sur le mur du garage">
+      </div>
+      <div class="field">
+        <label>Ce que vous constatez</label>
+        <textarea id="cl-libre-n" rows="3" placeholder="Où exactement, son étendue, depuis quand…"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn ghost" data-close>Annuler</button>
+        <button type="submit" class="btn primary">Ajouter</button>
+      </div>
+    </form>`, { onOpen: (m) => {
+      const t = m.querySelector('#cl-libre-t');
+      t.focus();
+      m.querySelector('#cl-libre').onsubmit = async (ev) => {
+        ev.preventDefault();
+        const libelle = t.value.trim();
+        if (!libelle) return toast('Écrivez le désordre', 'warn');
+        try {
+          await ajouterDesordreLibre(etat.ouvert, zoneRang, libelle, m.querySelector('#cl-libre-n').value.trim());
+          closeModal();
+          toast('Désordre ajouté', 'ok');
+          dessine();
+        } catch (e) { toast('Désordre non ajouté : ' + e.message, 'warn'); }
+      };
+    } });
+}
+
+function lierLibres(root, etat, dessine) {
+  const q = (s) => [...root.querySelectorAll(s)];
+  const repDe = (id) => reponsesDe(etat.ouvert).find(x => x.id === id);
+  q('[data-libre-zone]').forEach(b => b.onclick = () => nouveauLibre(etat, Number(b.dataset.libreZone), dessine));
+  q('[data-libre-titre]').forEach(i => i.onchange = async () => {
+    const v = i.value.trim();
+    if (!v) { i.value = repDe(i.dataset.libreTitre)?.libelle || ''; return toast('Le désordre doit garder un intitulé', 'warn'); }
+    try { await majReponse(i.dataset.libreTitre, { libelle: v }); toast('Intitulé enregistré', 'ok'); }
+    catch (e) { toast('Intitulé non enregistré : ' + e.message, 'warn'); }
+  });
+  q('[data-libre-note]').forEach(t => t.onchange = async () => {
+    try { await majReponse(t.dataset.libreNote, { note: t.value.trim() || null }); toast('Note enregistrée', 'ok'); }
+    catch (e) { toast('Note non enregistrée : ' + e.message, 'warn'); }
+  });
+  q('[data-libre-suppr]').forEach(b => b.onclick = async () => {
+    // ⚠ LES PHOTOS RESTENT DANS LE STOCKAGE, comme quand on retire une photo
+    // d'un point : on cesse de les désigner, on ne détruit pas une preuve.
+    if (!await confirmer('Supprimer ce désordre ajouté ? Il disparaîtra aussi du rapport.')) return;
+    try { await db.remove('btp_releve_reponses', b.dataset.libreSuppr); dessine(); }
+    catch (e) { toast('Désordre non supprimé : ' + e.message, 'warn'); }
+  });
+  q('[data-libre-ajout]').forEach(i => i.onchange = async () => {
+    const rep = repDe(i.dataset.libreAjout);
+    if (!rep || !i.files?.length) return;
+    const neufs = [];
+    // Le chemin commence par le relevé, c'est ce que contrôle le seau ; le
+    // second segment désigne le désordre ajouté.
+    for (const f of i.files) {
+      try { neufs.push(await deposerPhoto(etat.ouvert, `libre-${rep.id}`, f)); }
+      catch (e) { toast(`${f.name} : ${e.message}`, 'warn'); }
+    }
+    if (!neufs.length) return;
+    try {
+      await majReponse(rep.id, { photos: [...(rep.photos || []), ...neufs] });
+      toast(`${neufs.length} photo${neufs.length > 1 ? 's' : ''} ajoutée${neufs.length > 1 ? 's' : ''}`, 'ok');
+      dessine();
+    } catch (e) { toast('Photos non rattachées : ' + e.message, 'warn'); }
+  });
+  q('[data-libre-retirer]').forEach(b => b.onclick = async () => {
+    const rep = repDe(b.dataset.libreRetirer);
+    if (!rep) return;
+    if (!await confirmer('Retirer cette photo du relevé ?')) return;
+    const rang = Number(b.dataset.rang);
+    try { await majReponse(rep.id, { photos: rep.photos.filter((_, k) => k !== rang) }); dessine(); }
+    catch (e) { toast('Photo non retirée : ' + e.message, 'warn'); }
+  });
 }
 
 // ---------------------------------------------------------------- Le liage
@@ -661,6 +811,7 @@ function lier(root, etat, dessine) {
   // DOM, les demander toutes aurait lance cinquante requetes pour des images
   // que personne ne regarde. `vignettesDe` reprend la main a l'ouverture.
   q('.cl-detail.est-ouvert').forEach(vignettesDe);
+  lierLibres(root, etat, dessine);
 
   apresRendu(root, etat);
 }

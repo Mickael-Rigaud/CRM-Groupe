@@ -195,6 +195,10 @@ function detailReponses(releveId) {
       const r = rep.find(x => x.point_id === p.id);
       if (r) out.push({ reponse: r, point: p, piece: z.titre, libelle: p.libelle });
     }
+    // Les désordres ajoutés à la main dans cette zone, après ses points.
+    for (const r of rep.filter(x => x.point_id == null && x.zone_rang === z.rang)) {
+      out.push({ reponse: r, point: null, piece: z.titre, libelle: r.libelle || 'Désordre ajouté' });
+    }
   }
   // ⚠ UNE RÉPONSE DONT LE POINT A DISPARU DU RÉFÉRENTIEL NE S'ÉVAPORE PAS : le
   // référentiel peut être réimporté, le constat d'un expert reste. Elle est
@@ -202,7 +206,8 @@ function detailReponses(releveId) {
   for (const r of rep) {
     if (!out.some(d => d.reponse.id === r.id)) {
       out.push({ reponse: r, point: null, piece: '—',
-                 libelle: `Point ${r.point_id} (retiré du référentiel)` });
+                 libelle: r.point_id == null ? (r.libelle || 'Désordre ajouté')
+                   : `Point ${r.point_id} (retiré du référentiel)` });
     }
   }
   return out;

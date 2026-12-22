@@ -641,7 +641,7 @@ function conclusionProposee(ctx) {
       out.push('Les causes probables de ces désordres sont développées en section 4.');
     }
     if (retenus.some(d => d.preconisation.trim())) {
-      out.push('Les préconisations sont détaillées en section 5, dans l’ordre où elles doivent être mises en œuvre.');
+      out.push('Les préconisations accompagnent chaque désordre en section 3, dans l’ordre où elles doivent être mises en œuvre.');
     }
   }
   if (String(ctx.rap.limites || '').trim()) {
@@ -703,6 +703,35 @@ function apresRendu(root) {
 
 // ------------------------------------------------------------ le document
 
+// Les couleurs de priorité du document. ⚠ ÉCRITES ICI, DANS LE DOCUMENT, ET
+// PAS DANS css/app.css : la feuille commune est partagée avec d'autres
+// sessions de travail, et le <style> voyage avec l'article jusque dans la zone
+// d'impression (`#print-root` en reçoit une copie). `print-color-adjust` y est
+// déjà posé pour tout le document imprimé.
+const STYLE_PRIORITES = `<style>
+  .rp-doc .rp-doc-f { border-left-width: 5px; }
+  .rp-doc .rp-doc-f-rouge  { border-color: #f1c9c3; border-left-color: #c8483c; }
+  .rp-doc .rp-doc-f-orange { border-color: #eedbb8; border-left-color: #d48a1c; }
+  .rp-doc .rp-doc-f-vert   { border-color: #c7e5d5; border-left-color: #12805c; }
+  .rp-doc .rp-doc-f-vide   { border-left-color: #b9bccd; }
+  .rp-doc .rp-doc-f-rouge  .rp-doc-f-h { background: #fdf1ef; border-bottom-color: #f1c9c3; }
+  .rp-doc .rp-doc-f-orange .rp-doc-f-h { background: #fdf6ea; border-bottom-color: #eedbb8; }
+  .rp-doc .rp-doc-f-vert   .rp-doc-f-h { background: #eef8f2; border-bottom-color: #c7e5d5; }
+  .rp-doc .rp-doc-f-rouge  .rp-doc-f-n { background: #c8483c; }
+  .rp-doc .rp-doc-f-orange .rp-doc-f-n { background: #d48a1c; }
+  .rp-doc .rp-doc-f-vert   .rp-doc-f-n { background: #12805c; }
+  .rp-doc .rp-doc-f-vide   .rp-doc-f-n { background: #8c8fa8; }
+  .rp-doc .rp-doc-groupe { display: flex; align-items: baseline; gap: 10px; margin: 16px 0 8px;
+    padding-bottom: 5px; border-bottom: 2px solid #b9bccd; font-size: 12px; break-after: avoid; page-break-after: avoid; }
+  .rp-doc .rp-doc-groupe b { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; }
+  .rp-doc .rp-doc-groupe span { color: #5b6075; }
+  .rp-doc .rp-doc-groupe em { margin-left: auto; font-style: normal; font-size: 11px; color: #8c8fa8; }
+  .rp-doc .rp-doc-groupe-rouge  { border-bottom-color: #c8483c; } .rp-doc .rp-doc-groupe-rouge  b { color: #c8483c; }
+  .rp-doc .rp-doc-groupe-orange { border-bottom-color: #d48a1c; } .rp-doc .rp-doc-groupe-orange b { color: #a96c10; }
+  .rp-doc .rp-doc-groupe-vert   { border-bottom-color: #12805c; } .rp-doc .rp-doc-groupe-vert   b { color: #12805c; }
+  .rp-doc .rp-doc-groupe-vide b { color: #8c8fa8; }
+</style>`;
+
 // Le document tel qu'il sort à l'impression. ⚠ IL N'EST PAS UNE SECONDE
 // VERSION DE L'ÉCRAN : il lit exactement le même calcul (`desordres`), donc il
 // ne peut pas en dire autre chose. Ce qui change est ce qu'on retire — les
@@ -710,12 +739,6 @@ function apresRendu(root) {
 function documentHtml(ctx) {
   const t = ctx.t, rap = ctx.rap;
   const retenus = ctx.d.filter(d => d.retenu);
-
-  // L'ordre de traitement. ⚠ `parPriorite` MET EN TÊTE CE QUI N'A PAS DE
-  // PRIORITÉ : c'est juste sur l'écran de rédaction, où ce groupe est ce qu'il
-  // reste à trancher. Sur le document remis au client, il se lit en dernier.
-  const gr = parPriorite(ctx.d).filter(g => g.lignes.length);
-  const ordre = [...gr.filter(g => g.cle), ...gr.filter(g => !g.cle)];
 
   const lignesTexte = (s) => String(s || '').split('\n').filter(l => l.trim())
     .map(l => `<p>${esc(l)}</p>`).join('');
@@ -742,8 +765,14 @@ function documentHtml(ctx) {
   // 09/12/2026). Le constat était dans un tableau, sa préconisation dans une
   // liste triée autrement et sa photo dans une planche en fin de document :
   // pour savoir quoi faire du désordre n° 3, il fallait trois allers-retours.
+  // ⚠ LA PRIORITÉ SE VOIT AVANT DE SE LIRE (22/12/2026, Élodie) : barre de
+  // couleur à gauche, en-tête teinté, numéro dans la couleur. Les désordres
+  // arrivant déjà triés (`desordres`), un intertitre ouvre chaque priorité ;
+  // c'est ce qui a rendu inutile l'ancienne section « Dans quel ordre
+  // traiter », qui redisait la même liste.
+  const couleurDe = (d) => (d.priorite ? PRIORITES[d.priorite].couleur : 'vide');
   const ficheDesordre = (d) => `
-    <section class="rp-doc-f">
+    <section class="rp-doc-f rp-doc-f-${couleurDe(d)}">
       <div class="rp-doc-f-h">
         <span class="rp-doc-f-n">${num(d.numero)}</span>
         <span class="rp-doc-f-t">${esc(d.libelle)}
@@ -777,6 +806,7 @@ function documentHtml(ctx) {
 
   return `
   <article class="rp-doc">
+    ${STYLE_PRIORITES}
     <header class="rp-doc-tete">
       <img class="rp-doc-logo" src="${LOGO}" alt="BTP Expertise">
       <div class="rp-doc-ident"><b>Rapport de visite</b>Visite du ${esc(jour(ctx.rel.date_visite))}</div>
@@ -823,29 +853,23 @@ function documentHtml(ctx) {
 
     ${titreSec(3, 'Désordres constatés')}
     ${retenus.length
-      ? retenus.map(ficheDesordre).join('')
+      ? retenus.map((d, i) => {
+          const avant = retenus[i - 1];
+          const neuf = !avant || avant.priorite !== d.priorite;
+          const pr = d.priorite ? PRIORITES[d.priorite] : null;
+          const n = retenus.filter(x => x.priorite === d.priorite).length;
+          return (neuf ? `<p class="rp-doc-groupe rp-doc-groupe-${couleurDe(d)}">
+              <b>${pr ? `Priorité ${esc(pr.mot.toLowerCase())}` : 'Priorité à définir'}</b>
+              ${pr ? `<span>${esc(pr.faire)}</span>` : ''}<em>${n} désordre${n > 1 ? 's' : ''}</em></p>` : '')
+            + ficheDesordre(d);
+        }).join('')
       : '<p class="rp-doc-rien">Aucun désordre retenu à l\'issue de la visite.</p>'}
 
     ${titreSec(4, 'Hypothèses sur les causes')}
     <div class="rp-doc-texte">${lignesTexte(rap.hypotheses)
       || '<p class="rp-doc-vide">Hypothèses non renseignées.</p>'}</div>
 
-    ${titreSec(5, 'Dans quel ordre traiter')}
-    ${ordre.length ? `
-      <table class="rp-doc-ordre">
-        <thead><tr><th>N°</th><th>Désordre</th>
-          <th class="rp-doc-pr">Priorité</th></tr></thead>
-        <tbody>
-          ${ordre.flatMap(g => g.lignes.map(d => `<tr>
-            <td>${num(d.numero)}</td>
-            <td><b>${esc(d.libelle)}</b>${prec(d)}</td>
-            <td class="rp-doc-pr">${pastille(d)}</td>
-          </tr>`)).join('')}
-        </tbody>
-      </table>`
-      : '<p class="rp-doc-rien">Aucune préconisation.</p>'}
-
-    ${titreSec(6, 'Conclusions')}
+    ${titreSec(5, 'Conclusions')}
     <div class="rp-doc-texte">${lignesTexte(rap.conclusions)
       || '<p class="rp-doc-vide">Conclusions non renseignées.</p>'}</div>
 
