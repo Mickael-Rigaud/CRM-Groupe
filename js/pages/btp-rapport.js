@@ -31,7 +31,7 @@ import { ALERTE } from './btp-atlas.js';
 // s'ouvrir de la même façon dans les deux écrans, et deux copies auraient cessé
 // de se ressembler au premier réglage. Aucun cycle : le rapport descend de la
 // check-list, jamais l'inverse.
-import { boutonFiche, ouvrirPlanche } from './btp-checklist.js';
+import { ouvrirPlanche } from './btp-checklist.js';
 // ⚠ LE LOGO ET LE PIED DE PAGE DU CABINET NE SE REÉCRIVENT PAS ICI : la
 // fiche de mission les publie déjà (adresse, téléphone, site). Deux copies
 // auraient fini par ne plus donner la même adresse sur deux documents du
@@ -186,7 +186,7 @@ function vueListe() {
       <div class="card-head"><h2>Rapports de visite</h2>
         <span class="muted small">${liste.length} visite${liste.length > 1 ? 's' : ''}</span></div>
       <p class="rp-intro">Chaque rapport reprend tout seul ce que la check-list a relevé&nbsp;:
-        les désordres, leurs fiches, leurs photos, et ce qui n'a pas pu être vérifié.
+        les désordres, leurs photos, et ce qui n'a pas pu être vérifié.
         Il ne reste qu'à rédiger.</p>
       <div class="rp-liste">${liste.map(carte).join('')}</div>
     </div>`;
@@ -449,13 +449,13 @@ function secObjet(ctx) {
            dans les limites.</p>` : ''}`, ctx);
 }
 
-// 3. Le tableau des désordres. Une ligne par pathologie, dans l'ordre de la
-// visite — la colonne « N° » suit le parcours, pas la gravité.
+// 3. Le tableau des désordres. Une ligne par pathologie, de la priorité la
+// plus haute à la plus basse (voir `desordres`).
+// ⚠ PLUS DE NUMÉRO DE FICHE DE L'ATLAS (22/12/2026, Élodie) : ni jetons sur la
+// ligne, ni choix de la fiche dans le détail. La priorité que la fiche propose
+// continue d'être calculée en coulisse (`prioriteDeCouleur`).
 function ligneDesordre(d) {
   const ouvert = etat.deplie === d.cle;
-  const fiches = d.candidates.length
-    ? d.candidates.map(n => boutonFiche(n)).join('')
-    : '<span class="muted small">—</span>';
   // ⚠ TOUTE LA LIGNE OUVRE LE DETAIL, plus un bouton « Compléter » a viser au
   // bout : on relit un rapport en ouvrant ses desordres l'un apres l'autre, et
   // la cible etait large de quatre-vingts pixels. La barre de couleur a gauche
@@ -477,7 +477,6 @@ function ligneDesordre(d) {
             ? esc(d.constat)
             : '<em>Aucun constat écrit — le relevé n’en portait pas</em>'}</p>
           <div class="rp-d-meta">
-            <span class="rp-d-fiches">${fiches}</span>
             ${pastilleCode(d.code)}
             ${pastillePriorite(d.priorite)}
             ${d.photos.length ? `<span class="rp-d-ph">${d.photos.length} photo${d.photos.length > 1 ? 's' : ''}
@@ -493,19 +492,6 @@ function ligneDesordre(d) {
 }
 
 function detailDesordre(d) {
-  const choixFiche = d.candidates.length > 1 ? `
-    <label class="rp-champ">
-      <span>Fiche retenue${d.aChoisir ? ' <em>à choisir</em>' : ''}</span>
-      <select data-fiche>
-        <option value=""${d.ficheNumero ? '' : ' selected'}>— laquelle des ${d.candidates.length} ?</option>
-        ${d.candidates.map(n => {
-          const f = db.t('btp_atlas_fiches').find(x => x.numero === n);
-          const nom = f ? `${num(n)} — ${f.titre}` : `${num(n)} (non importée)`;
-          return `<option value="${n}"${d.ficheNumero === n ? ' selected' : ''}>${esc(nom)}</option>`;
-        }).join('')}
-      </select>
-    </label>` : '';
-
   return `
     <div class="rp-d-detail">
       <label class="rp-bloc">
@@ -514,9 +500,6 @@ function detailDesordre(d) {
           placeholder="${esc(d.constatReleve || 'Décrivez le désordre')}">${esc(d.ligne?.desordre || '')}</textarea>
         ${d.constatReleve ? `<em class="rp-d-source">Au relevé : « ${esc(d.constatReleve)} »</em>` : ''}
       </label>
-      <div class="rp-grille">
-        ${choixFiche}
-      </div>
       <!-- ⚠ LA PRIORITE SE POSE EN TROIS BOUTONS, plus dans une liste
            deroulante (08/12/2026) : c'est le meme geste que les trois etats de
            la check-list, et on la change en RELISANT le rapport.
@@ -526,7 +509,7 @@ function detailDesordre(d) {
            deduite de l'atlas vaut mieux qu'une priorite posee a la main et
            oubliee. -->
       <div class="rp-bloc">
-        <span>Priorité${d.prioriteForcee ? '' : d.code ? ' <em>selon la fiche</em>' : ''}</span>
+        <span>Priorité${d.prioriteForcee ? '' : d.code ? ' <em>proposée</em>' : ''}</span>
         <div class="rp-prios" role="group" aria-label="Priorité">
           ${ORDRE_PRIORITES.map(k => `
             <button type="button" class="est-${k}" data-priorite="${k}"
@@ -534,7 +517,7 @@ function detailDesordre(d) {
               title="${esc(PRIORITES[k].faire)}">${esc(PRIORITES[k].mot)}</button>`).join('')}
         </div>
         ${d.prioriteForcee && d.code
-          ? '<span class="rp-prio-source">Posée à la main : recliquez-la pour revenir à celle de la fiche.</span>'
+          ? '<span class="rp-prio-source">Posée à la main : recliquez-la pour revenir à la priorité proposée.</span>'
           : ''}
       </div>
       <!-- ⚠ LA CAUSE SE DIT ICI, A COTE DU CONSTAT QU'ELLE EXPLIQUE. La
@@ -575,7 +558,7 @@ function secDesordres(ctx) {
         <span class="small muted">Un rapport peut très bien conclure « rien à signaler ».
         Vous pouvez aussi ajouter un désordre vu hors check-list.</span></div>`;
   return section(3, 'desordres', 'Désordres constatés',
-    `${retenus} retenu${retenus > 1 ? 's' : ''} pour le document, dans l'ordre de la visite.`,
+    `${retenus} retenu${retenus > 1 ? 's' : ''} pour le document, de la priorité la plus haute à la plus basse.`,
     corps + `<div class="form-actions">
       <button type="button" class="btn ghost" data-ajouter>Ajouter un désordre</button></div>`, ctx);
 }
@@ -614,11 +597,67 @@ function secPrecos(ctx) {
       </div>`).join(''), ctx);
 }
 
+// La conclusion proposée, assemblée à partir de ce que le rapport dit déjà
+// (22/12/2026, Élodie : « générer automatiquement la conclusion par rapport aux
+// informations données juste avant »). ⚠ C'EST UN BROUILLON, PAS UN JUGEMENT :
+// il reprend les désordres par priorité et renvoie aux sections qui portent
+// les causes, les préconisations et les limites ; l'intervenant le relit et
+// l'ajuste. Aucune IA : les mêmes informations donnent toujours le même texte.
+const enListe = (a) => a.length < 2 ? (a[0] || '') : `${a.slice(0, -1).join(', ')} et ${a[a.length - 1]}`;
+function conclusionProposee(ctx) {
+  const retenus = ctx.d.filter(d => d.retenu);
+  const date = jour(ctx.rel.date_visite);
+  const visite = date === '—' ? 'À l’issue de la visite' : `À l’issue de la visite du ${date}`;
+  // Au fil d'une phrase : « fissures en façade (extérieurs) », pas
+  // « Fissures en façade (EXTÉRIEURS) ». Un sigle (« VMC ») garde sa casse.
+  const doux = (t) => {
+    const x = String(t || '').trim();
+    if (x === x.toUpperCase()) return x.charAt(0) + x.slice(1).toLowerCase();
+    return /^[A-ZÀ-Ý][a-zà-ÿ]/.test(x) ? x.charAt(0).toLowerCase() + x.slice(1) : x;
+  };
+  const nomme = (d) => `${doux(d.libelle)}${d.piece && d.piece !== '—' ? ` (${doux(d.piece).toLowerCase()})` : ''}`;
+  const out = [];
+  if (!retenus.length) {
+    out.push(`${visite}, aucun désordre n’a été retenu. Dans les limites de la visite, le bien ne présente pas d’anomalie appelant une intervention.`);
+  } else {
+    const comptes = ORDRE_PRIORITES
+      .map(k => [retenus.filter(d => d.priorite === k).length, PRIORITES[k].mot.toLowerCase()])
+      .filter(([n]) => n > 0)
+      .map(([n, mot]) => `${n} de priorité ${mot}`);
+    out.push(`${visite}, ${retenus.length > 1 ? `${retenus.length} désordres ont été retenus` : 'un désordre a été retenu'}`
+      + (comptes.length ? ` : ${enListe(comptes)}.` : '.'));
+    const PHRASE = {
+      haute: 'À traiter en priorité, pour sécuriser sans attendre',
+      moyenne: 'Ensuite, dont la cause est à investiguer',
+      basse: 'Enfin, à surveiller et entretenir',
+    };
+    for (const k of ORDRE_PRIORITES) {
+      const l = retenus.filter(d => d.priorite === k);
+      if (l.length) out.push(`${PHRASE[k]} : ${enListe(l.map(nomme))}.`);
+    }
+    const sans = retenus.filter(d => !d.priorite);
+    if (sans.length) out.push(`Reste${sans.length > 1 ? 'nt' : ''} à hiérarchiser : ${enListe(sans.map(nomme))}.`);
+    if (String(ctx.rap.hypotheses || '').trim() || retenus.some(d => d.cause.trim())) {
+      out.push('Les causes probables de ces désordres sont développées en section 4.');
+    }
+    if (retenus.some(d => d.preconisation.trim())) {
+      out.push('Les préconisations sont détaillées en section 5, dans l’ordre où elles doivent être mises en œuvre.');
+    }
+  }
+  if (String(ctx.rap.limites || '').trim()) {
+    out.push('Ces conclusions valent dans les limites de la visite exposées en section 2.');
+  }
+  return out.join('\n');
+}
+
 // 6. Conclusions et signature.
 const secConclusions = (ctx) => section(6, 'conclusions', 'Conclusions et signature',
   'Ce que le client doit retenir, en quelques lignes.', `
   <label class="rp-bloc">
-    <textarea data-champ="conclusions" rows="5"
+    <span>Conclusion
+      <button type="button" class="rp-lien" data-proposer-conclusion>Générer à partir du rapport</button>
+    </span>
+    <textarea data-champ="conclusions" rows="7"
       placeholder="Ex. : le bâtiment ne présente pas de désordre structurel mettant en cause sa stabilité. Deux points demandent une intervention…">${esc(ctx.rap.conclusions || '')}</textarea>
   </label>
   <div class="rp-grille">
@@ -708,7 +747,7 @@ function documentHtml(ctx) {
       <div class="rp-doc-f-h">
         <span class="rp-doc-f-n">${num(d.numero)}</span>
         <span class="rp-doc-f-t">${esc(d.libelle)}
-          <em>${esc(d.piece)}${d.ficheNumero ? ` · fiche ${num(d.ficheNumero)}` : ''}</em></span>
+          <em>${esc(d.piece)}</em></span>
         ${pastille(d)}
       </div>
       <div class="rp-doc-f-c">
@@ -795,13 +834,12 @@ function documentHtml(ctx) {
     ${ordre.length ? `
       <table class="rp-doc-ordre">
         <thead><tr><th>N°</th><th>Désordre</th>
-          <th class="rp-doc-pr">Priorité</th><th class="rp-doc-fi">Fiche</th></tr></thead>
+          <th class="rp-doc-pr">Priorité</th></tr></thead>
         <tbody>
           ${ordre.flatMap(g => g.lignes.map(d => `<tr>
             <td>${num(d.numero)}</td>
             <td><b>${esc(d.libelle)}</b>${prec(d)}</td>
             <td class="rp-doc-pr">${pastille(d)}</td>
-            <td class="rp-doc-fi">${d.ficheNumero ? num(d.ficheNumero) : '—'}</td>
           </tr>`)).join('')}
         </tbody>
       </table>`
@@ -1092,6 +1130,19 @@ export const btpRapportPage = {
         const deja = String(zone.value || '').trim();
         zone.value = deja ? deja + '\n' + txt : txt;
         await enregistrer({ objet: zone.value }, 'Notes de visite reprises');
+        dessine();
+      });
+
+      q('[data-proposer-conclusion]').forEach(b => b.onclick = async (e) => {
+        e.preventDefault();
+        const zone = root.querySelector('[data-champ="conclusions"]');
+        if (!zone) return;
+        const txt = conclusionProposee(ctx);
+        // ⚠ ON N'ÉCRASE PAS EN SILENCE ce que l'intervenant a déjà rédigé.
+        if (String(zone.value || '').trim() && zone.value.trim() !== txt
+          && !await confirmer('Remplacer la conclusion déjà écrite par celle générée à partir du rapport ?')) return;
+        zone.value = txt;
+        await enregistrer({ conclusions: txt }, 'Conclusion générée : relisez-la et ajustez-la');
         dessine();
       });
 

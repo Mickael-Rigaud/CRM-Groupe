@@ -213,9 +213,11 @@ const fiche = (n) => db.t('btp_atlas_fiches').find(f => f.numero === n) || null;
 // Le tableau des désordres, tel que le document l'affiche. ⚠ IL EST CALCULÉ À
 // CHAQUE RENDU : rien à synchroniser, jamais.
 //
-// L'ordre est celui de la VISITE, pas celui de la gravité — la colonne « N° »
-// du modèle papier suit le parcours. Les préconisations, elles, se regroupent
-// par priorité : ce sont deux lectures du même matériau, et c'est voulu.
+// ⚠ L'ORDRE EST CELUI DE LA PRIORITÉ, DE LA PLUS HAUTE À LA PLUS BASSE
+// (22/12/2026, Élodie). Il suivait le parcours de la visite ; un rapport se lit
+// désormais en commençant par ce qui presse. Ce qui n'a pas encore de priorité
+// vient après les basses, les désordres écartés tout à la fin. À priorité
+// égale, l'ordre de la visite est gardé (tri stable).
 export function desordres(releveId, rapport) {
   const lignes = lignesDe(rapport?.id);
   const out = [];
@@ -268,8 +270,12 @@ export function desordres(releveId, rapport) {
     });
   }
 
+  const RANG = { haute: 0, moyenne: 1, basse: 2 };
+  const rang = (d) => (d.retenu ? 0 : 10) + (RANG[d.priorite] ?? 3);
+  out.sort((a, b) => rang(a) - rang(b));
+
   // ⚠ LA NUMÉROTATION NE COMPTE QUE LES DÉSORDRES RETENUS, et les photos avec
-  // elle. Écarter le désordre n° 4 doit renuméroter le 5 en 4 : un rapport où
+  // elle. Elle suit le tri ci-dessus : le n° 1 est le plus urgent. Écarter le désordre n° 4 doit renuméroter le 5 en 4 : un rapport où
   // les numéros sautent se lit comme un rapport auquel il manque une page.
   let n = 0, photo = 0;
   for (const d of out) {
@@ -292,7 +298,7 @@ export function parPriorite(liste) {
   const sans = retenus.filter(d => !d.priorite);
   return sans.length
     ? [{ cle: null, mot: 'Priorité à définir', couleur: null,
-         faire: 'Choisir la fiche ou la priorité', lignes: sans }, ...groupes]
+         faire: 'Choisir la priorité', lignes: sans }, ...groupes]
     : groupes;
 }
 

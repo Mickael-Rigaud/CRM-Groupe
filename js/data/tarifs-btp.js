@@ -19,7 +19,7 @@
 // les déplacer sans les réécrire afficherait « 101 à 150 m² » sur une tranche
 // qui n'est plus la bonne.
 import { db } from './db.js';
-import { TARIFS_EXPERTISE, NIVEAUX_BTP, HONORAIRES_AMO, MATRICE_AMO } from './schema.js';
+import { TARIFS_EXPERTISE, NIVEAUX_BTP, HONORAIRES_AMO, MATRICE_AMO, ACTIVITIES, REMUNERATION_BTP } from './schema.js';
 
 export const CLE_TARIFS_BTP = 'btp_tarifs';
 
@@ -39,6 +39,12 @@ function grilleCourante() {
     desordres: chiffres(sp.exp_desordres.seuils),
     amo: { taux: MATRICE_AMO.paliers.map(p => p.taux), minimum: HONORAIRES_AMO.minimum },
     capacite: { ...CAPACITE_DEFAUT },
+    // ⚠ LE PARTAGE DES HONORAIRES VOYAGE AVEC LA GRILLE (22/12/2026, curseur
+    // de l'écran Chargés d'affaires). Il vit dans la même ligne parce que
+    // c'est la seule de `settings` que les chargés d'affaires peuvent LIRE :
+    // leur part prévisionnelle se calcule avec. Un seul taux, puisque les
+    // deux clés de schema.js portent le même ; le cabinet est le reste.
+    remuneration: { independant: Number(REMUNERATION_BTP.origines[0]?.independant) || 0 },
   };
 }
 
@@ -85,6 +91,7 @@ export function grilleComplete(g = {}) {
       const n = nb(g.capacite?.[k], d);
       return [k, n > 0 || k === 'exp_panier' || k === 'amo_honoraires' ? n : d];
     })),
+    remuneration: { independant: Math.min(100, Math.round(nb(g.remuneration?.independant, D.remuneration.independant))) },
   };
 }
 
@@ -104,6 +111,12 @@ export function appliquerTarifsBtp(brute) {
   poser(T.specifique.exp_reception.seuils, g.travaux);
   poser(T.specifique.exp_desordres.seuils, g.desordres);
 
+  // Le partage des honoraires : la même part pour les deux clés d'origine.
+  for (const o of REMUNERATION_BTP.origines) {
+    o.independant = g.remuneration.independant;
+    o.cabinet = 100 - g.remuneration.independant;
+  }
+
   // AMO : les quatre paliers de la matrice, et la fourchette qui s'en déduit.
   MATRICE_AMO.paliers.forEach((p, i) => { p.taux = g.amo.taux[i]; });
   const mini = Math.min(...g.amo.taux), maxi = Math.max(...g.amo.taux);
@@ -116,6 +129,18 @@ export function appliquerTarifsBtp(brute) {
   for (const n of NIVEAUX_BTP) {
     if (n.mission === 'expertise' && n.key in g.base) n.tarif = `À partir de ${eurTexte(g.base[n.key])} € TTC`;
     if (n.mission === 'amo') n.tarif = `${fourchette} % des travaux TTC`;
+  }
+  // ⚠ LA LISTE « NIVEAU DE MISSION » ÉCRIT LE TARIF DANS SES LIBELLÉS, et
+  // schema.js les compose UNE FOIS, au chargement, avant que la grille
+  // enregistrée soit relue : le récapitulatif de l'affaire affichait donc
+  // encore « À partir de 990 € TTC » alors que la grille disait 650
+  // (22/12/2026). On les recompose ici, à chaque application de la grille.
+  const niveau = ACTIVITIES.btp?.fields?.find(f => f.key === 'niveau');
+  for (const groupe of niveau?.options || []) {
+    for (const o of groupe.options || []) {
+      const n = NIVEAUX_BTP.find(x => x.key === o[0]);
+      if (n) o[1] = `${n.label} — ${n.points} pt${n.points > 1 ? 's' : ''} · ${n.tarif}`;
+    }
   }
   return g;
 }
@@ -154,8 +179,11 @@ function lue() {
 }
 
 // Enregistre la grille (direction seule : la base refuse aux autres).
+// ⚠ CE QUE `grille` NE PORTE PAS GARDE SA VALEUR ENREGISTRÉE : l'éditeur des
+// tarifs ne connaît pas le partage des honoraires, le curseur ne connaît pas
+// les tarifs. Sans ce mélange, enregistrer l'un remettait l'autre à zéro.
 export async function enregistrerTarifsBtp(grille) {
-  const g = grilleComplete(grille);
+  const g = grilleComplete({ ...(lue() || {}), ...grille });
   const value = JSON.stringify(g);
   const existe = db.t('settings').some(s => s.key === CLE_TARIFS_BTP);
   if (existe) await db.update('settings', CLE_TARIFS_BTP, { value });
@@ -163,6 +191,11 @@ export async function enregistrerTarifsBtp(grille) {
   appliquerTarifsBtp(g);
   return g;
 }
+
+// Le curseur de la rémunération : seule la part de l'indépendant change.
+export const enregistrerRemunerationBtp = (independant) =>
+  enregistrerTarifsBtp({ remuneration: { independant } });
+export const REMUNERATION_DEFAUT = GRILLE_DEFAUT.remuneration.independant;
 
 // Suivre la base : à chaque rechargement, la grille enregistrée est réappliquée
 // (et une ligne effacée ramène aux tarifs d'origine).

@@ -960,14 +960,17 @@ export const EXEMPLES_CHARGE = [
 // qu'ICI — l'écran « Chargés d'affaires » et le tableau de bord les lisent, ils ne
 // les recopient pas. Une révision se fait donc sur ces deux lignes, nulle part ailleurs.
 export const REMUNERATION_BTP = {
-  // ⚠ LES DEUX CLÉS PORTENT LE MÊME TAUX DEPUIS LE 09/12/2026 : 70 % pour
-  // l'indépendant, 30 % pour le cabinet, quelle que soit l'origine du dossier.
-  // Elles valaient 55/45 et 65/35. L'origine du lead continue d'être lue et
+  // ⚠ LES DEUX CLÉS PORTENT LE MÊME TAUX : 60 % pour l'indépendant, 40 % pour
+  // le cabinet depuis le 22/12/2026 (70/30 du 09/12 au 22/12, 55/45 et 65/35
+  // avant). ⚠ CE N'EST QUE LE TAUX DE DÉPART : la direction le règle au
+  // curseur sur l'écran Chargés d'affaires, et le taux enregistré (ligne
+  // `btp_tarifs` de `settings`) réécrit ces deux clés au chargement — voir
+  // `appliquerTarifsBtp` dans tarifs-btp.js. L'origine du lead continue d'être lue et
   // rangée sur chaque affaire, donc le jour où les taux redivergent il n'y a
   // qu'ici à changer : les barres, le simulateur, le tableau des exemples et
   // la projection de la fiche chargé d'affaires suivent tous ce bloc.
   origines: [
-    { cle: 'cabinet', label: 'Client BTP Expertise', court: 'Client cabinet', independant: 70, cabinet: 30 },
+    { cle: 'cabinet', label: 'Client BTP Expertise', court: 'Client cabinet', independant: 60, cabinet: 40 },
     // Ce qui fait d'un dossier un CLIENT APPORTE, ce n'est pas une case a cocher : c'est
     // l'origine du lead choisie sur la fiche decouverte, expertise comme AMO. Deux
     // canaux disent que le chargé d'affaires est alle chercher le client lui-meme —
@@ -975,7 +978,7 @@ export const REMUNERATION_BTP = {
     // autres canaux decrivent un lead venu au cabinet (site, publicite, partenaire,
     // telephone), donc un client du cabinet. Arbitre le 18/09/2026.
     { cle: 'apporte', label: "Client apporté par le chargé d'affaires", court: 'Client apporté',
-      independant: 70, cabinet: 30, canaux: ['Recommandation client', 'Prospection directe'] },
+      independant: 60, cabinet: 40, canaux: ['Recommandation client', 'Prospection directe'] },
   ],
   // Les honoraires servant d'exemples sont ceux du barème AMO du §3.
   exemples: [3500, 6000, 9000, 14000, 21000, 24000],

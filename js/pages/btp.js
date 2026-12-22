@@ -43,7 +43,7 @@ import { apporteursBtpPage } from './btp-apporteurs.js';
 import { ouvrirCorbeilleBtp } from './btp-corbeille.js';
 import { corbeilleBtpEnAttente } from '../data/btp-corbeille.js';
 import { TARIFS_EXPERTISE } from '../data/schema.js';
-import { grilleTarifsBtp, GRILLE_DEFAUT, enregistrerTarifsBtp, projectionCapacite } from '../data/tarifs-btp.js';
+import { grilleTarifsBtp, GRILLE_DEFAUT, enregistrerTarifsBtp, projectionCapacite, enregistrerRemunerationBtp, REMUNERATION_DEFAUT } from '../data/tarifs-btp.js';
 import { DEPS_FREQUENTS, REGIONS, nomDep, codeAffiche, libelleDep, normal, chercherDepartements, communesDe, chercherCommunes,
   propresDe, departementsDuRayon, secteurDepuisZones, zonesPropres, zonesDepuisSecteur } from '../data/zones-btp.js';
 
@@ -1568,8 +1568,8 @@ const frontiereAmo = () => `<div class="card btp-ref fr" style="${teinteMission(
 </div>`;
 
 // 13. Le partage des honoraires. Deux clés existent, selon l'origine du dossier,
-// mais elles portent le MÊME taux depuis le 09/12/2026 : 70 % pour l'indépendant,
-// 30 % pour le cabinet. L'écran le dit alors en une seule carte — deux blocs
+// mais elles portent le MÊME taux : 60 % pour l'indépendant, 40 % pour le
+// cabinet au départ (22/12/2026), réglable au curseur par la direction. L'écran le dit alors en une seule carte — deux blocs
 // identiques côte à côte feraient lire une différence qui n'existe plus. Dès
 // qu'un taux rediverge dans schema.js, les deux blocs reviennent d'eux-mêmes.
 // Les taux et les montants viennent tous de REMUNERATION_BTP : rien n'est écrit en
@@ -1592,11 +1592,12 @@ const modeleRemuneration = () => {
     <p class="ca-sous">Ce qui revient au chargé d'affaires indépendant, et ce qui reste au cabinet${memeTaux ? '' : ", selon l'origine du dossier"}.</p>
     <div class="ca-cles${memeTaux ? ' est-une' : ''}">${o.map(x => `<div class="ca-cle">
       <span class="ca-cle-t">${esc(x.label)}</span>
-      <div class="ca-split"><i style="width:${x.independant}%">${x.independant} % indépendant</i><em>${x.cabinet} % cabinet</em></div>
+      <div class="ca-split" data-split><i style="width:${x.independant}%">${x.independant} % indépendant</i><em>${x.cabinet} % cabinet</em></div>
       <p>${x.memeTaux ? "L'origine du dossier ne change pas le partage : la même clé s'applique à tous les dossiers, apportés comme reçus."
         : x.canaux ? `Origine du lead : ${x.canaux.map(c => esc(c)).join(' ou ')}.`
         : 'Toutes les autres origines : site, publicité, partenaire, appel entrant, ancien client.'}</p>
     </div>`).join('')}</div>
+    ${scope.isDirection && memeTaux ? curseurRemuneration(o[0].independant) : ''}
     <div class="ca-simu">
       <b>Simulateur</b>
       <label><span class="muted small">Honoraires HT</span>
@@ -1624,6 +1625,49 @@ const modeleRemuneration = () => {
     <p class="ca-regle"><b>Règle :</b> ${esc(REMUNERATION_BTP.regle)}</p>
   </section>`;
 };
+// Le curseur du partage (direction seule ; la base refuse aux autres). ⚠ IL
+// N'APPARAÎT QUE TANT QUE LES DEUX CLÉS SE VALENT : il pose UN taux pour
+// toutes les origines, et le faire glisser sur deux clés différentes les
+// aurait fusionnées sans qu'on l'ait demandé.
+const curseurRemuneration = (part) => `<div class="ca-reglage">
+    <label for="ca-part"><b>Régler le partage</b>
+      <span class="muted small">Part de l'indépendant, enregistrée pour tous les dossiers</span></label>
+    <input type="range" id="ca-part" min="0" max="100" step="1" value="${part}" aria-label="Part de l'indépendant, en pourcentage">
+    <output id="ca-part-val">${part} % / ${100 - part} %</output>
+    ${part !== REMUNERATION_DEFAUT ? `<button type="button" class="btn ghost sm" id="ca-part-raz">Revenir à ${REMUNERATION_DEFAUT} / ${100 - REMUNERATION_DEFAUT}</button>` : ''}
+  </div>`;
+
+// Le curseur montre le partage pendant qu'on le fait glisser, et ne
+// l'enregistre qu'au lâcher : une écriture par pixel aurait noyé la base.
+function lierCurseurRemuneration(racine, apres) {
+  const c = racine.querySelector('#ca-part');
+  if (!c) return;
+  const montrer = (p) => {
+    racine.querySelector('#ca-part-val').textContent = `${p} % / ${100 - p} %`;
+    racine.querySelectorAll('[data-split]').forEach(s => {
+      s.querySelector('i').style.width = `${p}%`;
+      s.querySelector('i').textContent = `${p} % indépendant`;
+      s.querySelector('em').textContent = `${100 - p} % cabinet`;
+    });
+    racine.querySelectorAll('.ca-simu-parts [data-part]').forEach(b => { b.dataset.part = p; });
+    racine.querySelector('#ca-simu')?.oninput?.();
+    c.style.setProperty('--pct', `${p}%`);
+  };
+  const enregistrer = async (p) => {
+    try {
+      await enregistrerRemunerationBtp(p);
+      toast(`Partage enregistré : ${p} % pour l'indépendant, ${100 - p} % pour le cabinet`);
+      apres?.();
+    } catch (e) {
+      toast(`Enregistrement refusé : ${e.message || e}`, 'err');
+    }
+  };
+  c.oninput = () => montrer(Number(c.value));
+  c.onchange = () => enregistrer(Number(c.value));
+  racine.querySelector('#ca-part-raz')?.addEventListener('click', () => enregistrer(REMUNERATION_DEFAUT));
+  montrer(Number(c.value));
+}
+
 // Le simulateur se rebranche à chaque dessin : le HTML est réécrit à chaque fois.
 function lierSimulateur(racine) {
   const r = racine.querySelector('#ca-simu');
@@ -3712,6 +3756,7 @@ export const btpChargesPage = {
 
       lierAffaires(root, draw);
       lierSimulateur(root);
+      lierCurseurRemuneration(root, draw);
       root.querySelectorAll('#ca-new, [data-nouveau]').forEach(b => b.onclick = () => ficheCharge(null, draw));
       root.querySelectorAll('[data-tarifs]').forEach(b => b.onclick = () => editeurTarifs(draw));
       root.querySelectorAll('[data-fiche-ca]').forEach(b => b.onclick = () => ficheCharge(db.byId(TABLE_CHARGES, b.dataset.ficheCa), draw));
@@ -4097,6 +4142,10 @@ export const STYLE_CHARGES_BTP = `<style>
 .ca-split i { display: flex; align-items: center; padding: 0 14px; font-style: normal; font-weight: 700; color: #fff; white-space: nowrap; background: linear-gradient(90deg, var(--accent-ink, #004B62), #0092B8); }
 .ca-split em { flex: 1; display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; font-style: normal; font-weight: 700; color: var(--accent-ink, #004B62); white-space: nowrap; }
 .ca-cle p { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.ca-reglage { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; border-radius: 16px; border: 1px dashed #9CCFE3; margin: 14px 0; }
+.ca-reglage label { display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
+.ca-reglage input[type=range] { flex: 1; min-width: 180px; accent-color: #004B62; }
+.ca-reglage output { font-family: var(--font-display); font-size: 20px; font-weight: 700; min-width: 110px; color: var(--accent-ink, #004B62); }
 .ca-simu { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; border-radius: 16px; background: var(--card-2); margin-bottom: 14px; }
 .ca-simu label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; }
 .ca-simu input[type=range] { flex: 1; accent-color: #0092B8; }
