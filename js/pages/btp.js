@@ -1592,8 +1592,8 @@ const modeleRemuneration = () => {
     <p class="ca-sous">Ce qui revient au chargé d'affaires indépendant, et ce qui reste au cabinet${memeTaux ? '' : ", selon l'origine du dossier"}.</p>
     <div class="ca-cles${memeTaux ? ' est-une' : ''}">${o.map(x => `<div class="ca-cle">
       <span class="ca-cle-t">${esc(x.label)}</span>
-      <div class="ca-split" data-split><i style="width:${x.independant}%">${x.independant} % indépendant</i><em>${x.cabinet} % cabinet</em></div>
-      ${x.memeTaux && scope.isDirection ? curseurRemuneration(x.independant) : ''}
+      ${x.memeTaux && scope.isDirection ? curseurRemuneration(x.independant)
+        : `<div class="ca-split" data-split><i style="width:${x.independant}%">${x.independant} % indépendant</i><em>${x.cabinet} % cabinet</em></div>`}
       <p>${x.memeTaux ? "L'origine du dossier ne change pas le partage : la même clé s'applique à tous les dossiers, apportés comme reçus."
         : x.canaux ? `Origine du lead : ${x.canaux.map(c => esc(c)).join(' ou ')}.`
         : 'Toutes les autres origines : site, publicité, partenaire, appel entrant, ancien client.'}</p>
@@ -1632,11 +1632,19 @@ const modeleRemuneration = () => {
 // ⚠ IL VIT DANS LA CARTE « TOUTES ORIGINES », SOUS SA BARRE (22/12/2026,
 // Élodie) : c'est cette barre qu'il fait bouger, il n'a pas à se chercher
 // dans un encadré à part.
-const curseurRemuneration = (part) => `<div class="ca-reglage">
-    <input type="range" id="ca-part" min="0" max="100" step="1" value="${part}" aria-label="Part de l'indépendant, en pourcentage">
-    <output id="ca-part-val">${part} % / ${100 - part} %</output>
-    ${part !== REMUNERATION_DEFAUT ? `<button type="button" class="btn ghost sm" id="ca-part-raz">Revenir à ${REMUNERATION_DEFAUT} / ${100 - REMUNERATION_DEFAUT}</button>` : ''}
-  </div>`;
+// ⚠ LE CURSEUR EST LA BARRE ELLE-MÊME (22/12/2026, Élodie : « sur la bande je
+// veux pouvoir dérouler directement dessus »). Un <input type="range">
+// transparent recouvre la barre ; sa poignée, une pastille blanche, se pose
+// sur la frontière bleu / gris. Il déborde d'une demi-poignée de chaque côté
+// pour que le centre de la poignée tombe pile sur la frontière à 0 % comme à
+// 100 %. Clavier et lecteur d'écran gardent un vrai curseur.
+const curseurRemuneration = (part) => `<div class="ca-split-zone">
+    <div class="ca-split" data-split><i style="width:${part}%">${part} % indépendant</i><em>${100 - part} % cabinet</em></div>
+    <input type="range" id="ca-part" class="ca-split-curseur" min="0" max="100" step="1" value="${part}"
+           aria-label="Part de l'indépendant, en pourcentage" title="Faites glisser pour régler le partage">
+  </div>
+  <p class="ca-split-aide muted small">Faites glisser la barre pour régler le partage : il est enregistré au lâcher, pour tous les dossiers.
+    ${part !== REMUNERATION_DEFAUT ? `<button type="button" class="btn ghost sm" id="ca-part-raz">Revenir à ${REMUNERATION_DEFAUT} / ${100 - REMUNERATION_DEFAUT}</button>` : ''}</p>`;
 
 // Le curseur montre le partage pendant qu'on le fait glisser, et ne
 // l'enregistre qu'au lâcher : une écriture par pixel aurait noyé la base.
@@ -1644,7 +1652,6 @@ function lierCurseurRemuneration(racine, apres) {
   const c = racine.querySelector('#ca-part');
   if (!c) return;
   const montrer = (p) => {
-    racine.querySelector('#ca-part-val').textContent = `${p} % / ${100 - p} %`;
     racine.querySelectorAll('[data-split]').forEach(s => {
       s.querySelector('i').style.width = `${p}%`;
       s.querySelector('i').textContent = `${p} % indépendant`;
@@ -4143,9 +4150,19 @@ export const STYLE_CHARGES_BTP = `<style>
 .ca-split i { display: flex; align-items: center; padding: 0 14px; font-style: normal; font-weight: 700; color: #fff; white-space: nowrap; background: linear-gradient(90deg, var(--accent-ink, #004B62), #0092B8); }
 .ca-split em { flex: 1; display: flex; align-items: center; justify-content: flex-end; padding: 0 14px; font-style: normal; font-weight: 700; color: var(--accent-ink, #004B62); white-space: nowrap; }
 .ca-cle p { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
-.ca-reglage { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin: 10px 0 2px; }
-.ca-reglage input[type=range] { flex: 1; min-width: 180px; accent-color: #004B62; }
-.ca-reglage output { font-family: var(--font-display); font-size: 18px; font-weight: 700; min-width: 100px; color: var(--accent-ink, #004B62); }
+.ca-split-zone { position: relative; display: flow-root; }
+.ca-split-zone .ca-split i { transition: none; }
+.ca-split-curseur { position: absolute; top: 10px; bottom: 0; left: -9px; width: calc(100% + 18px); height: 46px; margin: 0;
+  -webkit-appearance: none; appearance: none; background: transparent; cursor: ew-resize; touch-action: none; }
+.ca-split-curseur:focus { outline: none; }
+.ca-split-curseur::-webkit-slider-runnable-track { height: 46px; background: transparent; border: 0; }
+.ca-split-curseur::-moz-range-track { height: 46px; background: transparent; border: 0; }
+.ca-split-curseur::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 18px; height: 56px; margin-top: -5px;
+  border-radius: 9px; background: #fff; border: 3px solid #004B62; box-shadow: 0 2px 8px rgba(0,40,60,.3); cursor: ew-resize; }
+.ca-split-curseur::-moz-range-thumb { width: 12px; height: 50px; border-radius: 9px; background: #fff; border: 3px solid #004B62;
+  box-shadow: 0 2px 8px rgba(0,40,60,.3); cursor: ew-resize; }
+.ca-split-curseur:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px rgba(0,146,184,.35); }
+.ca-split-aide { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 10px 0 0; }
 .ca-simu { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; padding: 14px 18px; border-radius: 16px; background: var(--card-2); margin-bottom: 14px; }
 .ca-simu label { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 220px; }
 .ca-simu input[type=range] { flex: 1; accent-color: #0092B8; }
