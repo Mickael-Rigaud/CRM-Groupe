@@ -22,6 +22,7 @@ import {
 // SORTI le 30/09/2026 pour servir ici aussi, jamais recopié.
 import { formulaireEvenement } from './evenement-form.js';
 import { formulaireEmetteur, enregistrerEmetteur } from './btp-factures.js';
+import { cartesSourcesBtp } from './btp-sources.js';
 import { openDeal, dealForm, moveStage, assignerResponsable, candidatsResponsable, ficheAJour } from './deal.js';
 import { contactForm, openContact } from './contacts.js';
 import { orgForm, openOrg } from './organisations.js';
@@ -1136,6 +1137,9 @@ export const btpHomePage = {
                 ${!caAnnee ? '<p class="muted small">Aucune mission engagée cette année : la répartition apparaîtra dès la première.</p>' : ''}
               </section>
             </div>
+
+            ${/* D'où viennent les missions (22/12/2026) : voir js/pages/btp-sources.js. */ ''}
+            <div class="bd-duo">${cartesSourcesBtp(all)}</div>
 
             ${agenda()}
           </div>
